@@ -180,7 +180,8 @@ extension PlaybackCoordinator {
             resolvedTracks[trackID] = ResolvedPlaybackTrack(
                 track: resolved.track.replacingArtworkID(artworkID),
                 mediaURL: resolved.mediaURL,
-                renderedMediaURL: resolved.renderedMediaURL
+                renderedMediaURL: resolved.renderedMediaURL,
+                needsCloudDownload: resolved.needsCloudDownload
             )
         }
 

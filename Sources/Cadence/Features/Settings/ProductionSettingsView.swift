@@ -139,8 +139,10 @@ struct ProductionSettingsView: View {
                 }
             )
         ) {
-            Button("Open Existing Library") {
-                Task { await model.openConflictingLibrary() }
+            if let parent = model.pendingLibraryConflictParent {
+                Button("Open Existing Library") {
+                    Task { await model.openConflictingLibrary(at: parent) }
+                }
             }
             Button("Choose Another Folder") {
                 model.chooseAnotherLibraryLocation()

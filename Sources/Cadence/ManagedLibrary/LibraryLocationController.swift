@@ -109,7 +109,7 @@ struct SecurityScopedLibraryBookmarkResolver: LibraryBookmarkResolving {
             bookmarkDataIsStale: &isStale
         )
         return ResolvedLibraryBookmark(
-            parentURL: url.standardizedFileURL,
+            parentURL: url,
             isStale: isStale
         )
     }
@@ -171,18 +171,15 @@ final class LibraryLocationController {
             releaseAccess(to: resolved.parentURL)
             return .configurationUnavailable(error.localizedDescription)
         }
-        guard let actualIdentity = try? ManagedLibraryPackage(
-            location: location
-        ).readIdentity() else {
-            releaseAccess(to: resolved.parentURL)
-            return .unavailable(previousParent: resolved.parentURL)
-        }
-        guard actualIdentity == record.identity else {
-            releaseAccess(to: resolved.parentURL)
-            return .identityMismatch(
-                expected: record.identity,
-                actual: actualIdentity
-            )
+        if !location.usesCloudDrive {
+            guard let actualIdentity = try? ManagedLibraryPackage(location: location).readIdentity() else {
+                releaseAccess(to: resolved.parentURL)
+                return .unavailable(previousParent: resolved.parentURL)
+            }
+            guard actualIdentity == record.identity else {
+                releaseAccess(to: resolved.parentURL)
+                return .identityMismatch(expected: record.identity, actual: actualIdentity)
+            }
         }
         if resolved.isStale {
             do {
@@ -206,22 +203,45 @@ final class LibraryLocationController {
         return .available(location)
     }
 
+    func validateActiveIdentity(_ identity: LibraryIdentity) throws {
+        guard let expected = try activeIdentity(), expected != identity else { return }
+        throw LibraryRelocationError.invalidDestination("This folder contains a different Cadence library.")
+    }
+
+    func activeIdentity() throws -> LibraryIdentity? {
+        try store.load()?.identity
+    }
+
+    func retainActiveAccess() -> URL? {
+        guard let accessedParentURL, bookmarkResolver.startAccessing(accessedParentURL) else { return nil }
+        return accessedParentURL
+    }
+
+    func releaseRetainedAccess(_ url: URL) {
+        bookmarkResolver.stopAccessing(url)
+    }
+
     func prepareActivation(
         parentURL: URL,
         identity: LibraryIdentity
     ) throws -> PreparedLibraryLocationActivation {
         let parentURL = parentURL.standardizedFileURL
         let bookmark = try bookmarkResolver.makeBookmark(for: parentURL)
-        guard bookmarkResolver.startAccessing(parentURL) else {
-            throw ManagedLibraryError.musicDirectoryUnavailable
+        let scopedURL: URL
+        if bookmarkResolver.startAccessing(parentURL) {
+            scopedURL = parentURL
+        } else {
+            scopedURL = try bookmarkResolver.resolve(bookmark).parentURL
+            guard bookmarkResolver.startAccessing(scopedURL) else {
+                throw ManagedLibraryError.musicDirectoryUnavailable
+            }
         }
-        if let pendingParentURL,
-           pendingParentURL != parentURL {
+        if let pendingParentURL {
             bookmarkResolver.stopAccessing(pendingParentURL)
         }
-        pendingParentURL = parentURL
+        pendingParentURL = scopedURL
         return PreparedLibraryLocationActivation(
-            parentURL: parentURL,
+            parentURL: scopedURL,
             record: LibraryLocationRecord(
                 bookmarkData: bookmark,
                 identity: identity
@@ -287,8 +307,7 @@ final class LibraryLocationController {
         _ activation: PreparedLibraryLocationActivation
     ) {
         if activation.usesSecurityScope,
-           pendingParentURL == activation.parentURL,
-           accessedParentURL != activation.parentURL {
+           pendingParentURL == activation.parentURL {
             bookmarkResolver.stopAccessing(activation.parentURL)
         }
         pendingParentURL = nil
@@ -297,8 +316,7 @@ final class LibraryLocationController {
     private func replaceAccessedParent(
         with parentURL: URL
     ) {
-        if let accessedParentURL,
-           accessedParentURL != parentURL {
+        if let accessedParentURL {
             bookmarkResolver.stopAccessing(accessedParentURL)
         }
         accessedParentURL = parentURL

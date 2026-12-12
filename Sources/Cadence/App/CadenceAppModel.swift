@@ -261,6 +261,10 @@ final class CadenceAppModel {
     var pendingTrackMetadataEdit: TrackMetadataEditPresentation?
     var libraryOperationError: String?
     var libraryRelocationState = LibraryRelocationWorkspaceState()
+    let cloudLibrarySync = CloudLibrarySync()
+    var pendingCloudImport = false
+    var isResumingCloudImport = false
+    var cloudImportRecoveryMessage: String?
     var isResettingLibrary = false
     var libraryResetNotice: String?
     var libraryResetRevision = 0
@@ -291,8 +295,7 @@ final class CadenceAppModel {
         importCoordinator: ImportCoordinator? = nil,
         importDestination: ManagedLibraryImportDestination? = nil,
         importRecovery: ManagedLibraryImportRecovery? = nil,
-        managedArtworkRecoveryOperation:
-        ManagedArtworkRecoveryOperation? = nil,
+        managedArtworkRecoveryOperation: ManagedArtworkRecoveryOperation? = nil,
         managedRecoveryCheckpoint: @escaping ManagedRecoveryCheckpoint = { _ in },
         playbackCoordinator: PlaybackCoordinator? = nil,
         externalAudioSession: ExternalAudioSession? = nil,

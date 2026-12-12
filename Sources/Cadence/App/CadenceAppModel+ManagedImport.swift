@@ -28,6 +28,7 @@ extension CadenceAppModel {
         case let .review(candidates, unsupportedFiles):
             unsupportedImportFiles = unsupportedFiles
             applyReviewedCandidates(candidates)
+            Task { await updatePendingCloudImport() }
         case let .importing(progress):
             managedImportProgress = progress
             importPreviewStage = .importing
@@ -38,12 +39,14 @@ extension CadenceAppModel {
             managedImportCompletion = completion
             importPreviewStage = .complete
             Task {
+                await updatePendingCloudImport()
                 await activateManagedLibraryAfterImport()
             }
         case let .importFailed(message):
             importOperationError = message
             managedImportProgress = nil
             importPreviewStage = .review
+            Task { await updatePendingCloudImport() }
         case let .failed(message):
             importScanError = message
             importPreviewStage = .empty
@@ -125,6 +128,18 @@ extension CadenceAppModel {
         transition: LibrarySessionTransitionToken
     ) async throws -> LibraryRepository {
         if let location = librarySession.location {
+            if location.usesCloudDrive {
+                let expected = try librarySession.locationController?.activeIdentity()
+                let package = importDestination.package
+                if let expected, let cached = try await importDestination.prepareCachedCloudRepository(identity: expected),
+                   !CloudDriveAccess.live.isAvailableLocally(package.identityURL) {
+                    try librarySession.requireTransitionOwnership(transition)
+                    await managedRecoveryCheckpoint(.beforeAttachment)
+                    return cached
+                }
+                let identity = try await CloudLibraryCatalog.shared.downloadedIdentity(package)
+                try librarySession.locationController?.validateActiveIdentity(identity)
+            }
             try await LibraryRelocationRecovery().recover(
                 activeLocation: location
             )
@@ -151,7 +166,15 @@ extension CadenceAppModel {
             package: librarySession.location.map(ManagedLibraryPackage.init)
         )
         try librarySession.requireTransitionOwnership(transition)
-        _ = try await importRecovery.recover()
+        if let location = librarySession.location, location.usesCloudDrive,
+           !CloudDriveAccess.live.isAvailableLocally(ManagedLibraryPackage(location: location).identityURL) {
+            await managedRecoveryCheckpoint(.beforePublication)
+            try librarySession.requireTransitionOwnership(transition)
+            return .empty
+        }
+        _ = try await importRecovery.recover(deferCloudTransfers: true)
+        try librarySession.requireTransitionOwnership(transition)
+        pendingCloudImport = try await importRecovery.hasPendingCloudImport()
         try librarySession.requireTransitionOwnership(transition)
         if let location = librarySession.location {
             _ = try await ManagedTrackMetadataTransaction(
@@ -181,14 +204,65 @@ extension CadenceAppModel {
             startupDestination: selectedDestination
         )
         try librarySession.requireTransitionOwnership(transition)
+        if let location = librarySession.location, let repository = try? librarySession.store.requireRepository() {
+            configureCloudLibrarySync(location: location, repository: repository)
+        }
         applyManagedArtworkPublication(artworkRecovery.effects)
         try librarySession.requireTransitionOwnership(transition)
+    }
+
+    func configureCloudLibrarySync(location: ManagedLibraryLocation, repository: LibraryRepository) {
+        let package = location.usesCloudDrive ? ManagedLibraryPackage(location: location) : nil
+        let offline = librarySession.store.cloudOfflineLibrary
+        let identity = try? librarySession.locationController?.activeIdentity()
+        offline.configure(package: package, identity: identity, repository: repository)
+        cloudLibrarySync.configure(
+            package: package,
+            identity: identity,
+            container: location.usesCloudDrive ? repository.modelContainer : nil
+        ) { [weak offline] in offline?.libraryDidChange() }
+        Task {
+            await updatePendingCloudImport()
+            if pendingCloudImport { await resumePendingCloudImport() }
+        }
+    }
+
+    var cloudOfflineLibrary: CloudOfflineLibrary { librarySession.store.cloudOfflineLibrary }
+
+    func updatePendingCloudImport() async {
+        guard let recovery = importRecovery else {
+            pendingCloudImport = false
+            return
+        }
+        let pending = await (try? recovery.hasPendingCloudImport()) ?? false
+        if importRecovery === recovery { pendingCloudImport = pending }
+    }
+
+    func resumePendingCloudImport() async {
+        guard
+            !isResumingCloudImport, !isMovingLibrary, importPreviewStage != .importing,
+            let recovery = importRecovery
+        else { return }
+        isResumingCloudImport = true
+        cloudImportRecoveryMessage = nil
+        defer { isResumingCloudImport = false }
+        do {
+            let result = try await recovery.recover()
+            await updatePendingCloudImport()
+            if !result.recoveredImportIDs.isEmpty {
+                await activateManagedLibraryAfterImport()
+                cloudImportRecoveryMessage = String(localized: "iCloud import completed.")
+            }
+        } catch {
+            cloudImportRecoveryMessage = error.localizedDescription
+        }
     }
 
     func startImportScan(
         source: ImportSource
     ) {
-        guard !source.urls.isEmpty, let importCoordinator else {
+        guard !isMovingLibrary, !isResumingCloudImport, importPreviewStage != .importing,
+              !source.urls.isEmpty, let importCoordinator else {
             return
         }
         importScanError = nil

@@ -48,6 +48,9 @@ struct ManagedTrackMetadataTransaction {
         edit: ManagedAudioMetadataEdit,
         persist: @MainActor @Sendable (ManagedMetadataRepair) async throws -> Void
     ) async throws -> ScannedAudioMetadata {
+        if package?.location.usesCloudDrive == true {
+            try await CloudDriveAccess.live.materialize(fileURL)
+        }
         let journal = try await prepareJournal(
             trackID: trackID,
             fileURL: fileURL,

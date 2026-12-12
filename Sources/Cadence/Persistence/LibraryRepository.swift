@@ -93,6 +93,36 @@ actor LibraryRepository {
         return try playbackProjections(orderedRecords)
     }
 
+    func offlinePlaybackTracks(for selections: Set<CloudOfflineSelection>) throws -> [PlaybackTrack] {
+        var ids: Set<UUID> = []
+        for selection in selections {
+            try Task.checkCancellation()
+            switch selection {
+            case let .track(trackID):
+                ids.insert(trackID)
+            case let .album(albumID):
+                try ids.formUnion(playlistTrackIDs(albumID: albumID))
+            case let .playlist(playlistID):
+                let predicate = #Predicate<PlaylistEntryRecord> { $0.playlistID == playlistID }
+                let entries = try modelContext.fetch(FetchDescriptor(predicate: predicate))
+                ids.formUnion(entries.map(\.trackID))
+            }
+        }
+        return try Array(ids).chunked(maximumCount: 100).flatMap { try playbackTracks(ids: $0) }
+    }
+
+    func relocationAssetPaths() throws -> [String] {
+        var tracks = FetchDescriptor<TrackRecord>()
+        tracks.propertiesToFetch = [\.relativeMediaPath]
+        var lyrics = FetchDescriptor<LyricRecord>()
+        lyrics.propertiesToFetch = [\.relativePath]
+        var artwork = FetchDescriptor<ArtworkRecord>()
+        artwork.propertiesToFetch = [\.relativeOriginalPath]
+        return try modelContext.fetch(tracks).map(\.relativeMediaPath)
+            + modelContext.fetch(lyrics).map(\.relativePath)
+            + modelContext.fetch(artwork).map(\.relativeOriginalPath)
+    }
+
     func existingTrackIDs(in ids: [UUID]) throws -> Set<UUID> {
         var result: Set<UUID> = []
         for chunk in Array(Set(ids)).chunked(maximumCount: 100) {

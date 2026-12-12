@@ -102,6 +102,14 @@ enum LibraryContainerFactory {
         }
     }
 
+    static func cachedCloudCatalog(identity: LibraryIdentity) throws -> ModelContainer? {
+        let local = try LocalLibraryCatalogLocation.currentUser(identity: identity)
+        guard FileManager.default.fileExists(atPath: local.storeURL.path) else { return nil }
+        let pathGuard = LocalCatalogPathGuard(trustedRoot: local.applicationSupportDirectoryURL)
+        guard try pathGuard.regularFileExists(at: local.storeURL) else { return nil }
+        return try persistent(storeURL: local.storeURL)
+    }
+
     private static func persistent(
         storeURL: URL
     ) throws -> ModelContainer {

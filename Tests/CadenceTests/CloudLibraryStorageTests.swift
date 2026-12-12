@@ -1,0 +1,111 @@
+@testable import Cadence
+import Foundation
+import GRDB
+import Synchronization
+import Testing
+
+struct CloudLibraryStorageTests {
+    @Test("An upload completes only after iCloud reports every file as uploaded")
+    func waitsForAllUploads() async throws {
+        let media = URL(filePath: "/media")
+        let catalog = URL(filePath: "/catalog")
+        let tick = Mutex(0)
+        let responses = Mutex<[Int]>([])
+        let access = CloudDriveAccess(
+            status: { url, _ in
+                let uploaded = tick.withLock { $0 >= (url == catalog ? 2 : 1) }
+                return .init(isUbiquitous: true, isUploaded: uploaded, isDownloaded: true, error: nil)
+            },
+            requestDownload: { _ in },
+            pause: { tick.withLock { $0 += 1 } }
+        )
+        try await access.waitForUploads([media, catalog, media]) { completed, _ in
+            responses.withLock { $0.append(completed) }
+        }
+        #expect(responses.withLock { $0 } == [0, 1, 2])
+    }
+
+    @Test("A local file with no iCloud provider status cannot count as uploaded")
+    func unregisteredUploadDoesNotComplete() async {
+        let access = CloudDriveAccess(
+            status: { _, _ in
+                .init(isUbiquitous: false, isUploaded: false, isDownloaded: true, error: nil)
+            },
+            requestDownload: { _ in },
+            pause: {}
+        )
+        await #expect(throws: CloudDriveError.self) {
+            try await access.waitForUploads([URL(filePath: "/music")], idleLimit: .zero)
+        }
+    }
+
+    @Test("Playback requests an iCloud download exactly once")
+    func waitsForMaterialization() async throws {
+        let checks = Mutex(0)
+        let requests = Mutex(0)
+        let access = CloudDriveAccess(
+            status: { _, _ in
+                let isDownloaded = checks.withLock { $0 >= 2 }
+                return .init(isUbiquitous: true, isUploaded: true, isDownloaded: isDownloaded, error: nil)
+            },
+            requestDownload: { _ in requests.withLock { $0 += 1 } },
+            pause: { checks.withLock { $0 += 1 } }
+        )
+        try await access.materialize(URL(filePath: "/music"))
+        #expect(requests.withLock { $0 } == 1)
+    }
+
+    @Test("The cloud snapshot restores WAL rows and rejects a conflicting revision")
+    func cloudCatalogRoundTrip() async throws {
+        let fileManager = FileManager.default
+        let root = fileManager.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? fileManager.removeItem(at: root) }
+        let parent = root.appending(path: "Mobile Documents/com~apple~CloudDocs/Cadence Library")
+        try fileManager.createDirectory(at: parent, withIntermediateDirectories: true)
+        let package = ManagedLibraryPackage(location: ManagedLibraryLocation(musicDirectory: parent))
+        try package.bootstrapForConfirmedImport()
+        let identity = LibraryIdentity()
+        try package.writeIdentity(identity)
+
+        let first = root.appending(path: "first")
+        let second = root.appending(path: "second")
+        let local = LocalLibraryCatalogLocation(applicationSupportDirectory: first, identity: identity)
+        try fileManager.createDirectory(at: local.metadataDirectoryURL, withIntermediateDirectories: true)
+        try fileManager.createDirectory(at: second, withIntermediateDirectories: true)
+        let source = try DatabaseQueue(path: local.storeURL.path)
+        try await source.writeWithoutTransaction { db in
+            try db.execute(sql: "PRAGMA journal_mode=WAL")
+        }
+        try await source.write { db in
+            try db.execute(sql: "CREATE TABLE playlist (name TEXT NOT NULL)")
+            try db.execute(sql: "INSERT INTO playlist VALUES ('Favorites')")
+        }
+
+        let access = CloudDriveAccess(
+            status: { _, _ in .init(isUbiquitous: true, isUploaded: true, isDownloaded: true, error: nil) },
+            requestDownload: { _ in },
+            pause: {}
+        )
+        let publisher = CloudLibraryCatalog(access: access, applicationSupportDirectory: first)
+        try await publisher.publishAndWait(package)
+        let archive = CloudLibraryCatalog.archiveURL(package)
+        #expect(!fileManager.fileExists(atPath: archive.path + "-wal"))
+
+        let receiver = CloudLibraryCatalog(access: access, applicationSupportDirectory: second)
+        try await receiver.restoreIfMissing(package: package)
+        let restored = LocalLibraryCatalogLocation(applicationSupportDirectory: second, identity: identity)
+        let database = try DatabaseQueue(path: restored.storeURL.path)
+        #expect(try await database.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
+        #expect(try await database.read { try !$0.tableExists("cadence_cloud_catalog_header") })
+        try await database.write { db in
+            try db.execute(sql: "UPDATE playlist SET name = 'Road trip'")
+        }
+        try await receiver.publishAndWait(package)
+        await #expect(throws: CloudDriveError.self) {
+            try await publisher.publishAndWait(package)
+        }
+        #expect(try await source.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
+        let saved = try DatabaseQueue(path: archive.path)
+        #expect(try await saved.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Road trip")
+    }
+}

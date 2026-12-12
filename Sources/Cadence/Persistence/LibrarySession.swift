@@ -102,6 +102,12 @@ final class LibrarySession {
             )
         }
         let package = ManagedLibraryPackage(location: location)
+        if location.usesCloudDrive, locationController != nil {
+            return LibrarySession(
+                location: location, store: LibraryStore(), availability: .recovering,
+                locationController: locationController
+            )
+        }
         switch inspectExistingPackage(package, fileManager: fileManager) {
         case .absent:
             return LibrarySession(

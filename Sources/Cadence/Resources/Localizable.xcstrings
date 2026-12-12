@@ -1,6 +1,266 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Choose a folder in iCloud Drive." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите папку в iCloud Drive."
+          }
+        }
+      }
+    },
+    "Choose a local folder outside iCloud Drive." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите локальную папку за пределами iCloud Drive."
+          }
+        }
+      }
+    },
+    "Waiting for iCloud Drive to make “%@” available. Check iCloud Drive and try again." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ожидаем, когда «%@» станет доступен в iCloud Drive. Проверьте iCloud Drive и повторите попытку."
+          }
+        }
+      }
+    },
+    "iCloud Drive could not transfer “%@”: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive не смог передать «%@». Причина: %@"
+          }
+        }
+      }
+    },
+    "The iCloud catalog changed on another device. Cadence kept both copies. Reconnect the library before making further changes." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каталог iCloud изменился на другом устройстве. Cadence сохранил обе копии. Подключите медиатеку заново перед следующими изменениями."
+          }
+        }
+      }
+    },
+    "The iCloud catalog copy is unreadable or belongs to a different library." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Копия каталога в iCloud не читается или принадлежит другой медиатеке."
+          }
+        }
+      }
+    },
+    "A library import is already in progress." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт уже выполняется."
+          }
+        }
+      }
+    },
+    "An iCloud import is pending. Resume it in Library settings." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт в iCloud ещё не завершён. Возобновите его в настройках медиатеки."
+          }
+        }
+      }
+    },
+    "Uploading to iCloud Drive" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузка в iCloud Drive"
+          }
+        }
+      }
+    },
+    "Select iCloud Drive or your existing Cadence Library folder." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите iCloud Drive или существующую папку Cadence Library."
+          }
+        }
+      }
+    },
+    "Choose where to store the Cadence folder on this Mac or a connected drive." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите, где хранить медиатеку Cadence на этом Mac или подключённом диске."
+          }
+        }
+      }
+    },
+    "iCloud import completed." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импорт в iCloud завершён."
+          }
+        }
+      }
+    },
+    "Library Storage" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Хранилище медиатеки"
+          }
+        }
+      }
+    },
+    "On This Mac" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "На этом Mac"
+          }
+        }
+      }
+    },
+    "iCloud Drive" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "iCloud Drive"
+          }
+        }
+      }
+    },
+    "Media and playlists are saved in Cadence Library. Music downloads when you play it." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файлы и плейлисты хранятся в папке Cadence Library. Музыка скачивается при воспроизведении."
+          }
+        }
+      }
+    },
+    "Media and playlists are stored on this Mac. Changing storage moves the managed library." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файлы и плейлисты хранятся на этом Mac. При смене режима медиатека переместится."
+          }
+        }
+      }
+    },
+    "Syncing Library Catalog" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронизация каталога медиатеки"
+          }
+        }
+      }
+    },
+    "Library Catalog Synced" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Каталог медиатеки синхронизирован"
+          }
+        }
+      }
+    },
+    "Retry Catalog Sync" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторить синхронизацию каталога"
+          }
+        }
+      }
+    },
+    "Resume iCloud Import" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возобновить импорт в iCloud"
+          }
+        }
+      }
+    },
+    "Retry Offline Downloads" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повторить скачивание для офлайна"
+          }
+        }
+      }
+    },
+    "Downloading music for offline playback (%lld of %lld)" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузка музыки для офлайна (%lld из %lld)"
+          }
+        }
+      }
+    },
+    "%lld tracks available offline" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Треков доступно офлайн: %lld"
+          }
+        }
+      }
+    },
+    "Remove Offline Download" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить офлайн-копию"
+          }
+        }
+      }
+    },
+    "Keep on This Mac" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Оставить на этом Mac"
+          }
+        }
+      }
+    },
     "%@ LUFS" : {
       "localizations" : {
         "ru" : {

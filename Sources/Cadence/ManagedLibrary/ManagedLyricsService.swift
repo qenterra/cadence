@@ -40,6 +40,9 @@ actor ManagedLyricsService {
             relativePath: relativePath,
             directoryHint: .notDirectory
         )
+        if package.location.usesCloudDrive, metadata != nil || CloudDriveAccess.exists(url) {
+            try await CloudDriveAccess.live.materialize(url)
+        }
         guard fileManager.fileExists(atPath: url.path) else {
             if metadata == nil {
                 return ManagedLyricsLoadResult(

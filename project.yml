@@ -131,6 +131,7 @@ targets:
       - package: QenTerraDesignSystem
         product: QenTerraAudioAnalysis
       - target: Cadence
+      - package: GRDB
       - package: QenTerraDesignSystem
         product: QenTerraDesignTokens
       - package: QenTerraDesignSystem

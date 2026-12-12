@@ -184,6 +184,13 @@ struct ManagedImportManifest: Codable, Equatable, Sendable {
     let state: State
     let entries: [Entry]
 
+    func cloudAssetURLs(in package: ManagedLibraryPackage) throws -> [URL] {
+        try entries.filter { $0.state == .copied }.flatMap { entry in
+            let paths = [entry.relativeMediaPath, entry.lyric?.relativePath, entry.artwork?.relativePath]
+            return try paths.compactMap(\.self).map { try package.location.resolve(relativePath: $0) }
+        }
+    }
+
     init(
         version: Int = currentVersion,
         importID: UUID,

@@ -6,6 +6,7 @@ import SwiftData
 @MainActor
 @Observable
 final class LibraryStore {
+    let cloudOfflineLibrary = CloudOfflineLibrary()
     var mode: LibraryStoreMode
     var repository: LibraryRepository?
     @ObservationIgnored private(set) var libraryEpoch: UInt64 = 1

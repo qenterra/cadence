@@ -383,6 +383,58 @@
       }
     },
     {
+      "path": "Features/Library/CloudOfflineMenuItem.swift",
+      "symbol": "CloudOfflineMenuItem",
+      "kind": "View",
+      "line": 3,
+      "classification": "product-shell",
+      "resolution": "cadence-owned",
+      "ownershipReason": "CloudOfflineMenuItem presents Cadence's download and removal actions for offline library items.",
+      "sharedTarget": null,
+      "remainingCadenceSymbol": "Cadence.CloudOfflineMenuItem",
+      "consumers": [],
+      "dependencies": {
+        "data": [
+          {
+            "symbol": "library",
+            "role": "data"
+          },
+          {
+            "symbol": "selection",
+            "role": "data"
+          }
+        ],
+        "actions": []
+      },
+      "states": {
+        "appearance": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "motion": [
+          "static"
+        ],
+        "accessibility": [
+          "native-semantics",
+          "keyboard-focus"
+        ],
+        "interaction": [
+          "default",
+          "hover",
+          "pressed"
+        ]
+      },
+      "wave": "wave-7-product",
+      "evidence": {
+        "status": "verified",
+        "detail": "CloudLibraryStorageTests exercises the transfer gates used by the offline download workflow.",
+        "references": [
+          "Tests/CadenceTests/CloudLibraryStorageTests.swift"
+        ]
+      }
+    },
+    {
       "path": "Features/Library/TrackMetadataEditorSheet.swift",
       "symbol": "TrackMetadataEditorSheet",
       "kind": "View",
@@ -7205,7 +7257,7 @@
       "path": "Features/Settings/ProductionSettingsView.swift",
       "symbol": "SettingsCard",
       "kind": "View",
-      "line": 368,
+      "line": 370,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "SettingsCard composes Cadence-owned content, symbol, title into a product route or feature surface; shared primitives remain package-owned.",

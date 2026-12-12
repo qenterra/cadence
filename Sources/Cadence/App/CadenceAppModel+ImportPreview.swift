@@ -238,9 +238,10 @@ extension CadenceAppModel {
     }
 
     func beginImportPreview() {
-        guard canBeginImportPreview else {
+        guard canBeginImportPreview, !isMovingLibrary, !isResumingCloudImport else {
             return
         }
+        importOperationError = nil
         if let importCoordinator {
             let includedIDs = Set(
                 includedImportCandidateIDs.compactMap(UUID.init(uuidString:))

@@ -131,6 +131,9 @@ extension ProductionTrackTableRow {
 
     @ViewBuilder
     var actions: some View {
+        if actionTrackIDs.count == 1 {
+            CloudOfflineMenuItem(library: model.cloudOfflineLibrary, selection: .track(track.id))
+        }
         Button("Play", systemImage: "play.fill") {
             play()
         }

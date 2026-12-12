@@ -24,10 +24,12 @@ struct ManagedLibrarySettingsCard: View {
             title: "Storage",
             symbol: "externaldrive"
         ) {
+            storageMode
             libraryDetails
             libraryActions
             deletionAction
             relocationProgress
+            cloudStatus
         }
         .task(id: "\(libraryPath)|\(model.libraryResetRevision)") {
             libraryStorageSize = await LibraryPackageSize.formatted(
@@ -70,6 +72,65 @@ struct ManagedLibrarySettingsCard: View {
         }
     }
 
+    private var usesCloudDrive: Bool {
+        model.librarySession.location?.usesCloudDrive == true
+    }
+
+    private var storageMode: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("Library Storage", selection: Binding(
+                get: { usesCloudDrive },
+                set: { cloud in
+                    if cloud != usesCloudDrive { model.chooseLibraryLocation(cloud: cloud) }
+                }
+            )) {
+                Text("On This Mac").tag(false)
+                Text("iCloud Drive").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .disabled(model.isMovingLibrary || model.isResumingCloudImport || model.importPreviewStage == .importing)
+            Text(usesCloudDrive
+                ? String(localized: "Media and playlists are saved in Cadence Library. Music downloads when you play it.")
+                : String(localized: "Media and playlists are stored on this Mac. Changing storage moves the managed library."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+    }
+
+    @ViewBuilder
+    private var cloudStatus: some View {
+        if usesCloudDrive {
+            switch model.cloudLibrarySync.status {
+            case .idle:
+                EmptyView()
+            case .syncing:
+                ProgressView("Syncing Library Catalog")
+                    .controlSize(.small)
+            case .synced:
+                Label("Library Catalog Synced", systemImage: "checkmark.icloud")
+            case let .failed(message):
+                Text(message).font(.caption).foregroundStyle(.secondary)
+                Button("Retry Catalog Sync") { model.cloudLibrarySync.requestSync() }
+            }
+            if model.pendingCloudImport {
+                Button("Resume iCloud Import") { Task { await model.resumePendingCloudImport() } }
+                    .disabled(model.isMovingLibrary || model.isResumingCloudImport || model.importPreviewStage == .importing)
+            }
+            if model.isResumingCloudImport {
+                ProgressView("Uploading to iCloud Drive").controlSize(.small)
+            }
+            if let message = model.cloudImportRecoveryMessage {
+                Text(message).font(.caption).foregroundStyle(.secondary)
+            }
+            if let message = model.cloudOfflineLibrary.status {
+                Text(message).font(.caption).foregroundStyle(.secondary)
+            }
+            if model.cloudOfflineLibrary.canRetry {
+                Button("Retry Offline Downloads") { model.cloudOfflineLibrary.refresh() }
+            }
+        }
+    }
+
     @ViewBuilder
     private var libraryDetails: some View {
         LabeledContent("Location") {
@@ -100,36 +161,40 @@ struct ManagedLibrarySettingsCard: View {
             Button("Move Library…", systemImage: "externaldrive.badge.plus") {
                 model.chooseLibraryLocation()
             }
-            .disabled(model.isMovingLibrary)
+            .disabled(model.isMovingLibrary || model.isResumingCloudImport || model.importPreviewStage == .importing)
             Button("Show in Finder", systemImage: "folder") {
                 guard let packageURL = model.librarySession.location?.packageURL else {
                     return
                 }
-                NSWorkspace.shared.activateFileViewerSelecting([packageURL])
+                let revealURL = usesCloudDrive ? packageURL.deletingLastPathComponent() : packageURL
+                NSWorkspace.shared.activateFileViewerSelecting([revealURL])
             }
             .disabled(model.librarySession.location == nil)
         }
     }
 
+    @ViewBuilder
     private var deletionAction: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button(
-                "Delete Library…",
-                systemImage: "trash.slash",
-                role: .destructive
-            ) {
-                isDeleteConfirmationPresented = true
-            }
-            .cadenceActionTint(.destructive)
-            .disabled(
-                model.librarySession.location == nil
-                    || model.isMovingLibrary
-                    || model.isResettingLibrary
-            )
+        if !usesCloudDrive {
+            VStack(alignment: .leading, spacing: 6) {
+                Button(
+                    "Delete Library…",
+                    systemImage: "trash.slash",
+                    role: .destructive
+                ) {
+                    isDeleteConfirmationPresented = true
+                }
+                .cadenceActionTint(.destructive)
+                .disabled(
+                    model.librarySession.location == nil
+                        || model.isMovingLibrary
+                        || model.isResettingLibrary
+                )
 
-            Text("Moves the Cadence folder to Trash without touching the files you originally imported.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Text("Moves the Cadence folder to Trash without touching the files you originally imported.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 

@@ -155,7 +155,7 @@ extension PlaybackCoordinator {
             )
         }
         if prepared.next == nil, repeatMode != .one, let followingTrackID,
-           resolvedTracks[followingTrackID]?.needsAudioRendering == true {
+           resolvedTracks[followingTrackID]?.needsPreparation == true {
             let intent = playbackIntent
             Task { @MainActor [weak self] in await self?.prepareFollowingTrack(expectedIntent: intent) }
         }
@@ -230,7 +230,7 @@ extension PlaybackCoordinator {
                 message: "The managed audio file is unavailable."
             )
         }
-        let current = try await AudioRenderCache.shared.prepare(resolvedCurrent)
+        let current = try await resolvedCurrent.preparedForPlayback()
         guard generation == loadGeneration else { throw CancellationError() }
         resolvedTracks[currentID] = current
         let kind = routeBackend(for: current.track)
@@ -342,8 +342,8 @@ extension PlaybackCoordinator {
                 refreshAudioPath(next: nil)
                 return
             }
-            if let original = next, original.needsAudioRendering {
-                let prepared = try await AudioRenderCache.shared.prepare(original)
+            if let original = next, original.needsPreparation {
+                let prepared = try await original.preparedForPlayback()
                 guard followingTrackID == nextID, followingPreparationIsCurrent(
                     intent: intent,
                     loadGeneration: expectedLoadGeneration,
@@ -434,7 +434,7 @@ extension PlaybackCoordinator {
         guard
             let followingTrackID,
             let next = resolvedTracks[followingTrackID],
-            !next.needsAudioRendering,
+            !next.needsPreparation,
             routeBackend(for: next.track) == backend
         else {
             return nil

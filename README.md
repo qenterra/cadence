@@ -182,16 +182,23 @@ build settings.
 ## Privacy and security
 
 Cadence does not contain analytics, ads, tracking, or an account system. It
-does not send your local library or listening activity to QenTerra and does not
-synchronize the managed library through iCloud. External project links open
-only when you select one in Settings. Sparkle contacts the published Cadence
-update feed when automatic checks are enabled.
+keeps your local library and listening activity private from QenTerra.
+External project links open when you select one in Settings. Sparkle contacts
+the published Cadence update feed when automatic checks are enabled.
 
-The selected Cadence folder contains managed audio, artwork, lyrics, Trash,
-and recovery records. Its SwiftData catalog and derived search index remain in
-the sandboxed Application Support directory, keyed by the folder's stable
-library identity. Moving the folder therefore does not move a live SQLite
-database onto a removable disk or file-provider volume.
+In **Settings → Library → Library Storage**, choose **On This Mac** or
+**iCloud Drive**. Choose iCloud Drive to create the **Cadence Library** folder,
+or select that folder again to reconnect a previous library. Cadence waits for
+iCloud Drive to confirm an import before it reports completion. A pending
+transfer can be resumed in Library settings.
+
+iCloud Drive downloads music when you play it. Choose **Keep on This Mac**
+from a track, album, or playlist menu to download verified offline copies.
+The library folder holds managed audio, artwork, lyrics, Trash, and recovery
+records. The live catalog and search index use Application Support. In iCloud
+mode, a versioned catalog snapshot preserves playlists and library metadata
+for recovery. Cadence detects conflicting snapshots and preserves the local
+catalog. The current workflow uses one Mac for library edits.
 
 - [Privacy](PRIVACY.md)
 - [Terms of Use](TERMS_OF_USE.md)

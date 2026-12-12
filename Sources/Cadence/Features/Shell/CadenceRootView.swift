@@ -100,10 +100,11 @@ struct CadenceRootView: View {
                 )
             }
         }
+        .disabled(model.isMovingLibrary)
         .dropDestination(
             for: URL.self
         ) { urls, _ in
-            guard !urls.isEmpty else {
+            guard !model.isMovingLibrary, !urls.isEmpty else {
                 return false
             }
             model.acceptImportDrop(urls: urls)
@@ -300,11 +301,16 @@ struct CadenceRootView: View {
             )
         }
         .task(id: folderIconRefreshID) {
-            guard let packageURL = model.librarySession.location?.packageURL else {
+            guard let location = model.librarySession.location else {
                 return
             }
+            let folder = if location.usesCloudDrive, location.musicDirectory.lastPathComponent == "Cadence Library" {
+                location.musicDirectory
+            } else {
+                location.packageURL
+            }
             folderIconController.applyIcon(
-                to: packageURL,
+                to: folder,
                 appearance: LibraryFolderAppearance(colorScheme: colorScheme)
             )
         }

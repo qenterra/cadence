@@ -26,6 +26,7 @@ actor ManagedLibraryImportRecovery {
     private let destination: ManagedLibraryImportDestination
     private let manifestStore: ManagedImportManifestStore
     private let hasher: ContentHasher
+    private var isRecovering = false
 
     init(
         destination: ManagedLibraryImportDestination,
@@ -38,15 +39,25 @@ actor ManagedLibraryImportRecovery {
         self.hasher = hasher
     }
 
-    func recover() async throws -> ManagedImportRecoveryResult {
+    func recover(deferCloudTransfers: Bool = false) async throws -> ManagedImportRecoveryResult {
+        guard !isRecovering else { throw CloudDriveError.importInProgress }
+        isRecovering = true
+        defer { isRecovering = false }
         let manifests = try manifestStore.loadRecoverableManifests()
         guard !manifests.isEmpty else {
             return .empty
+        }
+        if !deferCloudTransfers {
+            try await destination.validateCloudIdentity()
         }
 
         var recovered: [UUID] = []
         var discarded: [UUID] = []
         for manifest in manifests {
+            if deferCloudTransfers, destination.package.location.usesCloudDrive,
+               manifest.state == .filesCommitted || manifest.state == .storeCommitted {
+                continue
+            }
             switch manifest.state {
             case .prepared, .copied:
                 try await discardUncommitted(manifest)
@@ -74,9 +85,19 @@ actor ManagedLibraryImportRecovery {
         )
     }
 
+    func hasPendingCloudImport() throws -> Bool {
+        guard destination.package.location.usesCloudDrive else { return false }
+        return try manifestStore.loadRecoverableManifests().contains {
+            $0.state == .filesCommitted || $0.state == .storeCommitted
+        }
+    }
+
     private func recoverFilesCommitted(
         _ manifest: ManagedImportManifest
     ) async throws -> Bool {
+        if destination.package.location.usesCloudDrive {
+            try await CloudDriveAccess.live.waitForUploads(manifest.cloudAssetURLs(in: destination.package))
+        }
         try await verifyCommittedAssets(manifest)
         let repository = try await destination.prepareRepository()
         let state = try await repository.importSessionState(
@@ -86,6 +107,7 @@ actor ManagedLibraryImportRecovery {
             do {
                 _ = try await repository.commitImport(manifest)
             } catch {
+                if destination.package.location.usesCloudDrive { throw error }
                 try removeFinalAssetsOwnedBy(
                     manifest,
                     requireMissingStagedAsset: false
@@ -111,6 +133,9 @@ actor ManagedLibraryImportRecovery {
     private func finalizeStoreCommitted(
         _ manifest: ManagedImportManifest
     ) async throws {
+        if destination.package.location.usesCloudDrive {
+            try await CloudDriveAccess.live.waitForUploads(manifest.cloudAssetURLs(in: destination.package))
+        }
         try await verifyCommittedAssets(manifest)
         let repository = try await destination.prepareRepository()
         let state = try await repository.importSessionState(
@@ -124,6 +149,9 @@ actor ManagedLibraryImportRecovery {
         }
         if state == .storeCommitted {
             try await repository.completeImport(importID: manifest.importID)
+        }
+        if destination.package.location.usesCloudDrive {
+            try await CloudLibraryCatalog.shared.publishAndWait(destination.package)
         }
         let complete = try manifest.advancing(to: .complete)
         try manifestStore.save(complete)
@@ -173,6 +201,11 @@ actor ManagedLibraryImportRecovery {
     private func verifyCommittedAssets(
         _ manifest: ManagedImportManifest
     ) async throws {
+        if destination.package.location.usesCloudDrive {
+            for url in try manifest.cloudAssetURLs(in: destination.package) {
+                try await CloudDriveAccess.live.materialize(url)
+            }
+        }
         for entry in manifest.entries where entry.state == .copied {
             let audioURL = try destination.package.location.resolve(
                 relativePath: entry.relativeMediaPath

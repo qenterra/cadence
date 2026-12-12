@@ -35,14 +35,19 @@ final class ManagedPlaybackTrackResolver: PlaybackTrackResolving {
 
         let tracks = try await repository.playbackTracks(ids: requestedIDs)
         var resolved: [ResolvedPlaybackTrack] = []
+        let cloud = location.usesCloudDrive
         for track in tracks {
+            if cloud, let local = librarySession.store.cloudOfflineLibrary.localCopy(for: track) {
+                resolved.append(ResolvedPlaybackTrack(track: track, mediaURL: local))
+                continue
+            }
             if let url = try? location.resolve(
-                relativePath: track.relativeMediaPath,
-                directoryHint: .notDirectory
-            ),
-                fileManager.fileExists(atPath: url.path) {
+                   relativePath: track.relativeMediaPath,
+                   directoryHint: .notDirectory
+               ),
+               cloud || fileManager.fileExists(atPath: url.path) {
                 resolved.append(
-                    ResolvedPlaybackTrack(track: track, mediaURL: url)
+                    ResolvedPlaybackTrack(track: track, mediaURL: url, needsCloudDownload: cloud)
                 )
             }
         }

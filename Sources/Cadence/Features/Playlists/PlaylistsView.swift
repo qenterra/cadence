@@ -444,6 +444,7 @@ private extension PlaylistsView {
     private func playlistActions(
         _ playlist: LibraryPlaylistProjection
     ) -> some View {
+        CloudOfflineMenuItem(library: model.cloudOfflineLibrary, selection: .playlist(playlist.id))
         Button(
             HomePinStore.contains(playlist.id, in: .playlist)
                 ? "Unpin from Home"

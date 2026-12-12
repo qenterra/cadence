@@ -95,12 +95,24 @@ struct ResolvedPlaybackTrack: Hashable, Sendable {
     let track: PlaybackTrack
     let mediaURL: URL
     var renderedMediaURL: URL?
+    var needsCloudDownload = false
 
     var playbackURL: URL { renderedMediaURL ?? mediaURL }
 
     var needsAudioRendering: Bool {
         renderedMediaURL == nil
             && SupportedAudioFormat(pathExtension: mediaURL.pathExtension)?.usesExtendedDecoder == true
+    }
+
+    var needsPreparation: Bool { needsCloudDownload || needsAudioRendering }
+
+    func preparedForPlayback() async throws -> Self {
+        var prepared = self
+        if needsCloudDownload {
+            try await CloudDriveAccess.live.materialize(mediaURL)
+            prepared.needsCloudDownload = false
+        }
+        return try await AudioRenderCache.shared.prepare(prepared)
     }
 }
 

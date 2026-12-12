@@ -159,7 +159,7 @@ extension PlaybackCoordinator {
         followingTrackID
             .flatMap { resolvedTracks[$0] }
             .flatMap { candidate in
-                !candidate.needsAudioRendering && routeBackend(
+                !candidate.needsPreparation && routeBackend(
                     for: candidate.track,
                     route: route
                 ) == backend
