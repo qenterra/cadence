@@ -41,6 +41,9 @@ typedef struct {
     size_t start;
     size_t length;
 } CadenceRuleSpan;
+void cadence_sort_titles(const CadenceRuleSpan *keys, size_t count,
+                         const uint8_t *text, size_t text_count, bool ascending,
+                         uint32_t *order);
 typedef struct {
     CadenceRuleSpan artist;
     CadenceRuleSpan album;
@@ -61,6 +64,53 @@ void cadence_filter_rules(const CadenceRuleTrack *tracks, size_t track_count,
                           const CadenceRule *rules, size_t rule_count,
                           const uint8_t *text, size_t text_count,
                           const uint64_t *tags, size_t tag_count, uint8_t *output);
+
+typedef struct {
+    size_t album;
+    size_t artist;
+    size_t direct_start;
+    size_t direct_count;
+    size_t effective_start;
+    size_t effective_count;
+} CadenceTagTrack;
+typedef struct {
+    size_t album_tracks;
+    size_t artist_tracks;
+    size_t artist_albums;
+    size_t paired_tracks;
+    size_t seed;
+} CadenceTagEvidence;
+void cadence_track_tag_evidence(const CadenceTagTrack *tracks, size_t track_count,
+                                size_t target_index, const size_t *tags,
+                                size_t tag_count, CadenceTagEvidence *output,
+                                size_t output_count);
+
+typedef struct {
+    size_t artist;
+    size_t direct_start;
+    size_t direct_count;
+} CadenceTagAlbum;
+void cadence_album_tag_evidence(const CadenceTagTrack *tracks, size_t track_count,
+                                const CadenceTagAlbum *albums, size_t album_count,
+                                size_t target_index, const size_t *tags,
+                                size_t tag_count, CadenceTagEvidence *output,
+                                size_t output_count);
+
+typedef struct {
+    size_t start;
+    size_t length;
+    uint64_t byte_count;
+} CadenceRelocationFile;
+size_t cadence_verify_relocation_sizes(const char *root, const uint8_t *paths,
+                                       size_t path_length, const CadenceRelocationFile *files,
+                                       size_t file_count);
+
+typedef struct CadenceBassFilter CadenceBassFilter;
+CadenceBassFilter *cadence_bass_create(double rate, size_t channels);
+size_t cadence_bass_levels(CadenceBassFilter *state, const void *channel_buffers,
+                           size_t frames, size_t frames_per_level, float *levels,
+                           size_t capacity);
+void cadence_bass_free(CadenceBassFilter *state);
 
 typedef struct {
     size_t offset;

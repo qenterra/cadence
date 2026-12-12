@@ -162,6 +162,34 @@ struct AllTracksPerformanceTests {
         #expect(window.track(at: 0) == track)
     }
 
+    @Test("Prepared track rows satisfy deep jumps without another page request")
+    func preparedRowsServeDeepJumps() async {
+        let tracks = makeTracks(count: 4096)
+        let counter = TrackWindowLoadCounter()
+        let window = LibraryTrackWindow(
+            prefetchPages: 0,
+            snapshotLoader: { _ in ResidentTrackRows(rows: tracks) },
+            versionedLoader: { _, offset, limit, _ in
+                await counter.record(offset: offset, limit: limit)
+                return Array(tracks.dropFirst(offset).prefix(limit))
+            }
+        )
+        await window.configure(
+            totalCount: tracks.count,
+            query: .allTracks,
+            contentVersion: TrackTableContentVersion(sourceID: UUID(), generation: 0)
+        )
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(2))
+        while window.needsLoad(page: 50), clock.now < deadline {
+            await Task.yield()
+        }
+        #expect(window.track(at: 3200) == tracks[3200])
+        #expect(window.index(ofTrackID: tracks[3200].id) == 3200)
+        await window.load(page: 50)
+        #expect(await counter.requests == [0])
+    }
+
     @Test("A superseded semantic refresh cannot publish its older version")
     func supersededSemanticRefreshCannotRegressContentVersion() async {
         let initial = makeTrack(title: "Initial")

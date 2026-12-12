@@ -8,7 +8,7 @@ pub struct CadenceRuleSpan {
 }
 
 impl CadenceRuleSpan {
-    fn get<T>(self, values: &[T]) -> &[T] {
+    pub(crate) fn get<T>(self, values: &[T]) -> &[T] {
         values
             .get(self.start..)
             .and_then(|tail| tail.get(..self.length))

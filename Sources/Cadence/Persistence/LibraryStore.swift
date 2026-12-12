@@ -485,8 +485,29 @@ private extension LibraryStore {
                 version: version
             )
         }
-        allTracksWindow = LibraryTrackWindow(versionedLoader: windowLoader)
-        favoriteTracksWindow = LibraryTrackWindow(versionedLoader: windowLoader)
+        let container = repository.modelContainer
+        let snapshotLoader: TrackWindowSnapshotLoader = { [weak self] query in
+            guard let self, let task = startAttachmentTask(context: captureLibraryContext(), operation: {
+                let worker = Task.detached(priority: .utility) {
+                    let reader = LibraryRepository(modelContainer: container)
+                    return try await reader.trackWindowSnapshot(query: query)
+                }
+                return try await withTaskCancellationHandler {
+                    try await worker.value
+                } onCancel: {
+                    worker.cancel()
+                }
+            }) else {
+                throw CancellationError()
+            }
+            return try await withTaskCancellationHandler {
+                try await task.value
+            } onCancel: {
+                task.cancel()
+            }
+        }
+        allTracksWindow = LibraryTrackWindow(snapshotLoader: snapshotLoader, versionedLoader: windowLoader)
+        favoriteTracksWindow = LibraryTrackWindow(snapshotLoader: snapshotLoader, versionedLoader: windowLoader)
         lyricsService = package.map {
             ManagedLyricsService(package: $0, repository: repository)
         }

@@ -218,16 +218,45 @@ actor LibraryRelocator {
         stagingURL: URL,
         progress: @escaping @Sendable (LibraryRelocationProgress) async -> Void
     ) async throws {
-        for (index, file) in files.enumerated() {
+        for start in stride(from: 0, to: files.count, by: 256) {
             try Task.checkCancellation()
-            let copiedURL = stagingURL.appending(path: file.relativePath)
-            let digest = try await hasher.sha256(of: copiedURL)
-            guard digest == file.sha256 else {
-                throw LibraryRelocationError.verificationFailed(file.relativePath)
+            let end = min(start + 256, files.count)
+            let batch = files[start ..< end]
+            try verifyFileSizes(batch, stagingURL: stagingURL)
+            for (offset, file) in batch.enumerated() {
+                try Task.checkCancellation()
+                let copiedURL = stagingURL.appending(path: file.relativePath)
+                let digest = try await hasher.sha256(of: copiedURL)
+                guard digest == file.sha256 else {
+                    throw LibraryRelocationError.verificationFailed(file.relativePath)
+                }
+                await progress(
+                    .init(phase: .verifying, completedCount: start + offset + 1, totalCount: files.count)
+                )
             }
-            await progress(
-                .init(phase: .verifying, completedCount: index + 1, totalCount: files.count)
+        }
+    }
+
+    private func verifyFileSizes(
+        _ files: ArraySlice<RelocationFile>,
+        stagingURL: URL
+    ) throws {
+        var paths: [UInt8] = []
+        let entries = files.map { file in
+            let start = paths.count
+            paths.append(contentsOf: file.relativePath.utf8)
+            return CadenceRelocationFile(
+                start: start,
+                length: paths.count - start,
+                byte_count: UInt64(max(file.byteCount, 0))
             )
+        }
+        let failed = stagingURL.withUnsafeFileSystemRepresentation { root in
+            guard let root else { return 0 }
+            return cadence_verify_relocation_sizes(root, paths, paths.count, entries, entries.count)
+        }
+        if failed < files.count {
+            throw LibraryRelocationError.verificationFailed(files[files.startIndex + failed].relativePath)
         }
     }
 
@@ -317,8 +346,7 @@ private extension LibraryRelocator {
             return []
         }
         return try enumerator.compactMap { element in
-            guard let url = element as? URL else { return nil }
-            guard !url.standardizedFileURL.path.hasPrefix(derivedSearchPath) else {
+            guard let url = element as? URL, !url.standardizedFileURL.path.hasPrefix(derivedSearchPath) else {
                 return nil
             }
             return try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true

@@ -42,6 +42,75 @@ extension LibraryRepository {
         return try trackProjections(modelContext.fetch(descriptor))
     }
 
+    func trackWindowSnapshot(query: LibraryTrackQuery) throws -> ResidentTrackRows {
+        try Task.checkCancellation()
+        let records: [TrackRecord] = switch query.sort.field {
+        case .album, .year:
+            try relationshipSortedRecords(query: query)
+        case .song, .duration:
+            try scalarSnapshotRecords(query: query)
+        }
+        var rows: [LibraryTrackProjection] = []
+        rows.reserveCapacity(records.count)
+        for start in stride(from: 0, to: records.count, by: 512) {
+            try Task.checkCancellation()
+            let end = min(start + 512, records.count)
+            try rows.append(contentsOf: trackProjections(Array(records[start ..< end])))
+        }
+        return ResidentTrackRows(rows: rows)
+    }
+
+    private func scalarSnapshotRecords(query: LibraryTrackQuery) throws -> [TrackRecord] {
+        var descriptor = trackDescriptor(
+            scope: query.scope,
+            search: query.search,
+            sortBy: [SortDescriptor(\TrackRecord.sortIdentity)]
+        )
+        descriptor.relationshipKeyPathsForPrefetching = [
+            \TrackRecord.artist,
+            \TrackRecord.album,
+            \TrackRecord.lyrics,
+        ]
+        let records = try modelContext.fetch(descriptor)
+        let ascending = query.sort.direction == .ascending
+        if let order = scalarSnapshotOrder(records, field: query.sort.field, ascending: ascending) {
+            return order.map { records[Int($0)] }
+        }
+        descriptor.sortBy = query.sort.field == .song
+            ? titleSortDescriptors(isAscending: ascending)
+            : scalarSortDescriptors(query.sort)
+        return try modelContext.fetch(descriptor)
+    }
+
+    private func scalarSnapshotOrder(
+        _ records: [TrackRecord],
+        field: LibraryTrackSortField,
+        ascending: Bool
+    ) -> [UInt32]? {
+        guard records.count <= Int(UInt32.max) else { return nil }
+        var order = [UInt32](repeating: 0, count: records.count)
+        if field == .duration {
+            guard records.allSatisfy(\.duration.isFinite) else { return nil }
+            let keys = records.map { record in
+                CadenceSortKey(key: 0, number: 0, duration: record.duration == 0 ? 0 : record.duration, present: true)
+            }
+            cadence_sort(keys, keys.count, 2, ascending, &order)
+        } else {
+            var text: [UInt8] = []
+            var keys: [CadenceRuleSpan] = []
+            keys.reserveCapacity(records.count)
+            for record in records {
+                let bytes = record.normalizedTitle.utf8
+                // Let the store handle non-ASCII collation and preserve the cursor order.
+                guard bytes.allSatisfy({ $0 > 0 && $0 < 128 }) else { return nil }
+                keys.append(CadenceRuleSpan(start: text.count, length: bytes.count))
+                text.append(contentsOf: bytes)
+            }
+            cadence_sort_titles(keys, keys.count, text, text.count, ascending, &order)
+        }
+        return order
+    }
+
     private func relationshipSortedWindow(
         query: LibraryTrackQuery,
         offset: Int,

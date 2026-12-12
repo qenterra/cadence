@@ -15,6 +15,20 @@ typealias VersionedTrackWindowLoader = @Sendable (
     _ version: TrackTableContentVersion?
 ) async throws -> [LibraryTrackProjection]
 
+struct ResidentTrackRows: Sendable {
+    let rows: [LibraryTrackProjection]
+    let indexesByID: [UUID: Int]
+
+    init(rows: [LibraryTrackProjection]) {
+        self.rows = rows
+        indexesByID = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($0.element.id, $0.offset) })
+    }
+}
+
+typealias TrackWindowSnapshotLoader = @MainActor @Sendable (
+    LibraryTrackQuery
+) async throws -> ResidentTrackRows
+
 enum TrackViewportLoadState: Equatable, Sendable {
     case idle
     case loading
@@ -28,6 +42,7 @@ final class LibraryTrackWindow {
     let pageSize: Int
     private let prefetchPages: Int
     private let loader: VersionedTrackWindowLoader
+    private let snapshotLoader: TrackWindowSnapshotLoader?
 
     private(set) var totalCount = 0
     private(set) var query = LibraryTrackQuery.allTracks
@@ -43,6 +58,13 @@ final class LibraryTrackWindow {
     private var generation = 0
     @ObservationIgnored
     private var requestedContentVersion: TrackTableContentVersion?
+
+    @ObservationIgnored
+    private var residentRows: ResidentTrackRows?
+    @ObservationIgnored
+    private var residentOverrides: [UUID: LibraryTrackProjection] = [:]
+    @ObservationIgnored
+    private var snapshotTask: Task<Void, Never>?
 
     convenience init(
         pageSize: Int = 64,
@@ -64,12 +86,14 @@ final class LibraryTrackWindow {
         pageSize: Int = 64,
         pageCapacity: Int = 5,
         prefetchPages: Int = 1,
+        snapshotLoader: TrackWindowSnapshotLoader? = nil,
         versionedLoader: @escaping VersionedTrackWindowLoader
     ) {
         let boundedPageSize = min(max(pageSize, 1), 200)
         self.pageSize = boundedPageSize
         self.prefetchPages = max(prefetchPages, 0)
         loader = versionedLoader
+        self.snapshotLoader = snapshotLoader
         pages = PageWindow(pageCapacity: pageCapacity)
         requests = PageRequestTracker(pageSize: boundedPageSize)
     }
@@ -82,7 +106,7 @@ final class LibraryTrackWindow {
     }
 
     func needsLoad(page: Int) -> Bool {
-        guard page >= 0, page < pageCount else {
+        guard residentRows == nil, page >= 0, page < pageCount else {
             return false
         }
         return requests.needsRequest(containing: page * pageSize)
@@ -121,8 +145,11 @@ final class LibraryTrackWindow {
         query: LibraryTrackQuery,
         contentVersion: TrackTableContentVersion
     ) async {
-        requestedContentVersion = contentVersion
         let boundedCount = max(totalCount, 0)
+        if query != self.query || boundedCount != self.totalCount || requestedContentVersion != contentVersion {
+            resetSnapshot()
+        }
+        requestedContentVersion = contentVersion
         let replacesSource = self.contentVersion?.sourceID
             != contentVersion.sourceID
         guard
@@ -162,6 +189,7 @@ final class LibraryTrackWindow {
                 }
             }
             self.contentVersion = contentVersion
+            prepareSnapshot()
             if boundedCount == 0 {
                 firstPageState = .ready
             }
@@ -183,6 +211,7 @@ final class LibraryTrackWindow {
     }
 
     func retryFirstPage() async {
+        guard residentRows == nil else { return }
         guard totalCount > 0 else {
             firstPageState = .ready
             return
@@ -193,21 +222,54 @@ final class LibraryTrackWindow {
 
     func track(at index: Int) -> LibraryTrackProjection? {
         _ = revision
+        if let snapshot = residentRows, snapshot.rows.indices.contains(index) {
+            let track = snapshot.rows[index]
+            return residentOverrides[track.id] ?? track
+        }
         return pages.item(at: index, pageSize: pageSize)
     }
 
     func index(ofTrackID trackID: UUID) -> Int? {
-        pages.index(
+        residentRows?.indexesByID[trackID] ?? pages.index(
             where: { $0.id == trackID },
             pageSize: pageSize
         )
     }
 
     func replace(_ track: LibraryTrackProjection) {
-        guard pages.replace(where: { $0.id == track.id }, with: track) else {
+        let replacedPage = pages.replace(where: { $0.id == track.id }, with: track)
+        if residentRows?.indexesByID[track.id] != nil || snapshotTask != nil {
+            residentOverrides[track.id] = track
+            revision &+= 1
+        } else if replacedPage {
+            revision &+= 1
+        }
+    }
+
+    private func resetSnapshot() {
+        snapshotTask?.cancel()
+        snapshotTask = nil
+        residentRows = nil
+        residentOverrides.removeAll()
+    }
+
+    private func prepareSnapshot() {
+        guard let snapshotLoader, totalCount >= 4096, snapshotTask == nil, residentRows == nil else {
             return
         }
-        revision &+= 1
+        let query = query
+        let generation = generation
+        snapshotTask = Task { [weak self] in
+            let result = try? await snapshotLoader(query)
+            guard let self, !Task.isCancelled, self.generation == generation else { return }
+            snapshotTask = nil
+            guard let result, result.rows.count == totalCount else {
+                residentOverrides.removeAll()
+                return
+            }
+            residentRows = result
+            revision &+= 1
+        }
     }
 
     func load(
@@ -218,6 +280,7 @@ final class LibraryTrackWindow {
     ) async {
         guard
             !Task.isCancelled,
+            residentRows == nil,
             page >= 0,
             page < pageCount,
             let requestedPage = requests.beginRequest(
@@ -287,6 +350,7 @@ final class LibraryTrackWindow {
         requests.finishRequest(page: page)
         if page == 0 {
             firstPageState = .ready
+            prepareSnapshot()
         }
         if let evictedPage {
             requests.forgetRequest(page: evictedPage)

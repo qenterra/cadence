@@ -1,3 +1,4 @@
+import AVFAudio
 import Foundation
 import QenTerraAudioAnalysis
 
@@ -8,7 +9,83 @@ let defaultPlaybackBassEnvelopeLoader: PlaybackBassEnvelopeLoading = { url in
     guard !Task.isCancelled else {
         return nil
     }
+    do {
+        if let envelope = try RustBassEnvelope.analyze(url: url) {
+            return envelope
+        }
+    } catch is CancellationError {
+        return nil
+    } catch {
+        // Retry through the platform analyzer if its PCM conversion differs.
+    }
     return try? PlaybackBassEnvelopeAnalyzer.analyze(url: url)
+}
+
+private enum RustBassEnvelope {
+    static func analyze(url: URL) throws -> PlaybackBassEnvelope? {
+        let file = try AVAudioFile(forReading: url)
+        let format = file.processingFormat
+        let rate = format.sampleRate
+        guard rate.isFinite, rate > 0, rate <= 768_000,
+              format.commonFormat == .pcmFormatFloat32, !format.isInterleaved,
+              let filter = cadence_bass_create(rate, Int(format.channelCount)) else {
+            return nil
+        }
+        defer { cadence_bass_free(filter) }
+        let frameLimit = min(max(file.length - file.framePosition, 0), Int64(1800 * rate))
+        guard frameLimit > 0 else {
+            return PlaybackBassEnvelope(samplesPerSecond: 60, levels: [])
+        }
+        let count = min(max(Int(ceil(Double(frameLimit) / rate * 60)), 1), 108_000)
+        let framesPerLevel = max(Int(ceil(Double(frameLimit) / Double(count))), 1)
+        let capacity = framesPerLevel * max(65536 / framesPerLevel, 1)
+        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(capacity)) else {
+            return nil
+        }
+        return try read(
+            file: file,
+            buffer: buffer,
+            filter: filter,
+            frameLimit: frameLimit,
+            framesPerLevel: framesPerLevel,
+            levelLimit: count
+        )
+    }
+
+    private static func read(
+        file: AVAudioFile,
+        buffer: AVAudioPCMBuffer,
+        filter: OpaquePointer,
+        frameLimit: Int64,
+        framesPerLevel: Int,
+        levelLimit: Int
+    ) throws -> PlaybackBassEnvelope {
+        var levels = [Float](repeating: 0, count: levelLimit)
+        var remaining = frameLimit
+        var written = 0
+        while remaining > 0, written < levelLimit {
+            try Task.checkCancellation()
+            buffer.frameLength = 0
+            try file.read(into: buffer, frameCount: AVAudioFrameCount(min(remaining, Int64(buffer.frameCapacity))))
+            guard buffer.frameLength > 0, let channels = buffer.floatChannelData else { break }
+            let frames = min(Int64(buffer.frameLength), remaining)
+            written += levels.withUnsafeMutableBufferPointer { output in
+                cadence_bass_levels(
+                    filter,
+                    UnsafeRawPointer(channels),
+                    Int(frames),
+                    framesPerLevel,
+                    output.baseAddress?.advanced(by: written),
+                    levelLimit - written
+                )
+            }
+            remaining -= frames
+        }
+        return PlaybackBassEnvelope(
+            samplesPerSecond: file.processingFormat.sampleRate / Double(framesPerLevel),
+            levels: Array(levels.prefix(written))
+        )
+    }
 }
 
 struct PlaybackBassMediaIdentity: Hashable, Sendable {

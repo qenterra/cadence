@@ -1,7 +1,10 @@
+mod bass;
 mod flac;
+mod integrity;
 mod lrc;
 mod palette;
 mod rules;
+mod tag_evidence;
 
 use std::collections::{HashMap, HashSet};
 use std::slice;
@@ -170,6 +173,47 @@ pub unsafe extern "C" fn cadence_selection(
     for (id, flag) in visible.iter().zip(output) {
         *flag = u8::from(ids.contains(id));
     }
+}
+
+/// The input rows must be sorted by identity. This compares ASCII catalog keys
+/// with SQLite's byte order and keeps identity ascending in either direction.
+///
+/// # Safety
+/// `keys` and `order` hold `count` entries. `text` holds `text_count` bytes.
+/// Input arrays do not overlap the output.
+#[no_mangle]
+pub unsafe extern "C" fn cadence_sort_titles(
+    keys: *const rules::CadenceRuleSpan,
+    count: usize,
+    text: *const u8,
+    text_count: usize,
+    ascending: bool,
+    order: *mut u32,
+) {
+    if count == 0 || count > u32::MAX as usize {
+        return;
+    }
+    let keys = unsafe { slice::from_raw_parts(keys, count) };
+    let text = if text_count == 0 {
+        &[]
+    } else {
+        unsafe { slice::from_raw_parts(text, text_count) }
+    };
+    let order = unsafe { slice::from_raw_parts_mut(order, count) };
+    for (index, row) in order.iter_mut().enumerate() {
+        *row = index as u32;
+    }
+    order.sort_unstable_by(|lhs, rhs| {
+        let primary = keys[*lhs as usize]
+            .get(text)
+            .cmp(keys[*rhs as usize].get(text));
+        let primary = if ascending {
+            primary
+        } else {
+            primary.reverse()
+        };
+        primary.then_with(|| lhs.cmp(rhs))
+    });
 }
 
 #[cfg(test)]
