@@ -733,6 +733,25 @@ struct LyricsDomainTests {
         #expect(timeline.activeLineID(at: 12) == lyrics.lines[2].id)
     }
 
+    @Test("The compiled timeline is reused across seeks and replaced when lines change")
+    func compiledTimelineReuse() {
+        var lyrics = document(texts: ["First", "", "Second"], times: [4, nil, 8])
+        let original = lyrics
+        let timeline = lyrics.timeline
+        #expect(SynchronizedLyricTimeline(document: lyrics).id == timeline.id)
+        #expect(lyrics.activeLine(at: 8)?.id == lyrics.lines[2].id)
+        #expect(lyrics.activeLine(at: 4)?.id == lyrics.lines[0].id)
+        #expect(lyrics.timeline.id == timeline.id)
+
+        lyrics.lines[2].startTime = 12
+        #expect(lyrics.timeline.id != timeline.id)
+        #expect(lyrics.activeLine(at: 8)?.id == lyrics.lines[0].id)
+        #expect(original.activeLine(at: 8)?.id == original.lines[2].id)
+        lyrics.lines[2].startTime = nil
+        #expect(lyrics.timingStatus == .partiallySynchronized)
+        #expect(lyrics.activeLine(at: 12) == nil)
+    }
+
     @Test("Timestamp validation allows missing stanza times and reports exact rows")
     func validation() {
         let lyrics = document(

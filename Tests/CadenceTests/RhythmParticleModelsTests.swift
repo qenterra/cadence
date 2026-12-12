@@ -142,6 +142,30 @@ struct RhythmParticleModelsTests {
 }
 
 struct RhythmParticleMotionTests {
+    @Test("A burst produces four ordered keyframes per particle")
+    func burstKeyframesMatchIndividualSamples() {
+        var simulation = RhythmParticleSimulation()
+        var random = SplitMix64(seed: 113)
+        simulation.registerHit(
+            lane: .right,
+            origin: CGPoint(x: 0.3, y: 0.5),
+            palette: .particleFixture,
+            time: 12,
+            generator: &random
+        )
+        let particles = simulation.allParticles
+        let frames = RhythmParticle.animationFrames(for: particles)
+        let times = RhythmParticle.keyframeTimes
+        #expect(frames.count == particles.count * times.count)
+        for (index, particle) in particles.enumerated() {
+            let start = index * times.count
+            for (offset, time) in times.dropLast().enumerated() {
+                #expect(frames[start + offset] == particle.sample(at: particle.startedAt + time * particle.lifetime))
+            }
+            #expect(frames[start + times.count - 1].opacity == 0)
+        }
+    }
+
     @Test("Particles keep moving after key release and settle into dust")
     func particlesContinueBallistically() throws {
         var simulation = RhythmParticleSimulation()

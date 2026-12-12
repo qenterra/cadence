@@ -875,6 +875,56 @@ extension AllTracksPerformanceTests {
         #expect(plan.resetsEndPaging)
     }
 
+    @Test("Applying mixed row edits in AppKit restores the surviving track selection")
+    func materializedMixedChangesKeepSelection() {
+        let rows = makeTracks(count: 10)
+        let initialRows = Array(rows.prefix(8))
+        let sortedRows = [rows[1], rows[0], rows[2], rows[4], rows[3], rows[6], rows[9], rows[7]]
+        let probe = TrackTableWorkProbe()
+        let version = TrackTableContentVersion(sourceID: UUID(), generation: 0)
+        var selected: Set<UUID> = [rows[4].id, rows[5].id]
+        let selection = Binding(get: { selected }, set: { selected = $0 })
+        func core(_ rows: [LibraryTrackProjection], _ version: TrackTableContentVersion) -> TrackTableCore {
+            TrackTableCore(
+                model: presentationModel,
+                context: .library,
+                snapshot: makeSnapshot(rows: rows, version: version),
+                virtualWindow: nil,
+                columns: [.album, .year, .time],
+                widths: presentation.widths,
+                playlistID: nil,
+                queueSource: .adHoc,
+                reorderAction: nil,
+                onReachEnd: nil,
+                workProbe: probe,
+                selection: selection
+            )
+        }
+        let initial = core(initialRows, version)
+        let coordinator = TrackTableCore.Coordinator(parent: initial)
+        let table = NSTableView(frame: NSRect(x: 0, y: 0, width: 900, height: 480))
+        table.allowsMultipleSelection = true
+        table.addTableColumn(NSTableColumn(identifier: .init("row")))
+        table.dataSource = coordinator
+        table.delegate = coordinator
+        let scroll = NSScrollView(frame: table.frame)
+        scroll.documentView = table
+        coordinator.attach(tableView: table, scrollView: scroll)
+        defer { coordinator.detach() }
+        initial.applyUpdate(to: scroll, coordinator: coordinator)
+        #expect(table.selectedRowIndexes == IndexSet(integersIn: 4 ..< 6))
+        probe.reset()
+
+        core(sortedRows, version.advanced()).applyUpdate(to: scroll, coordinator: coordinator)
+
+        #expect(table.numberOfRows == 8)
+        #expect(selected == [rows[4].id])
+        #expect(table.selectedRowIndexes == IndexSet(integer: 3))
+        #expect(probe.fullReloads == 0)
+        #expect(probe.insertedRows > 0)
+        #expect(probe.removedRows > 0)
+    }
+
     @Test("Native drag payload preserves selected playlist order")
     func nativeDragDropUsesStableTrackIDs() throws {
         let rows = makeTracks(count: 6)
@@ -1835,11 +1885,9 @@ private final class NativeProductionTrackScrollFixture {
         return RealWindowScrollTimingReport(
             profile: profile,
             durations: durations,
-            newConfigurations:
-            probe.nativeCellConfigurations - configurationsBefore,
+            newConfigurations: probe.nativeCellConfigurations - configurationsBefore,
             newRoots: probe.nativeCellCreations - creationsBefore,
-            identityChanges:
-            probe.nativeTrackIdentityChanges - identityChangesBefore
+            identityChanges: probe.nativeTrackIdentityChanges - identityChangesBefore
         )
     }
 

@@ -166,9 +166,15 @@ struct AllTracksPerformanceTests {
     func preparedRowsServeDeepJumps() async {
         let tracks = makeTracks(count: 4096)
         let counter = TrackWindowLoadCounter()
+        let version = TrackTableContentVersion(sourceID: UUID(), generation: 0)
+        let catalog = ResidentTrackCatalog(rows: tracks)
+        let ids = tracks.map(\.id)
         let window = LibraryTrackWindow(
             prefetchPages: 0,
-            snapshotLoader: { _ in ResidentTrackRows(rows: tracks) },
+            snapshotLoader: { query in
+                let ordering = query.sort.direction == .descending ? Array(ids.reversed()) : ids
+                return ResidentTrackRows(catalog: catalog, orderingIDs: ordering)
+            },
             versionedLoader: { _, offset, limit, _ in
                 await counter.record(offset: offset, limit: limit)
                 return Array(tracks.dropFirst(offset).prefix(limit))
@@ -177,7 +183,7 @@ struct AllTracksPerformanceTests {
         await window.configure(
             totalCount: tracks.count,
             query: .allTracks,
-            contentVersion: TrackTableContentVersion(sourceID: UUID(), generation: 0)
+            contentVersion: version
         )
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(2))
@@ -187,6 +193,20 @@ struct AllTracksPerformanceTests {
         #expect(window.track(at: 3200) == tracks[3200])
         #expect(window.index(ofTrackID: tracks[3200].id) == 3200)
         await window.load(page: 50)
+        #expect(await counter.requests == [0])
+
+        let before = window.orderRevision
+        await window.configure(
+            totalCount: tracks.count,
+            query: LibraryTrackQuery(sort: LibraryTrackSort(field: .song, direction: .descending)),
+            contentVersion: version
+        )
+        #expect(window.track(at: 3200) != nil)
+        let reorderDeadline = clock.now.advanced(by: .seconds(2))
+        while window.orderRevision == before, clock.now < reorderDeadline {
+            await Task.yield()
+        }
+        #expect(window.index(ofTrackID: tracks[3200].id) == 895)
         #expect(await counter.requests == [0])
     }
 
@@ -625,6 +645,65 @@ extension AllTracksPerformanceTests {
         )
         #expect(plan.resetsEndPaging)
         #expect(probe.sortPasses == 1)
+    }
+
+    @Test("A prepared virtual sort updates visible rows and reconciles track selection")
+    func preparedVirtualSortReloadsChangedRowsOnly() {
+        let rows = makeTracks(count: 4)
+        let windowID = ObjectIdentifier(presentationModel)
+        let version = TrackTableContentVersion(sourceID: UUID(), generation: 0)
+        let old = TrackTableVirtualIdentity(
+            windowID: windowID, query: .allTracks, totalCount: rows.count,
+            contentVersion: version, hasPreparedRows: true
+        )
+        let new = TrackTableVirtualIdentity(
+            windowID: windowID, query: LibraryTrackQuery(sort: LibraryTrackSort(field: .year, direction: .descending)),
+            totalCount: rows.count, contentVersion: version, hasPreparedRows: true
+        )
+        let selection: Set<UUID> = [rows[0].id]
+        let previous = TrackTableRenderedState(
+            source: .virtual(identity: old, revision: 1, stamps: [0: .track(rows[0]), 1: .track(rows[1])]),
+            selection: selection,
+            presentation: presentation
+        )
+        let plan = TrackTableUpdatePlanner.plan(
+            previous: previous,
+            source: .virtual(identity: new, revision: 2, stamps: [0: .track(rows[2]), 1: .track(rows[1])]),
+            selection: selection,
+            presentation: presentation,
+            visibleRows: IndexSet(integersIn: 0 ..< 2)
+        )
+        #expect(plan.reload == .rows(IndexSet(integer: 0)))
+        #expect(plan.reconcilesVirtualSelection)
+        #expect(plan.restoresSelection)
+    }
+
+    @Test("A replacement order restores offscreen selection even when visible rows stay in place")
+    func preparedOrderCompletionRestoresOffscreenSelection() {
+        let rows = makeTracks(count: 4)
+        let windowID = ObjectIdentifier(presentationModel)
+        let query = LibraryTrackQuery(sort: LibraryTrackSort(field: .year, direction: .descending))
+        let before = TrackTableVirtualIdentity(
+            windowID: windowID, query: query, totalCount: rows.count, hasPreparedRows: true, orderRevision: 1
+        )
+        let after = TrackTableVirtualIdentity(
+            windowID: windowID, query: query, totalCount: rows.count, hasPreparedRows: true, orderRevision: 2
+        )
+        let visible: [Int: TrackTableRowStamp] = [0: .track(rows[0]), 1: .track(rows[1])]
+        let selection: Set<UUID> = [rows[3].id]
+        let plan = TrackTableUpdatePlanner.plan(
+            previous: TrackTableRenderedState(
+                source: .virtual(identity: before, revision: 1, stamps: visible),
+                selection: selection, presentation: presentation
+            ),
+            source: .virtual(identity: after, revision: 2, stamps: visible),
+            selection: selection,
+            presentation: presentation,
+            visibleRows: IndexSet(integersIn: 0 ..< 2)
+        )
+        #expect(plan.reload == .none)
+        #expect(plan.reconcilesVirtualSelection)
+        #expect(plan.restoresSelection)
     }
 
     @Test("Projection sorting is memoized by semantic key")

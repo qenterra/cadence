@@ -365,12 +365,7 @@ extension TrackTableCore.Coordinator {
             return .unavailable
         }
         return .virtual(
-            TrackTableVirtualIdentity(
-                windowID: ObjectIdentifier(window),
-                query: window.query,
-                totalCount: window.totalCount,
-                contentVersion: window.contentVersion
-            ),
+            TrackTableVirtualIdentity(window: window),
             revision: window.revision
         )
     }
@@ -416,12 +411,9 @@ extension TrackTableCore.Coordinator {
     }
 
     func request(page: Int) {
-        guard let window = parent.virtualWindow else {
-            return
-        }
-        guard
-            window.needsLoad(page: page),
-            pendingPages[page] == nil
+        guard let window = parent.virtualWindow,
+              window.needsLoad(page: page),
+              pendingPages[page] == nil
         else {
             return
         }
@@ -901,12 +893,7 @@ extension TrackTableCore.Coordinator {
         guard let window = parent.virtualWindow else {
             preconditionFailure("A track table must have one row source")
         }
-        let identity = TrackTableVirtualIdentity(
-            windowID: ObjectIdentifier(window),
-            query: window.query,
-            totalCount: window.totalCount,
-            contentVersion: window.contentVersion
-        )
+        let identity = TrackTableVirtualIdentity(window: window)
         if let renderedState,
            case let .virtual(
                renderedIdentity,
@@ -1022,12 +1009,7 @@ extension TrackTableCore.Coordinator {
                 revision,
                 stamps
             ) = renderedState.source,
-            identity == TrackTableVirtualIdentity(
-                windowID: ObjectIdentifier(window),
-                query: window.query,
-                totalCount: window.totalCount,
-                contentVersion: window.contentVersion
-            ),
+            identity == TrackTableVirtualIdentity(window: window),
             stamps[row] != stamp
         else {
             return

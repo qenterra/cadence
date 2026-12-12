@@ -15,18 +15,13 @@ struct CadenceModeLyricProjection: Sendable {
         guard let document else {
             return unavailable(status: .missing)
         }
-        guard document.timingStatus == .synchronized else {
-            return unavailable(status: document.timingStatus)
+        let timeline = document.timeline
+        guard timeline.status == .synchronized else {
+            return unavailable(status: timeline.status)
         }
-
-        let contentLines = document.lines.filter { !$0.isBlank }
-        guard !contentLines.isEmpty else {
-            return unavailable(status: .missing)
-        }
-        let activeLine = document.activeLine(at: presentationTime)
-        let anchorIndex = activeLine.flatMap { activeLine in
-            contentLines.firstIndex { $0.id == activeLine.id }
-        } ?? 0
+        let contentLines = timeline.contentLines
+        let activeIndex = timeline.activeLineIndex(at: presentationTime)
+        let anchorIndex = activeIndex ?? 0
         let slots = (-Self.activeSlotIndex ... Self.activeSlotIndex).map { offset -> LyricLine? in
             let index = anchorIndex + offset
             guard contentLines.indices.contains(index) else {
@@ -37,7 +32,7 @@ struct CadenceModeLyricProjection: Sendable {
 
         return CadenceModeLyricProjection(
             slots: slots,
-            activeLineID: activeLine?.id,
+            activeLineID: activeIndex.map { contentLines[$0].id },
             status: .synchronized
         )
     }

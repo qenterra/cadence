@@ -3,7 +3,9 @@ mod flac;
 mod integrity;
 mod lrc;
 mod palette;
+mod particle;
 mod rules;
+mod table_diff;
 mod tag_evidence;
 
 use std::collections::{HashMap, HashSet};

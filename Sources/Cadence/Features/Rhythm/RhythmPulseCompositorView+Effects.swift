@@ -105,7 +105,7 @@ extension RhythmPulseCompositorView {
         )
     }
 
-    func makeParticleLayer(_ particle: RhythmParticle) -> CALayer {
+    func makeParticleLayer(_ particle: RhythmParticle, frames: ArraySlice<RhythmParticleSample>) -> CALayer {
         let particleLayer = particleLayerPool.popLast() ?? CALayer()
         RhythmReusableLayer.prepareForReuse(
             particleLayer,
@@ -127,7 +127,7 @@ extension RhythmPulseCompositorView {
                 to: particleLayer
             )
         } else {
-            animateParticle(particle, layer: particleLayer)
+            animateParticle(particle, frames: frames, layer: particleLayer)
         }
         return particleLayer
     }
@@ -201,31 +201,21 @@ extension RhythmPulseCompositorView {
 
     func animateParticle(
         _ particle: RhythmParticle,
+        frames: ArraySlice<RhythmParticleSample>,
         layer: CALayer
     ) {
-        let sampleCount = 4
-        let times = normalizedTimes(count: sampleCount)
-        let samples = times.map { progress in
-            particle.sample(at: particle.startedAt + progress * particle.lifetime)
-        }
+        let times = RhythmParticle.keyframeTimes
+        let points = frames.map { point($0.position) }
         let group = CAAnimationGroup()
         group.animations = [
-            keyframe("position", times: times) { progress in
-                let sample = sample(at: progress, in: samples)
-                return NSValue(point: point(sample.position))
-            },
-            keyframe("opacity", times: times) { progress in
-                let sample = sample(at: progress, in: samples)
-                return sample.opacity * intensity(atX: point(sample.position).x)
-            },
-            keyframe("transform", times: times) { progress in
-                let sample = sample(at: progress, in: samples)
-                return NSValue(
-                    caTransform3D: CATransform3DMakeAffineTransform(
-                        particleTransform(sample, baseSize: particle.size)
-                    )
-                )
-            },
+            keyframe("position", times: times, values: points.map { NSValue(point: $0) }),
+            keyframe("opacity", times: times, values: zip(frames, points).map { frame, point in
+                frame.opacity * intensity(atX: point.x)
+            }),
+            keyframe("transform", times: times, values: frames.map { sample in
+                let transform = particleTransform(sample, baseSize: particle.size)
+                return NSValue(caTransform3D: CATransform3DMakeAffineTransform(transform))
+            }),
         ]
         install(
             group,
@@ -236,23 +226,6 @@ extension RhythmPulseCompositorView {
                 key: "particle",
                 frameRateRange: displayFrameRateRange
             )
-        )
-    }
-
-    func sample(
-        at progress: Double,
-        in samples: [RhythmParticleSample?]
-    ) -> RhythmParticleSample {
-        let index = min(
-            Int((progress * Double(samples.count - 1)).rounded()),
-            samples.count - 1
-        )
-        return samples[index] ?? RhythmParticleSample(
-            position: .zero,
-            size: 0,
-            opacity: 0,
-            shardAmount: 0,
-            rotation: 0
         )
     }
 
@@ -288,8 +261,12 @@ extension RhythmPulseCompositorView {
         times: [Double],
         value: (Double) -> Any
     ) -> CAKeyframeAnimation {
+        keyframe(keyPath, times: times, values: times.map(value))
+    }
+
+    func keyframe(_ keyPath: String, times: [Double], values: [Any]) -> CAKeyframeAnimation {
         let animation = CAKeyframeAnimation(keyPath: keyPath)
-        animation.values = times.map(value)
+        animation.values = values
         animation.keyTimes = times.map { NSNumber(value: $0) }
         animation.calculationMode = .linear
         return animation

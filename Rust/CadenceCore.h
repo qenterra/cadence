@@ -105,6 +105,51 @@ size_t cadence_verify_relocation_sizes(const char *root, const uint8_t *paths,
                                        size_t path_length, const CadenceRelocationFile *files,
                                        size_t file_count);
 
+typedef struct {
+    intptr_t previous;
+    bool insert;
+} CadenceTrackChange;
+typedef struct {
+    size_t source;
+    size_t destination;
+} CadenceTrackMove;
+// IDs are packed into 16 bytes each. Row edits use old indices for removal
+// and final indices for insertion. A single native move is returned separately.
+uint8_t cadence_track_diff(const uint8_t *old, size_t old_count,
+                           const uint8_t *current, size_t current_count,
+                           size_t edit_budget, uint8_t *removed,
+                           CadenceTrackChange *changes, CadenceTrackMove *moved);
+
+typedef struct {
+    double origin_x;
+    double origin_y;
+    double offset_x;
+    double offset_y;
+    double velocity_x;
+    double velocity_y;
+    double gravity;
+    double drag;
+    double size;
+    double spin;
+    double started_at;
+    double lifetime;
+    double peak_opacity;
+    double travel_opacity;
+} CadenceParticle;
+typedef struct {
+    double x;
+    double y;
+    double size;
+    double opacity;
+    double shard;
+    double rotation;
+} CadenceParticleFrame;
+bool cadence_particle_sample(const CadenceParticle *particle, double time,
+                              CadenceParticleFrame *sample);
+void cadence_particle_keyframes(const CadenceParticle *particles, size_t count,
+                                 const double *times, size_t frame_count,
+                                 CadenceParticleFrame *frames);
+
 typedef struct CadenceBassFilter CadenceBassFilter;
 CadenceBassFilter *cadence_bass_create(double rate, size_t channels);
 size_t cadence_bass_levels(CadenceBassFilter *state, const void *channel_buffers,

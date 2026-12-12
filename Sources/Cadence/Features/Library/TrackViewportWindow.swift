@@ -94,6 +94,7 @@ final class LibraryTrackWindow {
     private(set) var query = LibraryTrackQuery.allTracks
     private(set) var contentVersion: TrackTableContentVersion?
     private(set) var revision = 0
+    private(set) var orderRevision = 0
     private(set) var firstPageState = TrackViewportLoadState.idle
 
     @ObservationIgnored
@@ -153,6 +154,8 @@ final class LibraryTrackWindow {
         requests = PageRequestTracker(pageSize: boundedPageSize)
     }
 
+    var hasPreparedRows: Bool { residentRows != nil }
+
     var pageCount: Int {
         guard totalCount > 0 else {
             return 0
@@ -203,6 +206,20 @@ final class LibraryTrackWindow {
         let boundedCount = max(totalCount, 0)
         let replacesSource = self.contentVersion?.sourceID != contentVersion.sourceID
         let changesScope = query != self.query || boundedCount != self.totalCount || replacesSource
+        let canReorderPreparedRows = residentRows != nil && query.sort != self.query.sort
+            && !replacesSource && requestedContentVersion == contentVersion && boundedCount == self.totalCount
+            && query.scope == self.query.scope && query.search == self.query.search
+        if canReorderPreparedRows {
+            resetSnapshot(keepingRows: true)
+            generation &+= 1
+            requests.invalidate()
+            retainRowsForOrderRefresh = false
+            requestedContentVersion = contentVersion
+            self.contentVersion = contentVersion
+            self.query = query
+            prepareSnapshot(replacingRows: true)
+            return
+        }
         if changesScope || requestedContentVersion != contentVersion {
             resetSnapshot(keepingRows: !changesScope && retainRowsForOrderRefresh)
             retainRowsForOrderRefresh = false
@@ -351,6 +368,7 @@ final class LibraryTrackWindow {
                 return
             }
             residentRows = result
+            orderRevision &+= 1
             revision &+= 1
         }
     }

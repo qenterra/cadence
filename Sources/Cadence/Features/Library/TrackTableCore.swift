@@ -343,6 +343,10 @@ struct TrackTableChanges: Equatable, Sendable {
         self.movedRows = movedRows
         self.reloadedRows = reloadedRows
     }
+
+    var isStructural: Bool {
+        !insertedRows.isEmpty || !removedRows.isEmpty || !movedRows.isEmpty
+    }
 }
 
 enum TrackTableReload: Equatable {
@@ -416,17 +420,35 @@ struct TrackTableVirtualIdentity: Equatable {
     let query: LibraryTrackQuery
     let totalCount: Int
     let contentVersion: TrackTableContentVersion?
+    let hasPreparedRows: Bool
+    let orderRevision: Int
 
     init(
         windowID: ObjectIdentifier,
         query: LibraryTrackQuery,
         totalCount: Int,
-        contentVersion: TrackTableContentVersion? = nil
+        contentVersion: TrackTableContentVersion? = nil,
+        hasPreparedRows: Bool = false,
+        orderRevision: Int = 0
     ) {
         self.windowID = windowID
         self.query = query
         self.totalCount = totalCount
         self.contentVersion = contentVersion
+        self.hasPreparedRows = hasPreparedRows
+        self.orderRevision = orderRevision
+    }
+
+    @MainActor
+    init(window: LibraryTrackWindow) {
+        self.init(
+            windowID: ObjectIdentifier(window),
+            query: window.query,
+            totalCount: window.totalCount,
+            contentVersion: window.contentVersion,
+            hasPreparedRows: window.hasPreparedRows,
+            orderRevision: window.orderRevision
+        )
     }
 }
 
@@ -483,7 +505,6 @@ enum TrackTableUpdatePlanner {
         case let (.materialized(old), .materialized(current)):
             let isCompatibleSource = old.identity.contentVersion.sourceID
                 == current.identity.contentVersion.sourceID
-                && old.identity.localSort == current.identity.localSort
             if !isCompatibleSource {
                 reloadsAll = true
                 resetsEndPaging = true
@@ -496,16 +517,19 @@ enum TrackTableUpdatePlanner {
                     reloadsAll: &reloadsAll,
                     probe: probe
                 )
-                resetsEndPaging = old.rows.count != current.rows.count
-                    || !changes.movedRows.isEmpty
+                resetsEndPaging = reloadsAll || changes.isStructural
             }
         case let (
             .virtual(oldIdentity, oldRevision, oldStamps),
             .virtual(currentIdentity, currentRevision, currentStamps)
         ):
+            let sameQuery = oldIdentity.query == currentIdentity.query
+            let samePreparedMembership = currentIdentity.hasPreparedRows
+                && oldIdentity.query.scope == currentIdentity.query.scope
+                && oldIdentity.query.search == currentIdentity.query.search
             let sameVirtualSource = oldIdentity.windowID
                 == currentIdentity.windowID
-                && oldIdentity.query == currentIdentity.query
+                && (sameQuery || samePreparedMembership)
                 && oldIdentity.totalCount == currentIdentity.totalCount
                 && oldIdentity.contentVersion?.sourceID
                 == currentIdentity.contentVersion?.sourceID
@@ -516,8 +540,8 @@ enum TrackTableUpdatePlanner {
             } else if oldIdentity != currentIdentity
                 || oldRevision != currentRevision {
                 requestsViewport = true
-                if oldIdentity.contentVersion
-                    != currentIdentity.contentVersion {
+                if !sameQuery || oldIdentity.contentVersion != currentIdentity.contentVersion
+                    || oldIdentity.orderRevision != currentIdentity.orderRevision {
                     reconcilesVirtualSelection = true
                     resetsEndPaging = true
                 }
@@ -529,9 +553,12 @@ enum TrackTableUpdatePlanner {
                         from: oldStamp,
                         to: currentStamp
                     ) {
-                        reloadsAll = true
                         resetsEndPaging = true
-                        break
+                        if !currentIdentity.hasPreparedRows {
+                            reloadsAll = true
+                            break
+                        }
+                        reconcilesVirtualSelection = true
                     }
                     if oldStamp != currentStamp {
                         rows.insert(index)
@@ -555,7 +582,7 @@ enum TrackTableUpdatePlanner {
                 )
             )
         }
-        changes.reloadedRows.formUnion(rows)
+        changes.reloadedRows.formUnion(rows.subtracting(changes.insertedRows))
         return TrackTableUpdatePlan(
             reload: reload(
                 for: rows,
@@ -563,7 +590,7 @@ enum TrackTableUpdatePlanner {
                 reloadsAll: reloadsAll
             ),
             reconcilesVirtualSelection: reconcilesVirtualSelection,
-            restoresSelection: reloadsAll
+            restoresSelection: reloadsAll || changes.isStructural
                 || reconcilesVirtualSelection
                 || previous.selection != selection,
             requestsViewport: requestsViewport,
@@ -600,9 +627,7 @@ enum TrackTableUpdatePlanner {
     ) -> TrackTableReload {
         if reloadsAll {
             .all
-        } else if !changes.insertedRows.isEmpty
-            || !changes.removedRows.isEmpty
-            || !changes.movedRows.isEmpty {
+        } else if changes.isStructural {
             .changes(changes)
         } else if rows.isEmpty {
             .none
@@ -662,24 +687,50 @@ enum TrackTableUpdatePlanner {
             return
         }
 
-        if oldIDs.count == currentIDs.count,
-           Set(oldIDs) == Set(currentIDs),
-           let move = singleMove(from: oldIDs, to: currentIDs) {
-            changes.movedRows = [move]
-            for (index, track) in current.rows.enumerated() {
-                probe?.recordRowComparison()
-                guard let oldIndex = old.indexByID[track.id] else {
-                    reloadsAll = true
-                    return
-                }
-                if old.rows[oldIndex] != track {
-                    rows.insert(index)
-                }
-            }
+        guard let edits = materializedEdits(from: old, to: current) else {
+            reloadsAll = true
             return
         }
+        changes = edits.changes
+        for (index, entry) in edits.rows.enumerated() where entry.previous >= 0 && !entry.insert {
+            probe?.recordRowComparison()
+            if old.rows[entry.previous] != current.rows[index] {
+                rows.insert(index)
+            }
+        }
+    }
 
-        reloadsAll = true
+    private static func materializedEdits(
+        from old: TrackTableProjectionSnapshot,
+        to current: TrackTableProjectionSnapshot
+    ) -> (changes: TrackTableChanges, rows: [CadenceTrackChange])? {
+        guard old.indexByID.count == old.rows.count, current.indexByID.count == current.rows.count else { return nil }
+        let oldIDs = old.orderedIDs.map(\.uuid)
+        let currentIDs = current.orderedIDs.map(\.uuid)
+        var removed = [UInt8](repeating: 0, count: oldIDs.count)
+        var rows = [CadenceTrackChange](repeating: CadenceTrackChange(), count: currentIDs.count)
+        var moved = CadenceTrackMove()
+        let mode = oldIDs.withUnsafeBytes { previous in
+            currentIDs.withUnsafeBytes { current in
+                cadence_track_diff(
+                    previous.bindMemory(to: UInt8.self).baseAddress,
+                    oldIDs.count,
+                    current.bindMemory(to: UInt8.self).baseAddress,
+                    currentIDs.count,
+                    128,
+                    &removed,
+                    &rows,
+                    &moved
+                )
+            }
+        }
+        guard mode != 0 else { return nil }
+        let changes = TrackTableChanges(
+            insertedRows: IndexSet(rows.indices.filter { rows[$0].insert }),
+            removedRows: IndexSet(removed.indices.filter { removed[$0] != 0 }),
+            movedRows: mode == 2 ? [TrackTableMove(from: moved.source, to: moved.destination)] : []
+        )
+        return (changes, rows)
     }
 
     private static func compareMaterializedContent(
@@ -710,38 +761,6 @@ enum TrackTableUpdatePlanner {
                 rows.insert(index)
             }
         }
-    }
-
-    private static func singleMove(
-        from oldIDs: [UUID],
-        to currentIDs: [UUID]
-    ) -> TrackTableMove? {
-        guard let firstMismatch = oldIDs.indices.first(
-            where: { oldIDs[$0] != currentIDs[$0] }
-        ) else {
-            return nil
-        }
-
-        if let destination = currentIDs.firstIndex(of: oldIDs[firstMismatch]),
-           moving(oldIDs, from: firstMismatch, to: destination) == currentIDs {
-            return TrackTableMove(from: firstMismatch, to: destination)
-        }
-        if let source = oldIDs.firstIndex(of: currentIDs[firstMismatch]),
-           moving(oldIDs, from: source, to: firstMismatch) == currentIDs {
-            return TrackTableMove(from: source, to: firstMismatch)
-        }
-        return nil
-    }
-
-    private static func moving<T: Equatable>(
-        _ values: [T],
-        from source: Int,
-        to destination: Int
-    ) -> [T] {
-        var result = values
-        let value = result.remove(at: source)
-        result.insert(value, at: destination)
-        return result
     }
 
     private static func rowIdentityChanged(

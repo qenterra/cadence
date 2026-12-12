@@ -479,9 +479,18 @@ extension TrackTableCore {
                 return
             }
             parent.workProbe?.recordStructuralChanges(changes)
-            if !changes.removedRows.isEmpty
-                || !changes.insertedRows.isEmpty
-                || !changes.movedRows.isEmpty {
+            if changes.isStructural {
+                if let snapshot = parent.snapshot {
+                    let survivingSelection = parent.selection.filter { snapshot.indexByID[$0] != nil }
+                    if survivingSelection != parent.selection {
+                        invalidateActionSelectionCache()
+                        parent.selection = survivingSelection
+                    }
+                }
+                rangeAnchorRow = nil
+                let previousRestoringSelection = isRestoringSelection
+                isRestoringSelection = true
+                defer { isRestoringSelection = previousRestoringSelection }
                 tableView.beginUpdates()
                 if !changes.removedRows.isEmpty {
                     tableView.removeRows(

@@ -204,10 +204,7 @@ struct ProductionLyricsPanel: View {
                 in: document,
                 lineID: lineID,
                 text: text
-            ) else {
-                return
-            }
-            guard presentation.publishEditedDocument(
+            ), presentation.publishEditedDocument(
                 updated,
                 for: edit,
                 currentTrackID: model.currentPlaybackTrack?.id,
@@ -249,11 +246,12 @@ struct PlaybackLyricActiveLineObserver: View {
             isAdvancing: model.currentPlaybackTrack?.id == trackID
                 && model.isPlaying
                 && scenePhase == .active,
-            acceptedDocumentGeneration: acceptedDocumentGeneration
+            acceptedDocumentGeneration: acceptedDocumentGeneration,
+            timelineID: document.timeline.id
         )
         Color.clear
             .task(id: key) {
-                let timeline = SynchronizedLyricTimeline(document: document)
+                let timeline = document.timeline
                 var emissionState = LyricLineEmissionState(
                     activeLineID: activeLineID
                 )
@@ -291,6 +289,7 @@ struct PlaybackLyricObservationKey: Equatable {
     let playbackAnchor: TimeInterval
     let isAdvancing: Bool
     let acceptedDocumentGeneration: UInt64?
+    var timelineID: UUID?
 }
 
 private struct ProductionLyricsDocumentTaskKey: Equatable {
