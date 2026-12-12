@@ -5,11 +5,20 @@ extension LibraryRepository {
     func tracksWindow(
         query: LibraryTrackQuery,
         offset: Int,
-        limit: Int
+        limit: Int,
+        version: TrackTableContentVersion? = nil
     ) throws -> [LibraryTrackProjection] {
         let boundedOffset = max(offset, 0)
         let boundedLimit = min(max(limit, 1), Self.maximumPageSize)
         if query.sort.field == .album || query.sort.field == .year {
+            if let version, query.scope == .all || query.scope == .favorites {
+                return try relationshipSortedWindow(
+                    query: query,
+                    offset: boundedOffset,
+                    limit: boundedLimit,
+                    version: version
+                )
+            }
             let records = try relationshipSortedRecords(query: query)
             let pageRecords = records.dropFirst(boundedOffset)
                 .prefix(boundedLimit)
@@ -31,6 +40,35 @@ extension LibraryRepository {
         descriptor.fetchOffset = boundedOffset
         descriptor.fetchLimit = boundedLimit
         return try trackProjections(modelContext.fetch(descriptor))
+    }
+
+    private func relationshipSortedWindow(
+        query: LibraryTrackQuery,
+        offset: Int,
+        limit: Int,
+        version: TrackTableContentVersion
+    ) throws -> [LibraryTrackProjection] {
+        let ids: [UUID]
+        if let cached = trackWindowOrders[query.scope],
+           cached.version == version, cached.query == query {
+            ids = cached.ids
+        } else {
+            ids = try relationshipSortedRecords(query: query).map(\.id)
+            trackWindowOrders[query.scope] = TrackWindowOrder(
+                version: version,
+                query: query,
+                ids: ids
+            )
+        }
+        let windowIDs = Array(ids.dropFirst(offset).prefix(limit))
+        guard !windowIDs.isEmpty else {
+            return []
+        }
+        let predicate = #Predicate<TrackRecord> { windowIDs.contains($0.id) }
+        let byID = try Dictionary(uniqueKeysWithValues: modelContext.fetch(
+            FetchDescriptor(predicate: predicate)
+        ).map { ($0.id, $0) })
+        return try trackProjections(windowIDs.compactMap { byID[$0] })
     }
 
     func tracksPage(
@@ -264,13 +302,38 @@ private extension LibraryRepository {
     ) throws -> [TrackRecord] {
         var descriptor = input
         descriptor.relationshipKeyPathsForPrefetching = [\TrackRecord.album]
-        return try modelContext.fetch(descriptor).sorted {
-            Self.relationshipTrackOrder(
-                lhs: $0,
-                rhs: $1,
-                sort: sort
+        let records = try modelContext.fetch(descriptor)
+        guard records.count <= Int(UInt32.max) else {
+            return records.sorted { Self.relationshipTrackOrder(lhs: $0, rhs: $1, sort: sort) }
+        }
+        let albumRanks: [String: UInt64]
+        if sort.field == .album {
+            let titles = Set(records.compactMap { $0.album?.normalizedTitle }).sorted()
+            albumRanks = Dictionary(uniqueKeysWithValues: titles.enumerated().map {
+                ($0.element, UInt64($0.offset))
+            })
+        } else {
+            albumRanks = [:]
+        }
+        let keys = records.map { record in
+            let album = record.album
+            let rank = album.flatMap { albumRanks[$0.normalizedTitle] }
+            return CadenceSortKey(
+                key: rank ?? 0,
+                number: Int64(album?.year ?? 0),
+                duration: 0,
+                present: sort.field == .album ? rank != nil : album?.year != nil
             )
         }
+        var order = [UInt32](repeating: 0, count: keys.count)
+        cadence_sort(
+            keys,
+            keys.count,
+            sort.field == .year ? 1 : 0,
+            sort.direction == .ascending,
+            &order
+        )
+        return order.map { records[Int($0)] }
     }
 
     func slicedOffsetPage(

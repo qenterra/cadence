@@ -68,6 +68,7 @@ icon_manifest="$icon_source/icon.json"
 # XcodeGen only renders the project. Actual Xcode commands below use the
 # validated developer_dir explicitly.
 xcodegen generate --spec project.yml
+cargo test --locked --offline --manifest-path Rust/Cargo.toml
 
 "${release_contract[@]}" check
 python3 -B -m unittest \

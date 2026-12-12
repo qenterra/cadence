@@ -477,20 +477,16 @@ private extension LibraryStore {
                 after: cursor
             )
         }
-        allTracksWindow = LibraryTrackWindow { query, offset, limit in
+        let windowLoader: VersionedTrackWindowLoader = { query, offset, limit, version in
             try await repository.tracksWindow(
                 query: query,
                 offset: offset,
-                limit: limit
+                limit: limit,
+                version: version
             )
         }
-        favoriteTracksWindow = LibraryTrackWindow { query, offset, limit in
-            try await repository.tracksWindow(
-                query: query,
-                offset: offset,
-                limit: limit
-            )
-        }
+        allTracksWindow = LibraryTrackWindow(versionedLoader: windowLoader)
+        favoriteTracksWindow = LibraryTrackWindow(versionedLoader: windowLoader)
         lyricsService = package.map {
             ManagedLyricsService(package: $0, repository: repository)
         }

@@ -10,6 +10,22 @@ protocol ImportFileInspecting: Sendable {
         audio: ScannedSourceFile,
         among files: [ScannedSourceFile]
     ) async throws -> ImportInspectionDraft
+
+    func inspect(
+        audio: ScannedSourceFile,
+        among files: [ScannedSourceFile],
+        sidecar: LyricsMatch
+    ) async throws -> ImportInspectionDraft
+}
+
+extension ImportFileInspecting {
+    func inspect(
+        audio: ScannedSourceFile,
+        among files: [ScannedSourceFile],
+        sidecar _: LyricsMatch
+    ) async throws -> ImportInspectionDraft {
+        try await inspect(audio: audio, among: files)
+    }
 }
 
 struct ImportFileInspector: ImportFileInspecting {
@@ -31,6 +47,18 @@ struct ImportFileInspector: ImportFileInspecting {
         audio: ScannedSourceFile,
         among files: [ScannedSourceFile]
     ) async throws -> ImportInspectionDraft {
+        try await inspect(
+            audio: audio,
+            among: files,
+            sidecar: lyricsMatcher.match(audio: audio, among: files)
+        )
+    }
+
+    func inspect(
+        audio: ScannedSourceFile,
+        among _: [ScannedSourceFile],
+        sidecar: LyricsMatch
+    ) async throws -> ImportInspectionDraft {
         try Task.checkCancellation()
 
         do {
@@ -41,8 +69,7 @@ struct ImportFileInspector: ImportFileInspecting {
             let metadata = try await metadataReader.read(url: audio.url)
             let contentHash = try await hasher.sha256(of: audio.url)
             let lyrics = lyricsInspection(
-                audio: audio,
-                among: files,
+                sidecar: sidecar,
                 embedded: metadata.embeddedLyrics
             )
 
@@ -69,12 +96,11 @@ struct ImportFileInspector: ImportFileInspecting {
     }
 
     private func lyricsInspection(
-        audio: ScannedSourceFile,
-        among files: [ScannedSourceFile],
+        sidecar: LyricsMatch,
         embedded: EmbeddedLyricsPayload?
     ) -> ImportLyricsInspection {
         ImportLyricsResolver().resolve(
-            sidecar: lyricsMatcher.match(audio: audio, among: files),
+            sidecar: sidecar,
             embedded: embedded
         ) { url in
             try String(contentsOf: url, encoding: .utf8)

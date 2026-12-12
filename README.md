@@ -144,7 +144,7 @@ developer identity. Install the release from the DMG or ZIP linked above.
 
 - Apple silicon Mac with macOS 26 or later.
 - For source builds: Xcode 27 or later with a compatible macOS SDK, Homebrew,
-  and Git.
+  Git, and Rust 1.88 or later (installed by `brew bundle`).
 
 ### Build from source
 

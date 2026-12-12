@@ -18,7 +18,7 @@ jobs:
         with:
           persist-credentials: false
       - name: Install developer tools
-        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen swiftformat swiftlint xcbeautify python@3.14
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen swiftformat swiftlint xcbeautify python@3.14 rust
       - name: Prepare deterministic release image tools
         run: bash scripts/prepare_python_tools.sh
       - name: Show Xcode version

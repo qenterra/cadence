@@ -41,10 +41,36 @@ enum LineLevelLRC {
         let metadataLines: [String]
     }
 
+    private static func preparedContent(_ source: String) throws -> ParsedContent? {
+        let bytes = Array(source.utf8)
+        var count = 0
+        guard let result = cadence_prepare_lrc(bytes, bytes.count, &count) else {
+            return nil
+        }
+        defer { cadence_free_lrc(result, count) }
+        var lines: [LyricLine] = []
+        var metadataLines: [String] = []
+        for entry in UnsafeBufferPointer(start: result, count: count) {
+            let text = String(decoding: bytes[entry.offset ..< entry.offset + entry.length], as: UTF8.self)
+            if entry.kind == 2 {
+                metadataLines.append(text)
+            } else {
+                lines.append(LyricLine(text: text, startTime: entry.kind == 1 ? entry.timestamp : nil))
+            }
+        }
+        guard lines.contains(where: { !$0.isBlank }) else {
+            throw Error.emptyDocument
+        }
+        return ParsedContent(lines: lines, metadataLines: metadataLines)
+    }
+
     // swiftlint:disable:next function_body_length
     private static func parseContent(
         _ source: String
     ) throws -> ParsedContent {
+        if let prepared = try preparedContent(source) {
+            return prepared
+        }
         let timestampPattern = try NSRegularExpression(
             pattern: #"^\[(\d{1,3}):(\d{2})(?:[\.:](\d{1,3}))?\]"#
         )

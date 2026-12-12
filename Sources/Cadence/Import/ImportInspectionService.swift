@@ -106,6 +106,8 @@ struct ImportInspectionService: Sendable {
             return []
         }
 
+        try Task.checkCancellation()
+        let sidecars = LyricsMatcher().batchMatches(audio: audioFiles, among: allFiles)
         return try await withThrowingTaskGroup(
             of: (Int, ImportInspectionDraft).self,
             returning: [ImportInspectionDraft].self
@@ -123,6 +125,7 @@ struct ImportInspectionService: Sendable {
                     at: nextIndex,
                     audioFiles: audioFiles,
                     allFiles: allFiles,
+                    sidecar: sidecars[nextIndex],
                     group: &group
                 )
                 nextIndex += 1
@@ -145,6 +148,7 @@ struct ImportInspectionService: Sendable {
                         at: nextIndex,
                         audioFiles: audioFiles,
                         allFiles: allFiles,
+                        sidecar: sidecars[nextIndex],
                         group: &group
                     )
                     nextIndex += 1
@@ -161,6 +165,7 @@ struct ImportInspectionService: Sendable {
         at index: Int,
         audioFiles: [ScannedSourceFile],
         allFiles: [ScannedSourceFile],
+        sidecar: LyricsMatch,
         group: inout ThrowingTaskGroup<
             (Int, ImportInspectionDraft),
             any Error
@@ -170,7 +175,8 @@ struct ImportInspectionService: Sendable {
         group.addTask {
             let draft = try await inspector.inspect(
                 audio: audioFiles[index],
-                among: allFiles
+                among: allFiles,
+                sidecar: sidecar
             )
             return (index, draft)
         }

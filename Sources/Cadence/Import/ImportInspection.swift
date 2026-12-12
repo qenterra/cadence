@@ -137,23 +137,34 @@ struct DuplicateClassifier: Sendable {
         _ drafts: [ImportInspectionDraft],
         evidence: ImportDuplicateEvidence
     ) -> [ImportInspectionCandidate] {
-        var seenHashes: Set<String> = []
-        var seenIdentityHashes: [ImportMetadataIdentity: Set<String>] = [:]
-
-        return drafts.map { draft in
-            let disposition = disposition(
-                for: draft,
-                evidence: evidence,
-                seenHashes: seenHashes,
-                seenIdentityHashes: seenIdentityHashes
-            )
-
-            if let probe = draft.duplicateProbe {
-                seenHashes.insert(probe.contentHash)
-                seenIdentityHashes[probe.identity, default: []]
-                    .insert(probe.contentHash)
+        var hashes: [String: UInt64] = [:]
+        var identities: [ImportMetadataIdentity: UInt64] = [:]
+        let probes = drafts.map { draft in
+            guard let probe = draft.duplicateProbe else {
+                return CadenceDuplicateProbe()
             }
+            let hash = hashes[probe.contentHash] ?? UInt64(hashes.count)
+            hashes[probe.contentHash] = hash
+            let identity = identities[probe.identity] ?? UInt64(identities.count)
+            identities[probe.identity] = identity
+            return CadenceDuplicateProbe(
+                hash: hash,
+                identity: identity,
+                has_probe: true,
+                failed: draft.failure != nil,
+                known_hash: evidence.exactHashes.contains(probe.contentHash),
+                known_identity: evidence.metadataIdentities.contains(probe.identity)
+            )
+        }
+        var dispositions = [UInt8](repeating: 0, count: probes.count)
+        cadence_duplicates(probes, probes.count, &dispositions)
 
+        return zip(drafts, dispositions).map { draft, result in
+            let disposition: ImportDuplicateDisposition = switch result {
+            case 1: .exactDuplicate
+            case 2: .possibleDuplicate
+            default: .unique
+            }
             return ImportInspectionCandidate(
                 id: draft.id,
                 sourceFile: draft.sourceFile,
@@ -165,40 +176,6 @@ struct DuplicateClassifier: Sendable {
                 duplicateDisposition: disposition
             )
         }
-    }
-
-    private func disposition(
-        for draft: ImportInspectionDraft,
-        evidence: ImportDuplicateEvidence,
-        seenHashes: Set<String>,
-        seenIdentityHashes: [ImportMetadataIdentity: Set<String>]
-    ) -> ImportDuplicateDisposition {
-        guard
-            draft.failure == nil,
-            let probe = draft.duplicateProbe
-        else {
-            return .unique
-        }
-
-        let isExactDuplicate = evidence.exactHashes.contains(
-            probe.contentHash
-        ) || seenHashes.contains(probe.contentHash)
-        if isExactDuplicate {
-            return .exactDuplicate
-        }
-
-        let batchIdentityHashes = seenIdentityHashes[probe.identity] ?? []
-        let hasDifferentBatchHash = batchIdentityHashes.contains {
-            $0 != probe.contentHash
-        }
-        let isPossibleDuplicate = evidence.metadataIdentities.contains(
-            probe.identity
-        ) || hasDifferentBatchHash
-        if isPossibleDuplicate {
-            return .possibleDuplicate
-        }
-
-        return .unique
     }
 }
 

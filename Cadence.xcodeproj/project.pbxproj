@@ -2242,6 +2242,7 @@
 			isa = PBXNativeTarget;
 			buildConfigurationList = 07126B28B5B904C139BBD128 /* Build configuration list for PBXNativeTarget "Cadence" */;
 			buildPhases = (
+				4109B4344C0282863E7FC4F0 /* Build Rust core */,
 				1F5350DE3B53E65CAAF89D1D /* Sources */,
 				BFA5A0EE784FE6F59E5E0293 /* Resources */,
 				56B76F527BA1B0C195D380DB /* Frameworks */,
@@ -2342,6 +2343,29 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 /* End PBXResourcesBuildPhase section */
+
+/* Begin PBXShellScriptBuildPhase section */
+		4109B4344C0282863E7FC4F0 /* Build Rust core */ = {
+			isa = PBXShellScriptBuildPhase;
+			alwaysOutOfDate = 1;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			inputFileListPaths = (
+			);
+			inputPaths = (
+			);
+			name = "Build Rust core";
+			outputFileListPaths = (
+			);
+			outputPaths = (
+				"$(DERIVED_FILE_DIR)/libcadence_core.a",
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+			shellPath = /bin/sh;
+			shellScript = "bash \"$SRCROOT/scripts/build_rust.sh\"";
+		};
+/* End PBXShellScriptBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
 		1F5350DE3B53E65CAAF89D1D /* Sources */ = {
@@ -2986,10 +3010,12 @@
 		0AC6D37A18265C6868E862C8 /* Debug */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ARCHS = arm64;
 				ASSETCATALOG_COMPILER_APPICON_NAME = Cadence;
 				CODE_SIGN_ENTITLEMENTS = Sources/Cadence/Resources/CadenceDebug.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Sources/Cadence/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Cadence;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
@@ -2999,21 +3025,25 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libcadence_core.a\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.qenterra.cadence;
 				PRODUCT_NAME = Cadence;
 				SDKROOT = macosx;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = Rust/CadenceCore.h;
 			};
 			name = Debug;
 		};
 		66FA57B5F57FFDBD1C1E8963 /* Release */ = {
 			isa = XCBuildConfiguration;
 			buildSettings = {
+				ARCHS = arm64;
 				ASSETCATALOG_COMPILER_APPICON_NAME = Cadence;
 				CODE_SIGN_ENTITLEMENTS = Sources/Cadence/Resources/Cadence.entitlements;
 				CODE_SIGN_STYLE = Automatic;
 				COMBINE_HIDPI_IMAGES = YES;
+				ENABLE_USER_SCRIPT_SANDBOXING = NO;
 				INFOPLIST_FILE = Sources/Cadence/Resources/Info.plist;
 				INFOPLIST_KEY_CFBundleDisplayName = Cadence;
 				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.music";
@@ -3023,11 +3053,13 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
+				OTHER_LDFLAGS = "$(inherited) \"$(DERIVED_FILE_DIR)/libcadence_core.a\"";
 				PRODUCT_BUNDLE_IDENTIFIER = com.qenterra.cadence;
 				PRODUCT_NAME = Cadence;
 				SDKROOT = macosx;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
 				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_OBJC_BRIDGING_HEADER = Rust/CadenceCore.h;
 			};
 			name = Release;
 		};

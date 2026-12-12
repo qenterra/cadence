@@ -8,6 +8,13 @@ typealias LibraryTrackWindowLoader = @Sendable (
     _ limit: Int
 ) async throws -> [LibraryTrackProjection]
 
+typealias VersionedTrackWindowLoader = @Sendable (
+    _ query: LibraryTrackQuery,
+    _ offset: Int,
+    _ limit: Int,
+    _ version: TrackTableContentVersion?
+) async throws -> [LibraryTrackProjection]
+
 enum TrackViewportLoadState: Equatable, Sendable {
     case idle
     case loading
@@ -20,7 +27,7 @@ enum TrackViewportLoadState: Equatable, Sendable {
 final class LibraryTrackWindow {
     let pageSize: Int
     private let prefetchPages: Int
-    private let loader: LibraryTrackWindowLoader
+    private let loader: VersionedTrackWindowLoader
 
     private(set) var totalCount = 0
     private(set) var query = LibraryTrackQuery.allTracks
@@ -34,17 +41,35 @@ final class LibraryTrackWindow {
     private var requests: PageRequestTracker
     @ObservationIgnored
     private var generation = 0
+    @ObservationIgnored
+    private var requestedContentVersion: TrackTableContentVersion?
 
-    init(
+    convenience init(
         pageSize: Int = 64,
         pageCapacity: Int = 5,
         prefetchPages: Int = 1,
         loader: @escaping LibraryTrackWindowLoader
     ) {
+        self.init(
+            pageSize: pageSize,
+            pageCapacity: pageCapacity,
+            prefetchPages: prefetchPages,
+            versionedLoader: { query, offset, limit, _ in
+                try await loader(query, offset, limit)
+            }
+        )
+    }
+
+    init(
+        pageSize: Int = 64,
+        pageCapacity: Int = 5,
+        prefetchPages: Int = 1,
+        versionedLoader: @escaping VersionedTrackWindowLoader
+    ) {
         let boundedPageSize = min(max(pageSize, 1), 200)
         self.pageSize = boundedPageSize
         self.prefetchPages = max(prefetchPages, 0)
-        self.loader = loader
+        loader = versionedLoader
         pages = PageWindow(pageCapacity: pageCapacity)
         requests = PageRequestTracker(pageSize: boundedPageSize)
     }
@@ -96,6 +121,7 @@ final class LibraryTrackWindow {
         query: LibraryTrackQuery,
         contentVersion: TrackTableContentVersion
     ) async {
+        requestedContentVersion = contentVersion
         let boundedCount = max(totalCount, 0)
         let replacesSource = self.contentVersion?.sourceID
             != contentVersion.sourceID
@@ -210,7 +236,8 @@ final class LibraryTrackWindow {
             let items = try await loader(
                 requestQuery,
                 requestedPage * pageSize,
-                pageSize
+                pageSize,
+                requestedContentVersion
             )
             try Task.checkCancellation()
             guard
