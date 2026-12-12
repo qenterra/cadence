@@ -81,8 +81,9 @@ struct PlaybackSessionSnapshot: Codable, Equatable, Sendable {
         let canonical = unique(
             canonicalTrackIDs.filter(validTrackIDs.contains)
         )
+        let canonicalIDs = Set(canonical)
         let canonicalWithMissing = canonical + order.filter {
-            !canonical.contains($0)
+            !canonicalIDs.contains($0)
         }
         return (
             PlaybackQueueState(

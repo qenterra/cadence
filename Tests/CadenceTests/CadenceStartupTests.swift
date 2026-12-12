@@ -53,6 +53,26 @@ struct CadenceStartupTests {
         )
     }
 
+    @Test("Launch makes the track list ready while the lyrics index is still updating")
+    func initialScreenDoesNotWaitForLyricIndex() async throws {
+        let fixture = try LibraryEpochFixture(title: "Visible Track")
+        let indexer = LaunchLyricsIndexProbe()
+        let store = LibraryStore()
+        try await store.attach(repository: fixture.repository, lyricsSearchIndexer: indexer)
+        await store.loadLibraryForLaunch(destination: .allTracks)
+        #expect(store.hasPublishedInitialCatalog)
+        #expect(store.availability == .ready)
+        #expect(store.tracks.map(\.title) == ["Visible Track"])
+
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(2))
+        while await !(indexer.started), clock.now < deadline { await Task.yield() }
+        #expect(await indexer.started)
+        #expect(store.availability == .ready)
+        await indexer.release()
+        try await store.detach()
+    }
+
     @Test("Empty startup does not report unavailable persistent features")
     func emptyStartupIsQuiet() async throws {
         let musicDirectory = FileManager.default.temporaryDirectory.appending(
@@ -81,4 +101,26 @@ struct CadenceStartupTests {
         #expect(session.store.operationFailure == nil)
         #expect(session.store.playlistListState == .idle)
     }
+}
+
+private actor LaunchLyricsIndexProbe: LyricsSearchIndexing {
+    private var gate: CheckedContinuation<Void, Never>?
+    private var released = false
+    private(set) var started = false
+
+    func synchronize() async throws {
+        started = true
+        guard !released else { return }
+        await withCheckedContinuation { gate = $0 }
+    }
+
+    func release() {
+        released = true
+        gate?.resume()
+        gate = nil
+    }
+
+    func synchronize(trackIDs _: Set<UUID>) async throws {}
+    func search(query _: String, limit _: Int) async throws -> [LyricsSearchMatch] { [] }
+    func close() async throws {}
 }

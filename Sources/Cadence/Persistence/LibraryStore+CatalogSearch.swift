@@ -10,6 +10,7 @@ extension LibraryStore {
         _ group: CatalogSearchGroup
     ) async {
         guard
+            !isCatalogSearching,
             !loadingCatalogSearchGroups.contains(group),
             let cursor = catalogSearchCursor(for: group)
         else {
@@ -19,7 +20,7 @@ extension LibraryStore {
         let query = catalogSearchQuery
         loadingCatalogSearchGroups.insert(group)
         defer {
-            loadingCatalogSearchGroups.remove(group)
+            if generation == catalogSearchGeneration { loadingCatalogSearchGroups.remove(group) }
         }
         do {
             let repository = try requireRepository()

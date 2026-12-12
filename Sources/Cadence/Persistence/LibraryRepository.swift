@@ -93,6 +93,18 @@ actor LibraryRepository {
         return try playbackProjections(orderedRecords)
     }
 
+    func existingTrackIDs(in ids: [UUID]) throws -> Set<UUID> {
+        var result: Set<UUID> = []
+        for chunk in Array(Set(ids)).chunked(maximumCount: 100) {
+            try Task.checkCancellation()
+            let predicate = #Predicate<TrackRecord> { chunk.contains($0.id) }
+            var descriptor = FetchDescriptor(predicate: predicate)
+            descriptor.propertiesToFetch = [\.id]
+            try result.formUnion(modelContext.fetch(descriptor).map(\.id))
+        }
+        return result
+    }
+
     func allTrackIDs() throws -> [UUID] {
         try modelContext.fetch(
             FetchDescriptor<TrackRecord>(

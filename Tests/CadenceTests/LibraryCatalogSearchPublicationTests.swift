@@ -40,6 +40,27 @@ struct LibraryCatalogSearchPublicationTests {
         #expect(store.catalogSearchResults == authoritativeResults)
     }
 
+    @Test("Catalog FTS matches native results and invalidates after a save")
+    func catalogIndexFollowsTrackRenames() async throws {
+        let fixture = try LibraryEpochFixture(title: "Signal Field")
+        let repository = fixture.repository
+        let store = LibraryStore()
+        try await store.attach(repository: repository)
+        let index = try #require(store.catalogSubstringIndex)
+        await index.prepare()
+        let expected = try await repository.catalogSearch(query: "gna")
+        let indexed = try await index.search(repository: repository, query: "gna")
+        #expect(indexed == expected)
+        let track = try #require(expected.tracks.first)
+        #expect(try await index.search(repository: repository, query: "si") == nil)
+
+        _ = try await repository.renameTrack(id: track.id, title: "Different Title")
+        #expect(try await index.search(repository: repository, query: "gna") == nil)
+        await index.prepare()
+        let newResults = try await index.search(repository: repository, query: "different")
+        #expect(newResults?.tracks.map(\.id) == [track.id])
+    }
+
     @Test("A stale catalog-search result cannot replace reattached results")
     func staleSearchResultCannotAffectReattachedLibrary() async throws {
         let libraryA = try LibraryEpochFixture(title: "Library A")

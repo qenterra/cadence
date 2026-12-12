@@ -10,6 +10,8 @@ final class PCMPlaybackBackend: PlaybackBackend {
     let engine = AVAudioEngine()
     let playerNode = AVAudioPlayerNode()
     let gainUnit = AVAudioUnitEQ(numberOfBands: 1)
+    let headphoneEqualizer = AVAudioUnitEQ(numberOfBands: HeadphoneEQPreset.maximumBands)
+    private var headphoneCorrection: HeadphoneEQCorrection?
     let bassMeter: PCMBassLevelMeter
     let bassAnalyzer: PCMBassAnalyzer
     var currentItem: ScheduledPCMItem?
@@ -47,11 +49,10 @@ final class PCMPlaybackBackend: PlaybackBackend {
         trebleBand.bypass = false
         engine.attach(playerNode)
         engine.attach(gainUnit)
-        engine.connect(
-            playerNode,
-            to: gainUnit,
-            format: nil
-        )
+        engine.attach(headphoneEqualizer)
+        headphoneEqualizer.bypass = true
+        engine.connect(playerNode, to: headphoneEqualizer, format: nil)
+        engine.connect(headphoneEqualizer, to: gainUnit, format: nil)
         engine.connect(
             gainUnit,
             to: engine.mainMixerNode,
@@ -93,10 +94,7 @@ final class PCMPlaybackBackend: PlaybackBackend {
     func prepareNext(
         _ track: ResolvedPlaybackTrack?
     ) async throws {
-        guard preparedItem?.resolved.track.id != track?.track.id else {
-            return
-        }
-        guard let currentItem else {
+        guard preparedItem?.resolved.track.id != track?.track.id, let currentItem else {
             return
         }
         if preparedItem == nil, let track {
@@ -242,6 +240,41 @@ final class PCMPlaybackBackend: PlaybackBackend {
     func setVolume(_ volume: Float) {
         userVolume = min(max(volume, 0), 1)
         applyGain()
+    }
+
+    func setHeadphoneEqualizer(_ correction: HeadphoneEQCorrection?) {
+        guard correction != headphoneCorrection else { return }
+        headphoneCorrection = correction
+        applyHeadphoneEqualizer(sampleRate: currentItem?.sampleRate ?? 48000)
+    }
+
+    func applyHeadphoneEqualizer(sampleRate: Double) {
+        guard let correction = headphoneCorrection else {
+            headphoneEqualizer.bypass = true
+            return
+        }
+        headphoneEqualizer.globalGain = correction.preamp
+        for (index, band) in headphoneEqualizer.bands.enumerated() {
+            guard correction.preset.bands.indices.contains(index) else {
+                band.bypass = true
+                continue
+            }
+            let filter = correction.preset.bands[index]
+            guard filter.frequency < sampleRate * 0.49 else {
+                band.bypass = true
+                continue
+            }
+            band.filterType = switch filter.kind {
+            case .peak: .parametric
+            case .lowShelf: .resonantLowShelf
+            case .highShelf: .resonantHighShelf
+            }
+            band.frequency = Float(filter.frequency)
+            band.gain = Float(filter.gain)
+            band.bandwidth = filter.bandwidth
+            band.bypass = false
+        }
+        headphoneEqualizer.bypass = false
     }
 
     func setNormalizationGain(_ gain: Float) {

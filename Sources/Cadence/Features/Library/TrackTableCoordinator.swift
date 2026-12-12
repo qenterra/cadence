@@ -43,6 +43,10 @@ extension TrackTableCore {
         var previousVisibleRow: Int?
         var lastPrefetchDirection: PagePrefetchDirection?
         var lastProcessedVisibleRows: IndexSet?
+        var artworkPrefetchTask: Task<Void, Never>?
+        var prefetchedArtworkIDs: [UUID] = []
+        var artworkViewportRow: Int?
+        var artworkPrefetchIsForward = true
         var rangeAnchorRow: Int?
         var actionSelectionCache: TrackTableActionSelectionCache?
         var configuredVirtualRowStamps: [Int: TrackTableRowStamp] = [:]
@@ -69,6 +73,7 @@ extension TrackTableCore {
         }
 
         isolated deinit {
+            artworkPrefetchTask?.cancel()
             if let boundsObserver {
                 NotificationCenter.default.removeObserver(boundsObserver)
             }
@@ -122,6 +127,7 @@ extension TrackTableCore {
             removeScrollObservers()
             interactionState.endLiveScroll()
             resetPagingRequests()
+            resetArtworkPrefetch()
             refreshTask?.cancel()
             refreshTask = nil
             refreshIndicator?.removeFromSuperview()
@@ -417,10 +423,11 @@ extension TrackTableCore {
             updateColumnWidth()
             updateRefreshPullProgress()
             reconcileVisiblePointerHover()
+            let visibleRows = visibleRowIndexes()
             guard parent.virtualWindow != nil else {
+                prefetchArtwork(around: visibleRows)
                 return
             }
-            let visibleRows = visibleRowIndexes()
             guard
                 visibleRows != lastProcessedVisibleRows
                 || visibleRowsNeedLoad(visibleRows)
@@ -667,7 +674,46 @@ extension TrackTableCore.Coordinator {
         requestVisibleRows(visibleRows: visibleRowIndexes())
     }
 
+    func prefetchArtwork(around visibleRows: IndexSet) {
+        guard parent.showsArtwork, parent.renderer == .native,
+              let first = visibleRows.first, let last = visibleRows.last else {
+            resetArtworkPrefetch()
+            return
+        }
+        if let previous = artworkViewportRow, previous != first {
+            artworkPrefetchIsForward = first > previous
+        }
+        artworkViewportRow = first
+        let indices = TrackRowArtworkPrefetch.indices(first: first, last: last, count: parent.totalCount,
+                                                      forward: artworkPrefetchIsForward)
+        var seen: Set<UUID> = []
+        let ids = indices.compactMap { track(at: $0)?.artworkID }.filter { seen.insert($0).inserted }
+        guard ids != prefetchedArtworkIDs else { return }
+        artworkPrefetchTask?.cancel()
+        prefetchedArtworkIDs = ids
+        guard !ids.isEmpty else { return }
+        let model = parent.model
+        artworkPrefetchTask = Task(priority: .utility) {
+            do { try await Task.sleep(for: .milliseconds(65)) } catch { return }
+            for id in ids {
+                guard !Task.isCancelled else { return }
+                if let asset = await model.playbackArtworkAsset(id: id, variant: .trackRow), !Task.isCancelled {
+                    _ = await ArtworkImageCache.shared.image(for: asset)
+                }
+            }
+        }
+    }
+
+    func resetArtworkPrefetch() {
+        artworkPrefetchTask?.cancel()
+        artworkPrefetchTask = nil
+        prefetchedArtworkIDs = []
+        artworkViewportRow = nil
+        artworkPrefetchIsForward = true
+    }
+
     func requestVisibleRows(visibleRows: IndexSet) {
+        prefetchArtwork(around: visibleRows)
         guard let window = parent.virtualWindow else {
             return
         }
@@ -740,5 +786,17 @@ extension TrackTableCore.Coordinator {
         case .none:
             []
         }
+    }
+}
+
+enum TrackRowArtworkPrefetch {
+    static func indices(first: Int, last: Int, count: Int, forward: Bool) -> [Int] {
+        let lookAhead = 6
+        guard count > 0 else { return [] }
+        if forward {
+            let start = min(last + 1, count)
+            return Array(start ..< min(start + lookAhead, count))
+        }
+        return Array((max(first - lookAhead, 0) ..< first).reversed())
     }
 }

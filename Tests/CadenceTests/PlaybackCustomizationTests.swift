@@ -4,6 +4,38 @@ import Testing
 
 @MainActor
 struct PlaybackCustomizationTests {
+    @Test("The built-in headphone presets retain their measured model profiles")
+    func builtInHeadphoneProfiles() {
+        let profiles = HeadphoneEQPreset.builtIn
+        #expect(profiles.map(\.id) == ["akg-k371", "sennheiser-hd600", "sennheiser-hd650", "sony-wh1000xm4"])
+        #expect(profiles.allSatisfy { $0.isValid && $0.bands.count == 10 })
+        #expect(profiles.first?.preamp == -5.6)
+        #expect(profiles.first?.bands.first?.kind == .lowShelf)
+    }
+
+    @Test("Imported parametric filters validate and remember headroom")
+    func importedHeadphonePresetRoundTrip() throws {
+        let (defaults, suite) = try isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let profile = try HeadphoneEQImport.parse("""
+        # EQ without a preamp line
+        Filter: ON PK Fc 2500 Hz Gain 3 dB Q 1.41
+        Filter: ON HS Fc 9000 Hz Gain -1 dB
+        Filter: OFF PK Fc 2000 Hz Gain 20 dB Q 1
+        """, id: "custom", name: "Custom profile")
+        #expect(profile.preamp == -3)
+        #expect(profile.bands.count == 2)
+        try defaults.set(JSONEncoder().encode([profile]), forKey: CadencePreferences.Keys.headphoneEQImports)
+        defaults.set(profile.id, forKey: CadencePreferences.Keys.headphoneEQPreset)
+        defaults.set(2.0, forKey: CadencePreferences.Keys.headphoneEQHeadroom)
+        #expect(HeadphoneEQCorrection.read(from: defaults)?.preamp == -5)
+        defaults.set(HeadphoneEQPreset.offID, forKey: CadencePreferences.Keys.headphoneEQPreset)
+        #expect(HeadphoneEQCorrection.read(from: defaults) == nil)
+        #expect(throws: HeadphoneEQImportError.self) {
+            _ = try HeadphoneEQImport.parse("Filter: ON PK Fc 0 Hz Gain 3 dB Q 1", id: "bad", name: "Bad")
+        }
+    }
+
     @Test("Previous can skip directly to the prior track")
     func alwaysPreviousBehavior() async throws {
         let (defaults, suite) = try isolatedDefaults()

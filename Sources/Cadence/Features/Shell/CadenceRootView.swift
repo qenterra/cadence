@@ -284,14 +284,12 @@ struct CadenceRootView: View {
             synchronizeCadenceModeOptions(cadenceModeOptions)
             model.activateSystemMediaSession()
             await model.recoverManagedLibraryIfNeeded()
-            await model.repairImportedMetadataIfNeeded()
             await model.loadInitialPersistentFeatures()
+            await model.repairImportedMetadataIfNeeded()
         }
         .task(id: model.currentPlaybackTrack?.id) {
-            guard !preservesVisualRegressionFixtureState else {
-                return
-            }
-            guard !usesStableSystemControls,
+            guard !preservesVisualRegressionFixtureState,
+                  !usesStableSystemControls,
                   !model.isCurrentPlaybackExternal,
                   let trackID = model.currentPlaybackTrack?.id
             else {

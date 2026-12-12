@@ -1,6 +1,156 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A preset needs 1–16 supported filters and a valid preamp." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В пресете должно быть от 1 до 16 поддерживаемых фильтров и допустимый уровень предусиления."
+          }
+        }
+      }
+    },
+    "Built-in" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Встроенные"
+          }
+        }
+      }
+    },
+    "Bypassed for the current playback path" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эквалайзер недоступен в текущем режиме воспроизведения"
+          }
+        }
+      }
+    },
+    "Choose a UTF-8 Equalizer APO parametric preset." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите параметрический пресет Equalizer APO в кодировке UTF-8."
+          }
+        }
+      }
+    },
+    "Choose a preset file smaller than 64 KB." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите файл пресета размером до 64 КБ."
+          }
+        }
+      }
+    },
+    "Extra headroom" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Дополнительный запас по уровню"
+          }
+        }
+      }
+    },
+    "Headphone equalization" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Эквалайзер для наушников"
+          }
+        }
+      }
+    },
+    "Import Preset…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортировать пресет…"
+          }
+        }
+      }
+    },
+    "Imported" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортированные"
+          }
+        }
+      }
+    },
+    "Preamp level %@ dB" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Уровень предусиления %@ дБ"
+          }
+        }
+      }
+    },
+    "Preset" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пресет"
+          }
+        }
+      }
+    },
+    "Remove Imported Preset" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить импортированный пресет"
+          }
+        }
+      }
+    },
+    "Remove an imported preset before adding another." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалите один из импортированных пресетов, чтобы добавить новый."
+          }
+        }
+      }
+    },
+    "Unsupported equalizer setting on line %lld." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Неподдерживаемая настройка эквалайзера в строке %lld."
+          }
+        }
+      }
+    },
+    "Use an AutoEq or Equalizer APO parametric preset. Equalization applies to the PCM playback path." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Используйте параметрический пресет AutoEq или Equalizer APO. Эквалайзер работает в режиме PCM."
+          }
+        }
+      }
+    },
     "" : {
 
     },

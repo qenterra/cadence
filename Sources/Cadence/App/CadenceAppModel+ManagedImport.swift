@@ -177,7 +177,8 @@ extension CadenceAppModel {
         transition: LibrarySessionTransitionToken
     ) async throws {
         try await librarySession.finishActivationLocked(
-            transition: transition
+            transition: transition,
+            startupDestination: selectedDestination
         )
         try librarySession.requireTransitionOwnership(transition)
         applyManagedArtworkPublication(artworkRecovery.effects)

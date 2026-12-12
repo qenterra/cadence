@@ -13,6 +13,7 @@ final class LibraryStore {
     @ObservationIgnored var attachmentTasks:
         [UUID: LibraryAttachmentTaskEntry] = [:]
     @ObservationIgnored var initialLibraryLoadGeneration: UInt64 = 0
+    @ObservationIgnored var hasPublishedInitialCatalog = false
     var lyricsService: ManagedLyricsService?
     var artworkService: ManagedArtworkService?
     @ObservationIgnored var managedPackage: ManagedLibraryPackage?
@@ -22,6 +23,9 @@ final class LibraryStore {
     var tagCursor: LibraryPageCursor?
     var tagGeneration = 0
     var isLoadingNextTags = false
+    @ObservationIgnored var catalogSearchTypingTask: Task<Void, Never>?
+    @ObservationIgnored var catalogIndexWarmup: Task<Void, Error>?
+    @ObservationIgnored var catalogSubstringIndex: CatalogSubstringIndex?
     var catalogSearchGeneration = 0
     @ObservationIgnored var playbackQueueProjectionGeneration = 0
     @ObservationIgnored var trackPageLoader: LibraryTrackPageLoader?
@@ -375,6 +379,40 @@ extension LibraryStore {
         libraryEpoch &+= 1
     }
 
+    func enqueueCatalogSearch(_ query: String) {
+        catalogSearchTypingTask?.cancel()
+        if SearchNormalizer.normalize(query).isEmpty {
+            clearCatalogSearch()
+            catalogSearchQuery = query
+            return
+        }
+        let context = captureLibraryContext()
+        catalogSearchGeneration &+= 1
+        let generation = catalogSearchGeneration
+        catalogSearchQuery = query
+        loadingCatalogSearchGroups.removeAll()
+        isCatalogSearching = true
+        catalogSearchTypingTask = Task { [weak self] in
+            do { try await Task.sleep(for: .milliseconds(130)) } catch { return }
+            guard let self, generation == catalogSearchGeneration, isCurrentLibraryContext(context) else { return }
+            await searchCatalog(query)
+        }
+    }
+
+    func warmCatalogSubstringIndex() {
+        guard let index = catalogSubstringIndex, catalogIndexWarmup == nil else { return }
+        let context = captureLibraryContext()
+        catalogIndexWarmup = startAttachmentTask(context: context) { [weak self] in
+            defer {
+                if let self, self.isCurrentLibraryContext(context) { self.catalogIndexWarmup = nil }
+            }
+            let worker = Task.detached(priority: .utility) { await index.prepare() }
+            await withTaskCancellationHandler {
+                await worker.value
+            } onCancel: { worker.cancel() }
+        }
+    }
+
     func searchCatalog(
         _ query: String,
         loader: LibraryCatalogSearchLoader? = nil
@@ -383,6 +421,7 @@ extension LibraryStore {
         catalogSearchGeneration += 1
         let generation = catalogSearchGeneration
         catalogSearchQuery = query
+        loadingCatalogSearchGroups.removeAll()
 
         guard !SearchNormalizer.normalize(query).isEmpty else {
             replaceCatalogSearchResults(with: .empty)
@@ -393,27 +432,37 @@ extension LibraryStore {
         isCatalogSearching = true
         do {
             let repository = try requireRepository()
+            let index = catalogSubstringIndex
             let loader = loader ?? { repository, query in
-                try await repository.catalogSearch(query: query)
+                try Task.checkCancellation()
+                if let indexed = try? await index?.search(repository: repository, query: query) { return indexed }
+                try Task.checkCancellation()
+                return try await repository.catalogSearch(query: query)
             }
+            warmCatalogSubstringIndex()
             async let catalog = loader(repository, query)
             async let lyricMatches = lyricsCatalogResults(
                 query: query,
                 limit: 40
             )
-            var results = try await catalog
-            results.lyrics = await lyricMatches
+            let results = try await catalog
             guard
                 generation == catalogSearchGeneration,
+                !Task.isCancelled,
                 isCurrentLibraryContext(context)
             else {
                 return
             }
             replaceCatalogSearchResults(with: results)
             isCatalogSearching = false
+            let lyrics = await lyricMatches
+            guard generation == catalogSearchGeneration, !Task.isCancelled,
+                  isCurrentLibraryContext(context) else { return }
+            catalogSearchResults.lyrics = lyrics
         } catch {
             guard
                 generation == catalogSearchGeneration,
+                !Task.isCancelled,
                 isCurrentLibraryContext(context)
             else {
                 return
@@ -427,6 +476,8 @@ extension LibraryStore {
     }
 
     func clearCatalogSearch() {
+        catalogSearchTypingTask?.cancel()
+        catalogSearchTypingTask = nil
         catalogSearchGeneration += 1
         catalogSearchQuery = ""
         replaceCatalogSearchResults(with: .empty)
@@ -499,6 +550,7 @@ private extension LibraryStore {
         mode = .production
         managedPackage = package
         self.repository = repository
+        catalogSubstringIndex = CatalogSubstringIndex(container: repository.modelContainer)
         playlistClient = LibraryPlaylistClient(repository: repository)
         catalogLookupClient = LibraryCatalogLookupClient(
             repository: repository
@@ -629,6 +681,7 @@ private extension LibraryStore {
         repository = nil
         playlistClient = nil
         catalogLookupClient = nil
+        catalogSubstringIndex = nil
         trackPageLoader = nil
         allTracksWindow = nil
         favoriteTracksWindow = nil

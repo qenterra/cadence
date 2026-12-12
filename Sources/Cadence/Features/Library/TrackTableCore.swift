@@ -958,6 +958,8 @@ struct TrackTableCore: NSViewRepresentable {
         }
         if plan.requestsViewport {
             coordinator.requestVisibleRows()
+        } else {
+            coordinator.prefetchArtwork(around: visibleRows)
         }
         coordinator.renderedState = TrackTableRenderedState(
             source: coordinator.committedSource(

@@ -3,6 +3,11 @@ import Foundation
 extension LibraryStore {
     func resetLibrary(availability: LibraryAvailability) {
         resetResidentTrackCatalog()
+        catalogSearchTypingTask?.cancel()
+        catalogSearchTypingTask = nil
+        catalogIndexWarmup?.cancel()
+        catalogIndexWarmup = nil
+        hasPublishedInitialCatalog = false
         favoriteTrackPageGeneration &+= 1
         isReplacingFavoriteTrackPage = false
         artworkPublication = nil

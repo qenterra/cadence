@@ -4469,7 +4469,7 @@
       "path": "Features/Library/TrackTableCore.swift",
       "symbol": "TrackTableCore",
       "kind": "NSViewRepresentable",
-      "line": 781,
+      "line": 800,
       "classification": "cadence-adapter",
       "resolution": "cadence-owned",
       "ownershipReason": "TrackTableCore maps Cadence-owned columns, context, currentTrackID, density, isCurrentTrackPlaying, model, onReachEnd, playlistID, queueSource, refreshAction, renderer, reorderAction, scrollOwnership, selection, showsArtwork, snapshot, textSize, virtualWindow, widths, workProbe into NativeMediaTableView; the package retains reusable presentation.",
@@ -5484,7 +5484,7 @@
       "path": "Features/NowPlaying/ProductionLyricsPanel.swift",
       "symbol": "PlaybackLyricActiveLineObserver",
       "kind": "View",
-      "line": 235,
+      "line": 232,
       "classification": "product-only-behaviour",
       "resolution": "cadence-owned",
       "ownershipReason": "PlaybackLyricActiveLineObserver retains Cadence-owned acceptedDocumentGeneration, activeLineID, document, model, scenePhase, trackID and framework lifecycle or input handling; it does not define a reusable package surface.",
@@ -5552,7 +5552,7 @@
       "path": "Features/NowPlaying/ProductionLyricsPanel.swift",
       "symbol": "ProductionLyricLineLabel",
       "kind": "View",
-      "line": 347,
+      "line": 346,
       "classification": "cadence-adapter",
       "resolution": "cadence-owned",
       "ownershipReason": "ProductionLyricLineLabel maps Cadence-owned alignment, isActive, isSynchronized, lineLimit, lyricsTextSizeRaw, text into LyricLineLabel; the package retains reusable presentation.",
@@ -6409,7 +6409,7 @@
       "path": "Features/Rhythm/CadenceModeView.swift",
       "symbol": "CadenceModeLayerModifier",
       "kind": "ViewModifier",
-      "line": 400,
+      "line": 398,
       "classification": "product-only-behaviour",
       "resolution": "cadence-owned",
       "ownershipReason": "CadenceModeLayerModifier retains Cadence-owned content, opacity, scale and framework lifecycle or input handling; it does not define a reusable package surface.",
@@ -6463,7 +6463,7 @@
       "path": "Features/Rhythm/CadenceModeView.swift",
       "symbol": "CadenceModeLyricStack",
       "kind": "View",
-      "line": 411,
+      "line": 409,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "CadenceModeLyricStack composes Cadence-owned activeLineID, document, freezesAnimatedContent, seek, slotHeight, systemReduceMotion, visualQAReduceMotionOverride into a product route or feature surface; shared primitives remain package-owned.",
@@ -7497,10 +7497,10 @@
       "path": "Features/Settings/SettingsPlaybackView.swift",
       "symbol": "SettingsPlaybackView",
       "kind": "View",
-      "line": 3,
+      "line": 4,
       "classification": "product-shell",
       "resolution": "cadence-owned",
-      "ownershipReason": "SettingsPlaybackView composes Cadence-owned cadenceModeReactsToBass, cadenceModeShowsLyrics, cadenceModeShowsTrackInformation, crossfadeDurationRawValue, isCadenceModeEnabled, lyricsTextSizeRawValue, model, normalizationRawValue, preventsDisplaySleep, previousBehaviorRawValue, restoresQueue, resumesAfterRouteRecovery, seekIntervalRawValue, showsTechnicalInformation, staysInCadenceMode, timeDisplayRawValue, volumeAdjustmentStepRawValue into a product route or feature surface; shared primitives remain package-owned.",
+      "ownershipReason": "SettingsPlaybackView composes Cadence-owned cadenceModeReactsToBass, cadenceModeShowsLyrics, cadenceModeShowsTrackInformation, crossfadeDurationRawValue, headphoneEQHeadroom, headphoneEQImports, headphoneEQPresetID, isCadenceModeEnabled, lyricsTextSizeRawValue, model, normalizationRawValue, preventsDisplaySleep, previousBehaviorRawValue, restoresQueue, resumesAfterRouteRecovery, seekIntervalRawValue, showsTechnicalInformation, staysInCadenceMode, timeDisplayRawValue, volumeAdjustmentStepRawValue into a product route or feature surface; shared primitives remain package-owned.",
       "sharedTarget": null,
       "remainingCadenceSymbol": "Cadence.SettingsPlaybackView",
       "consumers": [],
@@ -7520,6 +7520,18 @@
           },
           {
             "symbol": "crossfadeDurationRawValue",
+            "role": "data"
+          },
+          {
+            "symbol": "headphoneEQHeadroom",
+            "role": "data"
+          },
+          {
+            "symbol": "headphoneEQImports",
+            "role": "data"
+          },
+          {
+            "symbol": "headphoneEQPresetID",
             "role": "data"
           },
           {
@@ -8113,7 +8125,7 @@
       "path": "Features/Shell/CadenceRootView+Bindings.swift",
       "symbol": "CadenceSearchModifier",
       "kind": "ViewModifier",
-      "line": 127,
+      "line": 125,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "CadenceSearchModifier composes Cadence-owned content, isEnabled, isPresented, prompt, text into a product route or feature surface; shared primitives remain package-owned.",

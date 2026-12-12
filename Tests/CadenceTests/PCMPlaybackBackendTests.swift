@@ -6,6 +6,22 @@ import Testing
 
 @MainActor
 struct PCMPlaybackBackendTests {
+    @Test("PCM applies correction separately from crossfade gain and respects the sample rate")
+    func pcmHeadphoneEqualization() throws {
+        let backend = PCMPlaybackBackend()
+        let profile = try #require(HeadphoneEQPreset.builtIn.first)
+        #expect(backend.headphoneEqualizer.bypass)
+        backend.setHeadphoneEqualizer(HeadphoneEQCorrection(preset: profile, extraHeadroom: 2))
+        #expect(!backend.headphoneEqualizer.bypass)
+        #expect(backend.headphoneEqualizer.globalGain == Float(profile.preamp - 2))
+        #expect(backend.gainUnit.bands[0].gain == 0)
+        backend.applyHeadphoneEqualizer(sampleRate: 16000)
+        #expect(backend.headphoneEqualizer.bands[5].bypass)
+        #expect(!backend.headphoneEqualizer.bands[0].bypass)
+        backend.setHeadphoneEqualizer(nil)
+        #expect(backend.headphoneEqualizer.bypass)
+    }
+
     @Test("Compatible lossless files are scheduled without an engine restart")
     func gaplessSchedule() async throws {
         let directory = FileManager.default.temporaryDirectory

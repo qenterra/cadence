@@ -248,15 +248,26 @@ extension CadenceAppModel {
         playbackCoordinator?.refreshPreferences()
     }
 
+    func refreshHeadphoneEqualizer() {
+        playbackCoordinator?.refreshHeadphoneEqualizer()
+    }
+
+    var isHeadphoneEqualizerBypassedByPlayback: Bool {
+        playbackCoordinator?.state.activeBackend == .native
+    }
+
     func restorePlaybackSessionIfNeeded() async {
-        guard let playbackCoordinator,
-              let trackIDs = try? await librarySession.store.allTrackIDs()
-        else {
-            return
-        }
-        _ = await playbackCoordinator.restorePersistedSession(
-            validTrackIDs: Set(trackIDs)
-        )
+        let store = librarySession.store
+        let context = store.captureLibraryContext()
+        guard let playbackCoordinator, !isCurrentPlaybackExternal,
+              playbackCoordinator.state.queue?.currentTrackID == nil,
+              let repository = try? store.requireRepository() else { return }
+        let snapshot = playbackCoordinator.playbackSessionStore.load()
+        let requested = (snapshot?.orderedTrackIDs ?? []) + (snapshot?.canonicalTrackIDs ?? [])
+        guard let valid = try? await repository.existingTrackIDs(in: requested),
+              store.isCurrentLibraryContext(context), !isCurrentPlaybackExternal,
+              playbackCoordinator.state.queue?.currentTrackID == nil else { return }
+        _ = await playbackCoordinator.restorePersistedSession(validTrackIDs: valid)
     }
 
     var playbackOutputRoute: AudioRouteSnapshot {

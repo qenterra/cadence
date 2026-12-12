@@ -10,6 +10,13 @@ import Testing
 struct AllTracksPerformanceTests {
     let presentationModel = CadenceAppModel.testFixture()
 
+    @Test("Artwork prefetch stays within six rows on the leading scroll edge")
+    func artworkPrefetchFollowsViewport() {
+        #expect(TrackRowArtworkPrefetch.indices(first: 7, last: 11, count: 15, forward: true) == [12, 13, 14])
+        #expect(TrackRowArtworkPrefetch.indices(first: 7, last: 11, count: 15, forward: false) == [6, 5, 4, 3, 2, 1])
+        #expect(TrackRowArtworkPrefetch.indices(first: 0, last: 2, count: 3, forward: false).isEmpty)
+    }
+
     @Test("The track window evicts least-recently-used pages")
     func boundedTrackWindow() {
         var cache = PageWindow<Int>(pageCapacity: 3)

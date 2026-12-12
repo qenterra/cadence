@@ -1,4 +1,5 @@
 import Foundation
+import SwiftUI
 
 enum CollectionListWidthMode: String, CaseIterable, Identifiable, Sendable {
     case shared
@@ -8,8 +9,6 @@ enum CollectionListWidthMode: String, CaseIterable, Identifiable, Sendable {
         self
     }
 }
-
-import SwiftUI
 
 enum CatalogCardSize: String, CaseIterable, Codable, Identifiable, Sendable {
     case automatic
@@ -155,6 +154,9 @@ enum CadencePreferences {
         static let seekInterval = "playback.seekInterval"
         static let volumeNormalization = "playback.volumeNormalization"
         static let volumeAdjustmentStep = "playback.volumeAdjustmentStep"
+        static let headphoneEQPreset = "playback.headphoneEQ.preset"
+        static let headphoneEQImports = "playback.headphoneEQ.imported.v1"
+        static let headphoneEQHeadroom = "playback.headphoneEQ.headroom"
         static let crossfadeDuration = "playback.crossfadeDuration"
         static let resumesAfterRouteRecovery =
             "playback.resumesAfterRouteRecovery"

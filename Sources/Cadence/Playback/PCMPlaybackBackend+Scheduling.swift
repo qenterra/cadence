@@ -137,6 +137,7 @@ extension PCMPlaybackBackend {
             startTime: startTime
         )
         self.currentItem = currentItem
+        applyHeadphoneEqualizer(sampleRate: currentItem.sampleRate)
         preparedItem = nil
         currentSegmentTicket = makeSegmentTicket()
         preparedSegmentTicket = 0
@@ -275,10 +276,7 @@ extension PCMPlaybackBackend {
         segmentTicket: UInt64? = nil
     ) {
         let acceptedGeneration = generation ?? scheduleGeneration
-        guard acceptedGeneration == scheduleGeneration else {
-            return
-        }
-        guard currentItem?.resolved.track.id == trackID else {
+        guard acceptedGeneration == scheduleGeneration, currentItem?.resolved.track.id == trackID else {
             return
         }
         let acceptedTicket = segmentTicket ?? currentSegmentTicket

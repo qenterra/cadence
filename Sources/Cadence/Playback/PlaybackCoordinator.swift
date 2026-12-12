@@ -88,12 +88,17 @@ final class PlaybackCoordinator {
     @ObservationIgnored
     var bassEnvelope: PlaybackBassEnvelope?
     @ObservationIgnored
+    var bassPreview: PlaybackBassPreview?
+    @ObservationIgnored
+    var bassPartialEnvelope: PlaybackBassPreview?
+    @ObservationIgnored
     var bassEnvelopeTrackID: UUID?
     @ObservationIgnored
     var bassPresentationIsActive = false
     @ObservationIgnored
     var bassEnvelopeCache = PlaybackBassEnvelopeCache(capacity: 8)
     let bassEnvelopeLoader: PlaybackBassEnvelopeLoading
+    let usesProgressiveBassAnalysis: Bool
     var repeatMode: RepeatMode = .off
     private(set) var volume: Float = 0.72
 
@@ -106,8 +111,7 @@ final class PlaybackCoordinator {
         notificationController: CadenceNotificationController? = nil,
         preferences: UserDefaults = .standard,
         persistsPlaybackSession: Bool = true,
-        bassEnvelopeLoader: @escaping PlaybackBassEnvelopeLoading =
-            defaultPlaybackBassEnvelopeLoader
+        bassEnvelopeLoader: PlaybackBassEnvelopeLoading? = nil
     ) {
         self.resolver = resolver
         self.backends = Dictionary(
@@ -119,9 +123,11 @@ final class PlaybackCoordinator {
         self.preferences = preferences
         playbackSessionStore = PlaybackSessionStore(defaults: preferences)
         self.persistsPlaybackSession = persistsPlaybackSession
-        self.bassEnvelopeLoader = bassEnvelopeLoader
+        self.bassEnvelopeLoader = bassEnvelopeLoader ?? defaultPlaybackBassEnvelopeLoader
+        usesProgressiveBassAnalysis = bassEnvelopeLoader == nil
 
         CadencePreferences.registerDefaults(in: preferences)
+        refreshHeadphoneEqualizer()
 
         for backend in backends {
             backend.onEvent = { [weak self] event in
@@ -263,7 +269,7 @@ final class PlaybackCoordinator {
     func previous() async {
         if CadencePreferences.previousTrackBehavior(in: preferences)
             == .restartCurrent,
-            presentationTime() > 3 {
+           presentationTime() > 3 {
             await seek(to: 0)
         } else {
             await move(by: -1, reason: .manual)

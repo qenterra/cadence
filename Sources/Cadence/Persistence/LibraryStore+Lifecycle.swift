@@ -83,6 +83,32 @@ extension LibraryStore {
         }
     }
 
+    func loadLibraryForLaunch(destination: NavigationDestination) async {
+        let context = captureLibraryContext()
+        initialLibraryLoadGeneration &+= 1
+        let generation = initialLibraryLoadGeneration
+        availability = .loading
+        do {
+            let repository = try requireRepository()
+            let counts = try await repository.catalogCounts()
+            guard generation == initialLibraryLoadGeneration, isCurrentLibraryContext(context) else { return }
+            catalogCounts = counts
+            let primary = destination.refreshScope
+            if primary == .allTracks {
+                await replaceTracks(query: .allTracks, preservingRows: true)
+            } else if let primary {
+                await refresh(primary)
+            }
+            guard generation == initialLibraryLoadGeneration, isCurrentLibraryContext(context) else { return }
+            hasPublishedInitialCatalog = true
+            availability = .ready
+            scheduleLaunchHydration(excluding: primary, context: context)
+        } catch {
+            guard generation == initialLibraryLoadGeneration, isCurrentLibraryContext(context) else { return }
+            resetLibrary(availability: .failed(LibraryStoreFailure(message: error.localizedDescription)))
+        }
+    }
+
     func refreshAfterMetadataRepair(
         repairedCount: Int,
         context: LibraryStoreContext? = nil
@@ -179,6 +205,43 @@ extension LibraryStore {
 }
 
 private extension LibraryStore {
+    func scheduleLaunchHydration(excluding primary: LibraryRefreshScope?, context: LibraryStoreContext) {
+        _ = startAttachmentTask(context: context) { [weak self] in
+            guard let self else { return }
+            let completed: Set<LibraryRefreshScope> = switch primary {
+            case .library: [.allTracks, .albums, .artists]
+            case .home: [.favorites]
+            case let scope?: [scope]
+            case nil: []
+            }
+            let scopes: [LibraryRefreshScope] = [.allTracks, .favorites, .albums, .artists, .tags, .trash]
+            for scope in scopes where !completed.contains(scope) {
+                try Task.checkCancellation()
+                guard self.isCurrentLibraryContext(context) else { return }
+                switch scope {
+                case .allTracks:
+                    if self.tracks.isEmpty, self.trackQuery == .allTracks, self.catalogCounts.liveTrackCount > 0 {
+                        await self.replaceTracks(query: .allTracks, preservingRows: true)
+                    }
+                case .favorites:
+                    await self.loadFavoriteCatalog()
+                default:
+                    await self.refresh(scope)
+                }
+                await Task.yield()
+            }
+            guard isCurrentLibraryContext(context) else { return }
+            if primary != .home, let repository = context.repository,
+               let recent = try? await repository.recentlyPlayedTracks(),
+               isCurrentLibraryContext(context), recentlyPlayedTracks.isEmpty {
+                recentlyPlayedTracks = recent
+            }
+            try Task.checkCancellation()
+            warmCatalogSubstringIndex()
+            await synchronizeLyricsSearch(for: context)
+        }
+    }
+
     func reloadTrackPageAfterRename(context: LibraryStoreContext) async {
         guard isCurrentLibraryContext(context), trackQuery.sort.field == .song || !trackQuery.search.isEmpty else {
             return
@@ -471,6 +534,7 @@ private extension LibraryStore {
         tagGeneration &+= 1
         catalogCounts = snapshot.counts
         trashOperations = snapshot.trashOperations
+        hasPublishedInitialCatalog = true
         availability = .ready
     }
 }

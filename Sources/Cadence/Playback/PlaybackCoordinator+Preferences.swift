@@ -26,6 +26,10 @@ extension PlaybackCoordinator {
         }
     }
 
+    func refreshHeadphoneEqualizer() {
+        backends[.pcm]?.setHeadphoneEqualizer(HeadphoneEQCorrection.read(from: preferences))
+    }
+
     func normalizationGain(
         for track: PlaybackTrack
     ) -> Float {
@@ -41,12 +45,9 @@ extension PlaybackCoordinator {
             return
         }
         guard preferences.bool(
-            forKey: CadencePreferences.Keys.restoresQueue
-        ) else {
-            playbackSessionStore.clear()
-            return
-        }
-        guard let queue = state.queue,
+                  forKey: CadencePreferences.Keys.restoresQueue
+              ),
+              let queue = state.queue,
               queue.source != .externalFiles,
               queue.currentTrackID != nil
         else {
@@ -72,16 +73,12 @@ extension PlaybackCoordinator {
         }
         sessionRestoreAttempted = true
         guard preferences.bool(
-            forKey: CadencePreferences.Keys.restoresQueue
-        ) else {
-            playbackSessionStore.clear()
-            return false
-        }
-        guard
-            let snapshot = playbackSessionStore.load(),
-            let restored = snapshot.restoredState(
-                validTrackIDs: validTrackIDs
-            )
+                  forKey: CadencePreferences.Keys.restoresQueue
+              ),
+              let snapshot = playbackSessionStore.load(),
+              let restored = snapshot.restoredState(
+                  validTrackIDs: validTrackIDs
+              )
         else {
             playbackSessionStore.clear()
             return false

@@ -115,14 +115,19 @@ actor ArtworkImageCache {
     static let shared = ArtworkImageCache()
 
     private let cache = NSCache<NSString, CGImage>()
+    private let trackRowCache = NSCache<NSString, CGImage>()
     private(set) var decodeInvocations = 0
 
     init(
         countLimit: Int = 80,
         totalCostLimit: Int = 128 * 1024 * 1024
     ) {
+        let budget = max(totalCostLimit, 2)
+        let rowBudget = min(max(budget / 4, 1), 24 * 1024 * 1024)
         cache.countLimit = max(countLimit, 1)
-        cache.totalCostLimit = max(totalCostLimit, 1)
+        cache.totalCostLimit = budget - rowBudget
+        trackRowCache.countLimit = 256
+        trackRowCache.totalCostLimit = rowBudget
     }
 
     func image(for asset: ArtworkAsset) -> CGImage? {
@@ -132,6 +137,7 @@ actor ArtworkImageCache {
             variant: asset.variant
         )
         let key = Self.cacheKey(for: typedKey)
+        let cache = asset.variant == .trackRow ? trackRowCache : cache
         if let cached = cache.object(forKey: key) {
             return cached
         }
