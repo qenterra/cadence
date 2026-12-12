@@ -328,6 +328,7 @@
 		7A27C4720BE9EE00AF7B6602 /* CadencePlayerAdapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 325A643617695BD12A525D76 /* CadencePlayerAdapters.swift */; };
 		7A4BA7D977D3E60306CD35D7 /* ManagedTrashManifestStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C39DAEF3DFF042D5B4FF04AD /* ManagedTrashManifestStore.swift */; };
 		7A80541A5ABFF41FCE6E27D0 /* CadenceInstanceCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1424050474E739E8E0D91A9 /* CadenceInstanceCoordinator.swift */; };
+		7BCFAE5D811111116CABBA64 /* SettingsEqualizerView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B714C02D3E940DD3413F0DD /* SettingsEqualizerView.swift */; };
 		7BDB151C372146A5542BACCD /* CadenceRootView+Bindings.swift in Sources */ = {isa = PBXBuildFile; fileRef = C9CA8B1A829D75B0178DC5A6 /* CadenceRootView+Bindings.swift */; };
 		7C10A0602882B2C51D263B6B /* TrackTableLayout.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4D3B16AE33C334038441D572 /* TrackTableLayout.swift */; };
 		7C248986412B3334E5C14EB5 /* SmartCollectionRuleSummary.swift in Sources */ = {isa = PBXBuildFile; fileRef = F6DD42921213593226644530 /* SmartCollectionRuleSummary.swift */; };
@@ -839,6 +840,7 @@
 		497380A627E8553218AC86ED /* ProductionTrashView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionTrashView.swift; sourceTree = "<group>"; };
 		49A3857F66C0BF1B038CE574 /* LibraryBrowserColumnPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryBrowserColumnPresentation.swift; sourceTree = "<group>"; };
 		4A44E6D2C6A9BE2F2A494C42 /* CadenceAppModel+TagNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CadenceAppModel+TagNavigation.swift"; sourceTree = "<group>"; };
+		4B714C02D3E940DD3413F0DD /* SettingsEqualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsEqualizerView.swift; sourceTree = "<group>"; };
 		4C6C541CF4ECEF148AFE1316 /* LibraryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStoreTests.swift; sourceTree = "<group>"; };
 		4CC0F20BD47F6D448B2B6FFB /* LibraryRelocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryRelocator.swift; sourceTree = "<group>"; };
 		4D3B16AE33C334038441D572 /* TrackTableLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackTableLayout.swift; sourceTree = "<group>"; };
@@ -2136,6 +2138,7 @@
 				3B2107DE888FCC0CE86C399B /* ProductionSettingsView.swift */,
 				22CDCF56C2F51565940B21FD /* SettingsAboutSection.swift */,
 				C3581A7E93C4CB13ECB3456E /* SettingsDataCard.swift */,
+				4B714C02D3E940DD3413F0DD /* SettingsEqualizerView.swift */,
 				1711160737EA97CAA6DE7884 /* SettingsHomeSectionsCard.swift */,
 				E958B8F3F4390093FE7A3CA4 /* SettingsLibraryRetentionCard.swift */,
 				AA329851082193DB5A69E2D2 /* SettingsPlaybackView.swift */,
@@ -2732,6 +2735,7 @@
 				EBB31EC6FDA8F4884008C7C7 /* RhythmPulseWashTextureCache.swift in Sources */,
 				C6D711DF450EB6E5713B6A9A /* SettingsAboutSection.swift in Sources */,
 				519529C009314376E1AE408A /* SettingsDataCard.swift in Sources */,
+				7BCFAE5D811111116CABBA64 /* SettingsEqualizerView.swift in Sources */,
 				5C6796D5FE7F8356C80245A9 /* SettingsHomeSectionsCard.swift in Sources */,
 				50C451A825FBE07C005F7810 /* SettingsLibraryRetentionCard.swift in Sources */,
 				A06F84AF60B68ACB439C0C52 /* SettingsPlaybackView.swift in Sources */,

@@ -248,11 +248,11 @@ extension CadenceAppModel {
         playbackCoordinator?.refreshPreferences()
     }
 
-    func refreshHeadphoneEqualizer() {
-        playbackCoordinator?.refreshHeadphoneEqualizer()
+    func refreshEqualizer() {
+        playbackCoordinator?.refreshEqualizer()
     }
 
-    var isHeadphoneEqualizerBypassedByPlayback: Bool {
+    var isEqualizerBypassedByPlayback: Bool {
         playbackCoordinator?.state.activeBackend == .native
     }
 

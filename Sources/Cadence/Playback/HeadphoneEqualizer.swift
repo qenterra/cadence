@@ -44,27 +44,92 @@ struct HeadphoneEQPreset: Codable, Equatable, Identifiable, Sendable {
     }
 }
 
-struct HeadphoneEQCorrection: Equatable, Sendable {
-    let preset: HeadphoneEQPreset
-    let preamp: Float
+enum PlaybackEqualizerMode: String, CaseIterable, Identifiable, Sendable {
+    case off
+    case manual
+    case headphoneCorrection
 
-    init(preset: HeadphoneEQPreset, extraHeadroom: Double) {
-        self.preset = preset
-        let attenuation = extraHeadroom.isFinite ? min(max(extraHeadroom, 0), 12) : 0
-        preamp = Float(preset.preamp - attenuation)
+    var id: Self { self }
+
+    var title: String {
+        switch self {
+        case .off: String(localized: "Off")
+        case .manual: String(localized: "Manual")
+        case .headphoneCorrection: String(localized: "Headphone correction")
+        }
     }
 
-    static func read(from defaults: UserDefaults) -> HeadphoneEQCorrection? {
-        let keys = CadencePreferences.Keys.self
-        guard let selection = defaults.string(forKey: keys.headphoneEQPreset),
-              selection != HeadphoneEQPreset.offID else {
-            return nil
+    static func resolve(storedMode: String, presetID: String) -> Self {
+        if storedMode.isEmpty {
+            // Existing installations used the selected preset as their on/off switch.
+            return presetID == HeadphoneEQPreset.offID ? .off : .headphoneCorrection
         }
-        let preset = HeadphoneEQPreset.builtIn.first { $0.id == selection }
-            ?? HeadphoneEQPreset.imported(from: defaults.data(forKey: keys.headphoneEQImports))
-            .first { $0.id == selection }
-        guard let preset else { return nil }
-        return Self(preset: preset, extraHeadroom: defaults.double(forKey: keys.headphoneEQHeadroom))
+        return Self(rawValue: storedMode) ?? .off
+    }
+}
+
+struct ManualEqualizerSettings: Codable, Equatable, Sendable {
+    static let frequencies: [Double] = [31, 63, 125, 250, 500, 1000, 2000, 4000, 8000, 16000]
+    static let gainRange: ClosedRange<Double> = -12 ... 12
+    static let preampRange: ClosedRange<Double> = -24 ... 0
+    static let flat = Self(gains: frequencies.map { _ in 0 }, preamp: 0)
+
+    var gains: [Double]
+    var preamp: Double
+
+    static func read(_ rawValue: String) -> Self {
+        guard rawValue.utf8.count <= 1024,
+              let value = try? JSONDecoder().decode(Self.self, from: Data(rawValue.utf8)),
+              value.gains.count == frequencies.count, value.gains.allSatisfy(gainRange.contains),
+              preampRange.contains(value.preamp) else { return .flat }
+        return value
+    }
+
+    var encoded: String? {
+        (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) }
+    }
+
+    var configuration: PlaybackEqualizerConfiguration? {
+        guard self != .flat else { return nil }
+        let bands = zip(Self.frequencies, gains).map { frequency, gain in
+            HeadphoneEQBand(kind: .peak, frequency: frequency, gain: gain, qualityFactor: 1.41)
+        }
+        return PlaybackEqualizerConfiguration(bands: bands, preamp: Float(preamp))
+    }
+}
+
+struct PlaybackEqualizerConfiguration: Equatable, Sendable {
+    let bands: [HeadphoneEQBand]
+    let preamp: Float
+
+    init(bands: [HeadphoneEQBand], preamp: Float) {
+        self.bands = bands
+        self.preamp = preamp
+    }
+
+    init(preset: HeadphoneEQPreset, extraHeadroom: Double) {
+        let attenuation = extraHeadroom.isFinite ? min(max(extraHeadroom, 0), 12) : 0
+        self.init(bands: preset.bands, preamp: Float(preset.preamp - attenuation))
+    }
+
+    static func read(from defaults: UserDefaults) -> Self? {
+        let keys = CadencePreferences.Keys.self
+        let selection = defaults.string(forKey: keys.headphoneEQPreset) ?? HeadphoneEQPreset.offID
+        let mode = PlaybackEqualizerMode.resolve(
+            storedMode: defaults.string(forKey: keys.equalizerMode) ?? "",
+            presetID: selection
+        )
+        switch mode {
+        case .off:
+            return nil
+        case .manual:
+            return ManualEqualizerSettings.read(defaults.string(forKey: keys.manualEqualizer) ?? "").configuration
+        case .headphoneCorrection:
+            let preset = HeadphoneEQPreset.builtIn.first { $0.id == selection }
+                ?? HeadphoneEQPreset.imported(from: defaults.data(forKey: keys.headphoneEQImports))
+                .first { $0.id == selection }
+            return preset.map { Self(preset: $0, extraHeadroom: defaults.double(forKey: keys.headphoneEQHeadroom)) }
+        }
     }
 }
 

@@ -2,6 +2,7 @@ import Foundation
 
 extension PlaybackCoordinator {
     func refreshPreferences() {
+        refreshEqualizer()
         let seekInterval = CadencePreferences.seekInterval(
             in: preferences
         ).seconds
@@ -26,8 +27,8 @@ extension PlaybackCoordinator {
         }
     }
 
-    func refreshHeadphoneEqualizer() {
-        backends[.pcm]?.setHeadphoneEqualizer(HeadphoneEQCorrection.read(from: preferences))
+    func refreshEqualizer() {
+        backends[.pcm]?.setEqualizer(PlaybackEqualizerConfiguration.read(from: preferences))
     }
 
     func normalizationGain(

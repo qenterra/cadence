@@ -127,7 +127,7 @@ final class PlaybackCoordinator {
         usesProgressiveBassAnalysis = bassEnvelopeLoader == nil
 
         CadencePreferences.registerDefaults(in: preferences)
-        refreshHeadphoneEqualizer()
+        refreshEqualizer()
 
         for backend in backends {
             backend.onEvent = { [weak self] event in

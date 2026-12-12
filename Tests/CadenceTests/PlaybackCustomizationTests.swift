@@ -28,12 +28,47 @@ struct PlaybackCustomizationTests {
         try defaults.set(JSONEncoder().encode([profile]), forKey: CadencePreferences.Keys.headphoneEQImports)
         defaults.set(profile.id, forKey: CadencePreferences.Keys.headphoneEQPreset)
         defaults.set(2.0, forKey: CadencePreferences.Keys.headphoneEQHeadroom)
-        #expect(HeadphoneEQCorrection.read(from: defaults)?.preamp == -5)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults)?.preamp == -5)
         defaults.set(HeadphoneEQPreset.offID, forKey: CadencePreferences.Keys.headphoneEQPreset)
-        #expect(HeadphoneEQCorrection.read(from: defaults) == nil)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults) == nil)
         #expect(throws: HeadphoneEQImportError.self) {
             _ = try HeadphoneEQImport.parse("Filter: ON PK Fc 0 Hz Gain 3 dB Q 1", id: "bad", name: "Bad")
         }
+    }
+
+    @Test("Equalizer modes preserve independent settings and existing headphone selection")
+    func equalizerModePreferences() throws {
+        let (defaults, suite) = try isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let keys = CadencePreferences.Keys.self
+        let preset = try #require(HeadphoneEQPreset.builtIn.first)
+        defaults.set(preset.id, forKey: keys.headphoneEQPreset)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults)?.bands == preset.bands)
+
+        var manual = ManualEqualizerSettings.flat
+        manual.gains[2] = 4
+        manual.gains[9] = -3
+        manual.preamp = -5
+        let encoded = try #require(manual.encoded)
+        defaults.set(encoded, forKey: keys.manualEqualizer)
+        defaults.set(PlaybackEqualizerMode.manual.rawValue, forKey: keys.equalizerMode)
+        let configuration = try #require(PlaybackEqualizerConfiguration.read(from: defaults))
+        #expect(configuration.bands.map(\.frequency) == ManualEqualizerSettings.frequencies)
+        #expect(configuration.bands[2].gain == 4)
+        #expect(configuration.bands[9].gain == -3)
+        #expect(configuration.preamp == -5)
+
+        defaults.set(PlaybackEqualizerMode.off.rawValue, forKey: keys.equalizerMode)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults) == nil)
+        defaults.set(PlaybackEqualizerMode.headphoneCorrection.rawValue, forKey: keys.equalizerMode)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults)?.bands == preset.bands)
+        defaults.set(PlaybackEqualizerMode.manual.rawValue, forKey: keys.equalizerMode)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults) == configuration)
+
+        manual.gains[0] = 50
+        let invalid = try #require(manual.encoded)
+        #expect(ManualEqualizerSettings.read(invalid) == .flat)
+        #expect(ManualEqualizerSettings.read("").configuration == nil)
     }
 
     @Test("Previous can skip directly to the prior track")

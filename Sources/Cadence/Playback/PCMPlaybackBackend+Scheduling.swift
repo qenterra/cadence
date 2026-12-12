@@ -137,7 +137,7 @@ extension PCMPlaybackBackend {
             startTime: startTime
         )
         self.currentItem = currentItem
-        applyHeadphoneEqualizer(sampleRate: currentItem.sampleRate)
+        applyEqualizer(sampleRate: currentItem.sampleRate)
         preparedItem = nil
         currentSegmentTicket = makeSegmentTicket()
         preparedSegmentTicket = 0

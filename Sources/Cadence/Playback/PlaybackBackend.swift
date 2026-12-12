@@ -91,7 +91,7 @@ protocol PlaybackBackend: AnyObject {
     func seek(to time: TimeInterval) async throws
     func setVolume(_ volume: Float)
     func setNormalizationGain(_ gain: Float)
-    func setHeadphoneEqualizer(_ correction: HeadphoneEQCorrection?)
+    func setEqualizer(_ correction: PlaybackEqualizerConfiguration?)
     func setPresentationGain(
         _ gain: Float,
         duration: Duration
@@ -131,7 +131,7 @@ extension PlaybackBackend {
 
     func setNormalizationGain(_: Float) {}
 
-    func setHeadphoneEqualizer(_: HeadphoneEQCorrection?) {}
+    func setEqualizer(_: PlaybackEqualizerConfiguration?) {}
 
     func resetBassAnalysis() {}
 }

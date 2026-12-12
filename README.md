@@ -101,8 +101,9 @@ synthetic; the capture process cannot open the developer's music library.
 - Reorder or remove upcoming items without rewriting playback history.
 - Inspect the source format, sample rate, channel count, selected backend, and
   output route.
-- Correct headphone response in Settings > Playback with built-in AutoEq presets
-  or imported Equalizer APO parametric presets. Equalization applies to PCM playback.
+- Adjust the ten-band equalizer in Settings > Playback or choose headphone
+  correction with built-in AutoEq presets and Equalizer APO preset import.
+  Both modes apply to PCM playback.
 - Optionally apply Track ReplayGain when a file provides it. Crossfade is
   limited to compatible tracks during normal queue advancement. With crossfade
   off, compatible PCM tracks with matching sample rate and channel count can

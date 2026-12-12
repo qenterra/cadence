@@ -7346,6 +7346,78 @@
       }
     },
     {
+      "path": "Features/Settings/SettingsEqualizerView.swift",
+      "symbol": "SettingsEqualizerView",
+      "kind": "View",
+      "line": 4,
+      "classification": "product-shell",
+      "resolution": "cadence-owned",
+      "ownershipReason": "SettingsEqualizerView binds playback mode, manual gains, and headphone presets to Cadence audio preferences while composing shared presentation primitives.",
+      "sharedTarget": null,
+      "remainingCadenceSymbol": "Cadence.SettingsEqualizerView",
+      "consumers": [],
+      "dependencies": {
+        "data": [
+          {
+            "symbol": "extraHeadroom",
+            "role": "data"
+          },
+          {
+            "symbol": "importedPresets",
+            "role": "data"
+          },
+          {
+            "symbol": "isBypassed",
+            "role": "data"
+          },
+          {
+            "symbol": "manualSettings",
+            "role": "data"
+          },
+          {
+            "symbol": "presetID",
+            "role": "data"
+          },
+          {
+            "symbol": "storedMode",
+            "role": "data"
+          }
+        ],
+        "actions": [
+          {
+            "symbol": "didChange",
+            "role": "actions"
+          }
+        ]
+      },
+      "states": {
+        "appearance": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "motion": [
+          "static"
+        ],
+        "accessibility": [
+          "native-semantics",
+          "keyboard-focus"
+        ],
+        "interaction": [
+          "default"
+        ]
+      },
+      "wave": "wave-7-product",
+      "evidence": {
+        "status": "verified",
+        "detail": "Playback customization tests cover mode switching, manual bands, and preset persistence.",
+        "references": [
+          "Tests/CadenceTests/PlaybackCustomizationTests.swift",
+          "Tests/CadenceTests/PCMPlaybackBackendTests.swift"
+        ]
+      }
+    },
+    {
       "path": "Features/Settings/SettingsHomeSectionsCard.swift",
       "symbol": "SettingsHomeSectionsCard",
       "kind": "View",
@@ -7497,10 +7569,10 @@
       "path": "Features/Settings/SettingsPlaybackView.swift",
       "symbol": "SettingsPlaybackView",
       "kind": "View",
-      "line": 4,
+      "line": 3,
       "classification": "product-shell",
       "resolution": "cadence-owned",
-      "ownershipReason": "SettingsPlaybackView composes Cadence-owned cadenceModeReactsToBass, cadenceModeShowsLyrics, cadenceModeShowsTrackInformation, crossfadeDurationRawValue, headphoneEQHeadroom, headphoneEQImports, headphoneEQPresetID, isCadenceModeEnabled, lyricsTextSizeRawValue, model, normalizationRawValue, preventsDisplaySleep, previousBehaviorRawValue, restoresQueue, resumesAfterRouteRecovery, seekIntervalRawValue, showsTechnicalInformation, staysInCadenceMode, timeDisplayRawValue, volumeAdjustmentStepRawValue into a product route or feature surface; shared primitives remain package-owned.",
+      "ownershipReason": "SettingsPlaybackView composes Cadence-owned cadenceModeReactsToBass, cadenceModeShowsLyrics, cadenceModeShowsTrackInformation, crossfadeDurationRawValue, isCadenceModeEnabled, lyricsTextSizeRawValue, model, normalizationRawValue, preventsDisplaySleep, previousBehaviorRawValue, restoresQueue, resumesAfterRouteRecovery, seekIntervalRawValue, showsTechnicalInformation, staysInCadenceMode, timeDisplayRawValue, volumeAdjustmentStepRawValue into a product route or feature surface; shared primitives remain package-owned.",
       "sharedTarget": null,
       "remainingCadenceSymbol": "Cadence.SettingsPlaybackView",
       "consumers": [],
@@ -7520,18 +7592,6 @@
           },
           {
             "symbol": "crossfadeDurationRawValue",
-            "role": "data"
-          },
-          {
-            "symbol": "headphoneEQHeadroom",
-            "role": "data"
-          },
-          {
-            "symbol": "headphoneEQImports",
-            "role": "data"
-          },
-          {
-            "symbol": "headphoneEQPresetID",
             "role": "data"
           },
           {

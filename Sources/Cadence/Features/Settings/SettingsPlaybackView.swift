@@ -1,5 +1,4 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 struct SettingsPlaybackView: View {
     @Bindable var model: CadenceAppModel
@@ -41,18 +40,11 @@ struct SettingsPlaybackView: View {
     @AppStorage(CadenceModePreferences.staysActiveKey)
     private var staysInCadenceMode = CadenceModeOptions.default.staysActive
 
-    @AppStorage(CadencePreferences.Keys.headphoneEQPreset)
-    private var headphoneEQPresetID = HeadphoneEQPreset.offID
-    @AppStorage(CadencePreferences.Keys.headphoneEQImports)
-    private var headphoneEQImports = Data()
-    @AppStorage(CadencePreferences.Keys.headphoneEQHeadroom)
-    private var headphoneEQHeadroom = 0.0
-    @State private var showsHeadphoneEQImporter = false
-    @State private var headphoneEQImportError: String?
-
     var body: some View {
         playbackBehaviorCard
-        headphoneEqualizerCard
+        SettingsEqualizerView(isBypassed: model.isEqualizerBypassedByPlayback) {
+            model.refreshEqualizer()
+        }
         nowPlayingCard
         cadenceModeCard
     }
@@ -126,89 +118,6 @@ struct SettingsPlaybackView: View {
         .onChange(of: restoresQueue) {
             model.refreshPlaybackPreferences()
         }
-    }
-
-    private var headphoneEqualizerCard: some View {
-        let imported = HeadphoneEQPreset.imported(from: headphoneEQImports)
-        let selected = (HeadphoneEQPreset.builtIn + imported).first { $0.id == headphoneEQPresetID }
-        return SettingsCard(title: String(localized: "Headphone equalization"), symbol: "headphones") {
-            Picker("Preset", selection: $headphoneEQPresetID) {
-                Text("Off").tag(HeadphoneEQPreset.offID)
-                Section("Built-in") {
-                    ForEach(HeadphoneEQPreset.builtIn) { preset in
-                        Text(preset.name).tag(preset.id)
-                    }
-                }
-                if !imported.isEmpty {
-                    Section("Imported") {
-                        ForEach(imported) { preset in
-                            Text(preset.name).tag(preset.id)
-                        }
-                    }
-                }
-            }
-            if let selected {
-                Slider(value: $headphoneEQHeadroom, in: 0 ... 12, step: 1) {
-                    Text("Extra headroom")
-                }
-                let preamp = selected.preamp - headphoneEQHeadroom
-                Text("Preamp level \(preamp.formatted(.number.precision(.fractionLength(1)))) dB")
-                    .font(.caption.monospacedDigit())
-                    .foregroundStyle(.secondary)
-                if model.isHeadphoneEqualizerBypassedByPlayback {
-                    Label("Bypassed for the current playback path", systemImage: "info.circle")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-            }
-            HStack {
-                Button("Import Preset…") { showsHeadphoneEQImporter = true }
-                if imported.contains(where: { $0.id == headphoneEQPresetID }) {
-                    Button("Remove Imported Preset") { removeSelectedHeadphonePreset(from: imported) }
-                }
-            }
-            Text("Use an AutoEq or Equalizer APO parametric preset. Equalization applies to the PCM playback path.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            if let headphoneEQImportError {
-                Text(headphoneEQImportError)
-                    .font(.caption)
-                    .foregroundStyle(.red)
-            }
-        }
-        .fileImporter(isPresented: $showsHeadphoneEQImporter, allowedContentTypes: [.plainText]) { result in
-            importHeadphonePreset(result)
-        }
-        .onChange(of: headphoneEQPresetID) { model.refreshHeadphoneEqualizer() }
-        .onChange(of: headphoneEQHeadroom) { model.refreshHeadphoneEqualizer() }
-    }
-
-    private func importHeadphonePreset(_ result: Result<URL, any Error>) {
-        headphoneEQImportError = nil
-        Task { @MainActor in
-            do {
-                let url = try result.get()
-                let preset = try await Task.detached(priority: .userInitiated) {
-                    try HeadphoneEQImport.read(url: url)
-                }.value
-                var presets = HeadphoneEQPreset.imported(from: headphoneEQImports)
-                guard presets.count < HeadphoneEQPreset.maximumImportedPresets else {
-                    throw HeadphoneEQImportError.tooManyPresets
-                }
-                presets.append(preset)
-                headphoneEQImports = try JSONEncoder().encode(presets)
-                headphoneEQPresetID = preset.id
-            } catch {
-                headphoneEQImportError = error.localizedDescription
-            }
-        }
-    }
-
-    private func removeSelectedHeadphonePreset(from imported: [HeadphoneEQPreset]) {
-        let remaining = imported.filter { $0.id != headphoneEQPresetID }
-        guard let encoded = try? JSONEncoder().encode(remaining) else { return }
-        headphoneEQImports = encoded
-        headphoneEQPresetID = HeadphoneEQPreset.offID
     }
 
     private var nowPlayingCard: some View {

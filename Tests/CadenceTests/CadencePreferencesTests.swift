@@ -183,6 +183,10 @@ struct CadencePreferencesTests {
         )
         defaults.set(Data([0x02]), forKey: CadencePreferences.Keys.playbackSession)
         defaults.set("bookmark", forKey: "managedLibrary.locationBookmark")
+        let keys = CadencePreferences.Keys.self
+        defaults.set(PlaybackEqualizerMode.manual.rawValue, forKey: keys.equalizerMode)
+        defaults.set("manual settings", forKey: keys.manualEqualizer)
+        defaults.set(Data([0x03]), forKey: keys.headphoneEQImports)
 
         CadenceSettingsProfileService(defaults: defaults).resetCustomization()
 
@@ -192,6 +196,10 @@ struct CadencePreferencesTests {
                 == Data([0x02])
         )
         #expect(defaults.string(forKey: "managedLibrary.locationBookmark") == "bookmark")
+        #expect(defaults.string(forKey: keys.equalizerMode) == "")
+        #expect(defaults.string(forKey: keys.manualEqualizer) == "")
+        #expect(defaults.data(forKey: keys.headphoneEQImports) == Data([0x03]))
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults) == nil)
     }
 
     @Test("Every catalog card size maps to one ordered responsive range")

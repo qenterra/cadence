@@ -34,9 +34,9 @@ extension CrossfadePlaybackBackend: PlaybackAirPlayPlayerProviding {
         activeBackend.setNormalizationGain(gain)
     }
 
-    func setHeadphoneEqualizer(_ correction: HeadphoneEQCorrection?) {
-        primary.setHeadphoneEqualizer(correction)
-        secondary.setHeadphoneEqualizer(correction)
+    func setEqualizer(_ correction: PlaybackEqualizerConfiguration?) {
+        primary.setEqualizer(correction)
+        secondary.setEqualizer(correction)
     }
 
     func setPresentationGain(

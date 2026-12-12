@@ -10,16 +10,36 @@ struct PCMPlaybackBackendTests {
     func pcmHeadphoneEqualization() throws {
         let backend = PCMPlaybackBackend()
         let profile = try #require(HeadphoneEQPreset.builtIn.first)
-        #expect(backend.headphoneEqualizer.bypass)
-        backend.setHeadphoneEqualizer(HeadphoneEQCorrection(preset: profile, extraHeadroom: 2))
-        #expect(!backend.headphoneEqualizer.bypass)
-        #expect(backend.headphoneEqualizer.globalGain == Float(profile.preamp - 2))
+        #expect(backend.equalizerUnit.bypass)
+        backend.setEqualizer(PlaybackEqualizerConfiguration(preset: profile, extraHeadroom: 2))
+        #expect(!backend.equalizerUnit.bypass)
+        #expect(backend.equalizerUnit.globalGain == Float(profile.preamp - 2))
         #expect(backend.gainUnit.bands[0].gain == 0)
-        backend.applyHeadphoneEqualizer(sampleRate: 16000)
-        #expect(backend.headphoneEqualizer.bands[5].bypass)
-        #expect(!backend.headphoneEqualizer.bands[0].bypass)
-        backend.setHeadphoneEqualizer(nil)
-        #expect(backend.headphoneEqualizer.bypass)
+        backend.applyEqualizer(sampleRate: 16000)
+        #expect(backend.equalizerUnit.bands[5].bypass)
+        #expect(!backend.equalizerUnit.bands[0].bypass)
+        backend.setEqualizer(nil)
+        #expect(backend.equalizerUnit.bypass)
+    }
+
+    @Test("Manual bands replace the correction preset on the same PCM node")
+    func pcmManualEqualization() throws {
+        let backend = PCMPlaybackBackend()
+        let preset = try #require(HeadphoneEQPreset.builtIn.first)
+        backend.setEqualizer(PlaybackEqualizerConfiguration(preset: preset, extraHeadroom: 0))
+        var manual = ManualEqualizerSettings.flat
+        manual.gains[2] = 4
+        manual.preamp = -6
+        backend.setEqualizer(manual.configuration)
+
+        #expect(!backend.equalizerUnit.bypass)
+        #expect(backend.equalizerUnit.globalGain == -6)
+        #expect(backend.equalizerUnit.bands.enumerated().filter { !$0.element.bypass }.map(\.offset) == [2])
+        #expect(backend.equalizerUnit.bands[2].frequency == 125)
+        #expect(backend.equalizerUnit.bands[2].gain == 4)
+        #expect(backend.gainUnit.bands[0].gain == 0)
+        backend.setEqualizer(ManualEqualizerSettings.flat.configuration)
+        #expect(backend.equalizerUnit.bypass)
     }
 
     @Test("Compatible lossless files are scheduled without an engine restart")

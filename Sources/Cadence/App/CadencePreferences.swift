@@ -154,6 +154,8 @@ enum CadencePreferences {
         static let seekInterval = "playback.seekInterval"
         static let volumeNormalization = "playback.volumeNormalization"
         static let volumeAdjustmentStep = "playback.volumeAdjustmentStep"
+        static let equalizerMode = "playback.equalizer.mode"
+        static let manualEqualizer = "playback.equalizer.manual.v1"
         static let headphoneEQPreset = "playback.headphoneEQ.preset"
         static let headphoneEQImports = "playback.headphoneEQ.imported.v1"
         static let headphoneEQHeadroom = "playback.headphoneEQ.headroom"
