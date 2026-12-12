@@ -16,13 +16,9 @@ struct PlaybackQueueState: Equatable, Sendable {
         isShuffled: Bool = false
     ) {
         self.source = source
-        self.orderedTrackIDs = orderedTrackIDs.reduce(into: []) { result, id in
-            if !result.contains(id) {
-                result.append(id)
-            }
-        }
-        currentIndex = self.orderedTrackIDs.firstIndex(of: trackID ?? UUID())
-            ?? 0
+        let unique = Self.uniqueTrackIDs(orderedTrackIDs)
+        self.orderedTrackIDs = unique
+        currentIndex = trackID.flatMap { unique.firstIndex(of: $0) } ?? 0
         self.isShuffled = isShuffled
     }
 
@@ -102,11 +98,7 @@ struct PlaybackQueueState: Equatable, Sendable {
         _ trackIDs: [UUID],
         currentTrackID: UUID
     ) {
-        let unique = trackIDs.reduce(into: [UUID]()) { result, id in
-            if !result.contains(id) {
-                result.append(id)
-            }
-        }
+        let unique = Self.uniqueTrackIDs(trackIDs)
         guard let currentIndex = unique.firstIndex(of: currentTrackID) else {
             return
         }
@@ -169,11 +161,7 @@ struct PlaybackQueueState: Equatable, Sendable {
         let fixed = Set(
             previouslyPlayedTrackIDs + [currentTrackID].compactMap(\.self)
         )
-        let requested = trackIDs.reduce(into: [UUID]()) { result, id in
-            if !fixed.contains(id), !result.contains(id) {
-                result.append(id)
-            }
-        }
+        let requested = Self.uniqueTrackIDs(trackIDs, excluding: fixed)
         guard !requested.isEmpty else {
             return false
         }
@@ -185,16 +173,16 @@ struct PlaybackQueueState: Equatable, Sendable {
 
     @discardableResult
     mutating func addToEnd(_ trackIDs: [UUID]) -> Bool {
-        let existing = Set(orderedTrackIDs)
-        let additions = trackIDs.reduce(into: [UUID]()) { result, id in
-            if !existing.contains(id), !result.contains(id) {
-                result.append(id)
-            }
-        }
+        let additions = Self.uniqueTrackIDs(trackIDs, excluding: Set(orderedTrackIDs))
         guard !additions.isEmpty else {
             return false
         }
         return replaceUpNextIfChanged(upNextTrackIDs + additions)
+    }
+
+    private static func uniqueTrackIDs(_ ids: [UUID], excluding excluded: Set<UUID> = []) -> [UUID] {
+        var seen = excluded
+        return ids.filter { seen.insert($0).inserted }
     }
 
     private mutating func replaceUpNextIfChanged(
