@@ -21,7 +21,10 @@ derived lyrics-search index stay in Cadence's sandboxed Application Support
 directory on this Mac. Cadence also stores interface and playback preferences
 through macOS preferences. When you select iCloud Drive in Library settings,
 macOS syncs managed files and a catalog snapshot through your Apple Account.
-The snapshot contains playlists and metadata from your library. Files you
+The snapshot contains playlists and metadata from your library. The selected
+iCloud library also contains a device activity record with a Cadence-generated
+identifier, device name, track counts, and the last check time. macOS shares
+this record through the selected library folder. Files you
 choose to keep offline also have a local copy in Application Support.
 
 ## Data not sent to QenTerra

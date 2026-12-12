@@ -42,11 +42,35 @@ struct SettingsPlaybackView: View {
 
     var body: some View {
         playbackBehaviorCard
+        sleepTimerCard
         SettingsEqualizerView(isBypassed: model.isEqualizerBypassedByPlayback) {
             model.refreshEqualizer()
         }
         nowPlayingCard
         cadenceModeCard
+    }
+
+    @ViewBuilder
+    private var sleepTimerCard: some View {
+        if let coordinator = model.playbackCoordinator {
+            SettingsCard(title: "Sleep Timer", symbol: "moon.zzz") {
+                Menu("Stop Playback") {
+                    ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
+                        Button("In \(minutes) minutes") { coordinator.setSleepTimer(minutes: minutes) }
+                    }
+                    Button("After This Track") { coordinator.setSleepTimerForCurrentTrack() }
+                        .disabled(coordinator.state.currentTrack == nil)
+                }
+                if let deadline = coordinator.sleepDeadline {
+                    LabeledContent("Playback Stops At") { Text(deadline, style: .time) }
+                } else if coordinator.sleepAtTrackEnd != nil {
+                    Text("Playback will stop after the current track.")
+                }
+                if coordinator.sleepDeadline != nil || coordinator.sleepAtTrackEnd != nil {
+                    Button("Cancel Sleep Timer") { coordinator.cancelSleepTimer() }
+                }
+            }
+        }
     }
 
     private var playbackBehaviorCard: some View {

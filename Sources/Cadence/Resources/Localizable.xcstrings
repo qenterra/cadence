@@ -1,6 +1,796 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%lld files could not be indexed." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Не удалось добавить в каталог файлов: %lld."
+          }
+        }
+      }
+    },
+    "Library Activity" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Состояние медиатеки"
+          }
+        }
+      }
+    },
+    "File Availability" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступность файлов"
+          }
+        }
+      }
+    },
+    "Last Checked" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последняя проверка"
+          }
+        }
+      }
+    },
+    "Check Now" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить сейчас"
+          }
+        }
+      }
+    },
+    "Indexed Tracks" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Треков в каталоге"
+          }
+        }
+      }
+    },
+    "Available on This Mac" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступно на этом Mac"
+          }
+        }
+      }
+    },
+    "Uploaded to iCloud" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загружено в iCloud"
+          }
+        }
+      }
+    },
+    "Awaiting Upload" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ожидает загрузки"
+          }
+        }
+      }
+    },
+    "Kept for Offline Use" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранено офлайн"
+          }
+        }
+      }
+    },
+    "Source Unavailable" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Источник недоступен"
+          }
+        }
+      }
+    },
+    "Missing Files" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пропавшие файлы"
+          }
+        }
+      }
+    },
+    "Missing File" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файл отсутствует"
+          }
+        }
+      }
+    },
+    "Locate…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти…"
+          }
+        }
+      }
+    },
+    "Locate File…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти файл…"
+          }
+        }
+      }
+    },
+    "Locate File" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Найти файл"
+          }
+        }
+      }
+    },
+    "Showing the first 100 missing files." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показаны первые 100 пропавших файлов."
+          }
+        }
+      }
+    },
+    "iCloud Synchronization" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Синхронизация iCloud"
+          }
+        }
+      }
+    },
+    "Last Catalog Sync" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Последняя синхронизация каталога"
+          }
+        }
+      }
+    },
+    "Resume Catalog Sync" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Возобновить синхронизацию каталога"
+          }
+        }
+      }
+    },
+    "Pause Catalog Sync" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приостановить синхронизацию каталога"
+          }
+        }
+      }
+    },
+    "Catalog versions differ" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Версии каталога различаются"
+          }
+        }
+      }
+    },
+    "Use This Mac’s Catalog…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать каталог этого Mac…"
+          }
+        }
+      }
+    },
+    "Use iCloud Catalog…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать каталог iCloud…"
+          }
+        }
+      }
+    },
+    "Use the iCloud catalog?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать каталог iCloud?"
+          }
+        }
+      }
+    },
+    "Use iCloud and Quit" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать iCloud и выйти"
+          }
+        }
+      }
+    },
+    "Use this Mac’s catalog?" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Использовать каталог этого Mac?"
+          }
+        }
+      }
+    },
+    "Publish Mac Catalog" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Загрузить каталог Mac"
+          }
+        }
+      }
+    },
+    "Cadence saves a copy of the Mac catalog. Open Cadence again to use the iCloud catalog." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadence сохранит копию каталога Mac. Откройте Cadence снова, чтобы использовать каталог iCloud."
+          }
+        }
+      }
+    },
+    "Cadence saves the current iCloud catalog in Catalog Recovery before publishing this Mac’s version." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перед загрузкой версии этого Mac Cadence сохранит текущий каталог iCloud в папке восстановления."
+          }
+        }
+      }
+    },
+    "Pause Import" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Приостановить импорт"
+          }
+        }
+      }
+    },
+    "Playback Cache" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Кэш воспроизведения"
+          }
+        }
+      }
+    },
+    "Temporary Cache" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Временный кэш"
+          }
+        }
+      }
+    },
+    "Cache Limit" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Лимит кэша"
+          }
+        }
+      }
+    },
+    "Remove Cached Files After" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалять кэш через"
+          }
+        }
+      }
+    },
+    "%lld GB" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld ГБ"
+          }
+        }
+      }
+    },
+    "%lld days" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld дн."
+          }
+        }
+      }
+    },
+    "Clear Temporary Cache" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Очистить временный кэш"
+          }
+        }
+      }
+    },
+    "Cadence clears temporary copies based on when they were last played. Offline downloads are kept separately. macOS manages its own iCloud Drive cache." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cadence очищает временные копии по дате последнего воспроизведения. Офлайн-загрузки хранятся отдельно. Системным кэшем iCloud Drive управляет macOS."
+          }
+        }
+      }
+    },
+    "Offline Downloads" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Офлайн-загрузки"
+          }
+        }
+      }
+    },
+    "Use Keep on This Mac to download a track, album, or playlist." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите «Оставить на этом Mac», чтобы скачать трек, альбом или плейлист."
+          }
+        }
+      }
+    },
+    "%lld of %lld available" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступно %lld из %lld"
+          }
+        }
+      }
+    },
+    "Kept on This Mac" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранено на этом Mac"
+          }
+        }
+      }
+    },
+    "Unavailable Selection" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Объект недоступен"
+          }
+        }
+      }
+    },
+    "Library Devices" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Устройства медиатеки"
+          }
+        }
+      }
+    },
+    "Device activity appears after a library check." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сведения об устройствах появятся после проверки медиатеки."
+          }
+        }
+      }
+    },
+    "This Mac" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Этот Mac"
+          }
+        }
+      }
+    },
+    "Mac" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Mac"
+          }
+        }
+      }
+    },
+    "%lld indexed" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld в каталоге"
+          }
+        }
+      }
+    },
+    "%lld available" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Доступно %lld"
+          }
+        }
+      }
+    },
+    "Linked Folders" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключённые папки"
+          }
+        }
+      }
+    },
+    "Linked music folder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключённая папка с музыкой"
+          }
+        }
+      }
+    },
+    "Connect Folder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключить папку"
+          }
+        }
+      }
+    },
+    "Connect Music Folder…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключить папку с музыкой…"
+          }
+        }
+      }
+    },
+    "Reconnect…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключить заново…"
+          }
+        }
+      }
+    },
+    "Disconnect" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отключить"
+          }
+        }
+      }
+    },
+    "Library Backup" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Резервная копия медиатеки"
+          }
+        }
+      }
+    },
+    "Create Library Backup…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Создать резервную копию медиатеки…"
+          }
+        }
+      }
+    },
+    "Connect Existing Library…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключить существующую медиатеку…"
+          }
+        }
+      }
+    },
+    "Restore Backup…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстановить резервную копию…"
+          }
+        }
+      }
+    },
+    "Choose Backup" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать резервную копию"
+          }
+        }
+      }
+    },
+    "Restore Here" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстановить сюда"
+          }
+        }
+      }
+    },
+    "Save Backup Here" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сохранить копию здесь"
+          }
+        }
+      }
+    },
+    "Open Library" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Открыть медиатеку"
+          }
+        }
+      }
+    },
+    "Playback will stop. The library folder and a copy of its catalog will be moved to Trash together." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Воспроизведение остановится. Папка медиатеки и копия её каталога переместятся в Корзину вместе."
+          }
+        }
+      }
+    },
+    "Import Playlist…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортировать плейлист…"
+          }
+        }
+      }
+    },
+    "Export Playlist…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспортировать плейлист…"
+          }
+        }
+      }
+    },
+    "Playlist File" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файл плейлиста"
+          }
+        }
+      }
+    },
+    "No tracks from this playlist matched your library (%lld unmatched)." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В медиатеке не найдено ни одного трека из плейлиста. Записей без совпадений: %lld."
+          }
+        }
+      }
+    },
+    "Imported %lld tracks. %lld entries could not be matched." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортировано треков: %lld. Записей без совпадений: %lld."
+          }
+        }
+      }
+    },
+    "Imported %lld playlist tracks." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Импортировано треков плейлиста: %lld."
+          }
+        }
+      }
+    },
+    "Exported %lld tracks. %lld had unavailable locations." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Экспортировано треков: %lld. Недоступных файлов: %lld."
+          }
+        }
+      }
+    },
+    "Sleep Timer" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Таймер сна"
+          }
+        }
+      }
+    },
+    "Stop Playback" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Остановить воспроизведение"
+          }
+        }
+      }
+    },
+    "In %lld minutes" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Через %lld мин"
+          }
+        }
+      }
+    },
+    "After This Track" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После этого трека"
+          }
+        }
+      }
+    },
+    "Playback Stops At" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Время остановки"
+          }
+        }
+      }
+    },
+    "Playback will stop after the current track." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Воспроизведение остановится после текущего трека."
+          }
+        }
+      }
+    },
+    "Cancel Sleep Timer" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Отменить таймер сна"
+          }
+        }
+      }
+    },
     "Choose a folder in iCloud Drive." : {
       "localizations" : {
         "ru" : {
@@ -4721,6 +5511,7 @@
       }
     },
     "Library deleted" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
@@ -6207,6 +6998,7 @@
       }
     },
     "Playback will stop and the Cadence folder will move to Trash. You can recover it there." : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {

@@ -29,7 +29,6 @@ struct ManagedLibrarySettingsCard: View {
             libraryActions
             deletionAction
             relocationProgress
-            cloudStatus
         }
         .task(id: "\(libraryPath)|\(model.libraryResetRevision)") {
             libraryStorageSize = await LibraryPackageSize.formatted(
@@ -47,11 +46,11 @@ struct ManagedLibrarySettingsCard: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Playback will stop and the Cadence folder will move to Trash. You can recover it there."
+                "Playback will stop. The library folder and a copy of its catalog will be moved to Trash together."
             )
         }
         .alert(
-            "Library deleted",
+            "Library Reset",
             isPresented: Binding(
                 get: { model.libraryResetNotice != nil },
                 set: {
@@ -94,40 +93,6 @@ struct ManagedLibrarySettingsCard: View {
                 : String(localized: "Media and playlists are stored on this Mac. Changing storage moves the managed library."))
                 .font(.caption)
                 .foregroundStyle(.secondary)
-        }
-    }
-
-    @ViewBuilder
-    private var cloudStatus: some View {
-        if usesCloudDrive {
-            switch model.cloudLibrarySync.status {
-            case .idle:
-                EmptyView()
-            case .syncing:
-                ProgressView("Syncing Library Catalog")
-                    .controlSize(.small)
-            case .synced:
-                Label("Library Catalog Synced", systemImage: "checkmark.icloud")
-            case let .failed(message):
-                Text(message).font(.caption).foregroundStyle(.secondary)
-                Button("Retry Catalog Sync") { model.cloudLibrarySync.requestSync() }
-            }
-            if model.pendingCloudImport {
-                Button("Resume iCloud Import") { Task { await model.resumePendingCloudImport() } }
-                    .disabled(model.isMovingLibrary || model.isResumingCloudImport || model.importPreviewStage == .importing)
-            }
-            if model.isResumingCloudImport {
-                ProgressView("Uploading to iCloud Drive").controlSize(.small)
-            }
-            if let message = model.cloudImportRecoveryMessage {
-                Text(message).font(.caption).foregroundStyle(.secondary)
-            }
-            if let message = model.cloudOfflineLibrary.status {
-                Text(message).font(.caption).foregroundStyle(.secondary)
-            }
-            if model.cloudOfflineLibrary.canRetry {
-                Button("Retry Offline Downloads") { model.cloudOfflineLibrary.refresh() }
-            }
         }
     }
 
@@ -189,6 +154,7 @@ struct ManagedLibrarySettingsCard: View {
                     model.librarySession.location == nil
                         || model.isMovingLibrary
                         || model.isResettingLibrary
+                        || model.importPreviewStage == .importing
                 )
 
                 Text("Moves the Cadence folder to Trash without touching the files you originally imported.")

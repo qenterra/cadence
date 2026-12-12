@@ -125,8 +125,8 @@ extension PCMPlaybackBackend {
         startTime: TimeInterval,
         autoplay: Bool
     ) throws {
-        let wasRunning = engine.isRunning
         scheduleGeneration &+= 1
+        cancelStreams()
         let generation = scheduleGeneration
         bassAnalyzer.invalidateScheduleBoundary()
         resetBassAnalysis()
@@ -136,6 +136,8 @@ extension PCMPlaybackBackend {
             current,
             startTime: startTime
         )
+        matchPlayerFormat(currentItem.format)
+        let wasRunning = engine.isRunning
         self.currentItem = currentItem
         applyEqualizer(sampleRate: currentItem.sampleRate)
         preparedItem = nil
@@ -157,7 +159,9 @@ extension PCMPlaybackBackend {
 
         if let next {
             let nextItem = try scheduledItem(next, startTime: 0)
-            if isGaplessCompatible(currentItem, nextItem) {
+            if isGaplessCompatible(currentItem, nextItem), currentItem.file == nil {
+                pendingStreamSuccessor = nextItem
+            } else if isGaplessCompatible(currentItem, nextItem) {
                 preparedItem = nextItem
                 preparedSegmentTicket = makeSegmentTicket()
                 let successorStart = AVAudioFramePosition(
@@ -193,6 +197,19 @@ extension PCMPlaybackBackend {
         _ resolved: ResolvedPlaybackTrack,
         startTime: TimeInterval
     ) throws -> ScheduledPCMItem {
+        if resolved.streamsPCM {
+            let rate = resolved.track.sampleRate
+            let count = resolved.track.channelCount
+            guard rate.isFinite, rate > 0, (1 ... 2).contains(count),
+                  resolved.track.duration.isFinite,
+                  let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: AVAudioChannelCount(count)) else {
+                throw CocoaError(.fileReadCorruptFile)
+            }
+            let frames = min(max(resolved.track.duration * rate, 1), Double(UInt32.max))
+            let start = min(max(startTime * rate, 0), frames - 1)
+            return ScheduledPCMItem(resolved: resolved, file: nil, format: format,
+                                    startingFrame: AVAudioFramePosition(start), frameCount: AVAudioFrameCount(frames - start))
+        }
         let file = try AVAudioFile(forReading: resolved.playbackURL)
         guard file.length > 0 else {
             throw PlaybackFailure(
@@ -220,6 +237,7 @@ extension PCMPlaybackBackend {
         return ScheduledPCMItem(
             resolved: resolved,
             file: file,
+            format: file.processingFormat,
             startingFrame: startFrame,
             frameCount: AVAudioFrameCount(remaining)
         )
@@ -233,12 +251,16 @@ extension PCMPlaybackBackend {
     ) {
         let trackID = item.resolved.track.id
         let generation = generation ?? scheduleGeneration
+        guard let file = item.file else {
+            scheduleStream(item, generation: generation, ticket: segmentTicket)
+            return
+        }
         let segmentEndSample = startingSampleTime.map {
             $0 + AVAudioFramePosition(item.frameCount)
         }
         let bassAnalyzer = bassAnalyzer
         playerNode.scheduleSegment(
-            item.file,
+            file,
             startingFrame: item.startingFrame,
             frameCount: item.frameCount,
             at: nil,
@@ -266,8 +288,7 @@ extension PCMPlaybackBackend {
         _ next: ScheduledPCMItem
     ) -> Bool {
         current.sampleRate == next.sampleRate
-            && current.file.processingFormat.channelCount
-            == next.file.processingFormat.channelCount
+            && current.format.channelCount == next.format.channelCount
     }
 
     func handleFinished(
@@ -284,6 +305,9 @@ extension PCMPlaybackBackend {
               acceptedTicket == currentSegmentTicket else {
             return
         }
+        streamReady.remove(acceptedTicket)
+        streamFinalized.remove(acceptedTicket)
+        streamFrameCounts[acceptedTicket] = nil
         if let preparedItem {
             let successorStartSample = currentScheduledEndSample
             bassAnalyzer.resetAtSuccessorBoundary(
@@ -300,7 +324,7 @@ extension PCMPlaybackBackend {
             preparedSegmentTicket = 0
             currentStartSample = successorStartSample
             currentScheduledEndSample = successorStartSample
-                + AVAudioFramePosition(preparedItem.frameCount)
+                + (streamFrameCounts[currentSegmentTicket] ?? AVAudioFramePosition(preparedItem.frameCount))
             logicalStartTime = 0
             lastKnownPlaybackTime = 0
             applyGain()
@@ -318,6 +342,20 @@ extension PCMPlaybackBackend {
                 )
             )
         }
+    }
+
+    private func matchPlayerFormat(_ format: AVAudioFormat) {
+        let old = playerNode.outputFormat(forBus: 0)
+        guard old.sampleRate != format.sampleRate || old.channelCount != format.channelCount else { return }
+        engine.stop()
+        playerNode.removeTap(onBus: 0)
+        engine.disconnectNodeOutput(playerNode)
+        engine.disconnectNodeOutput(equalizerUnit)
+        engine.disconnectNodeOutput(gainUnit)
+        engine.connect(playerNode, to: equalizerUnit, format: format)
+        engine.connect(equalizerUnit, to: gainUnit, format: format)
+        engine.connect(gainUnit, to: engine.mainMixerNode, format: format)
+        playerNode.installTap(onBus: 0, bufferSize: 1024, format: nil, block: makePCMBassTap(analyzer: bassAnalyzer))
     }
 
     func makeSegmentTicket() -> UInt64 {

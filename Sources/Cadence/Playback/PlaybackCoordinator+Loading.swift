@@ -198,6 +198,9 @@ extension PlaybackCoordinator {
         currentID: UUID,
         autoplay: Bool
     ) -> (generation: Int, intent: PlaybackIntentAuthority) {
+        if let stopID = sleepAtTrackEnd, stopID != currentID { sleepAtTrackEnd = nil }
+        historyBaseline = nil
+        historyRecordedTrackID = nil
         invalidateBassState()
         invalidateAudioFeatureAnalysis()
         invalidateRouteFailureAuthority()
@@ -220,6 +223,9 @@ extension PlaybackCoordinator {
     ) async throws -> PreparedPlaybackLoad {
         let ids = [currentID, followingTrackID].compactMap(\.self)
         let resolved = try await resolver.resolve(trackIDs: ids)
+        guard generation == loadGeneration else { throw CancellationError() }
+        let retained = Set(ids + [state.currentTrack?.id].compactMap(\.self))
+        resolvedTracks = resolvedTracks.filter { retained.contains($0.key) }
         resolvedTracks.merge(
             resolved.map { ($0.track.id, $0) },
             uniquingKeysWith: { _, new in new }
@@ -230,10 +236,10 @@ extension PlaybackCoordinator {
                 message: "The managed audio file is unavailable."
             )
         }
-        let current = try await resolvedCurrent.preparedForPlayback()
+        let kind = routeBackend(for: resolvedCurrent.track)
+        let current = try await resolvedCurrent.preparedForPlayback(backend: kind)
         guard generation == loadGeneration else { throw CancellationError() }
         resolvedTracks[currentID] = current
-        let kind = routeBackend(for: current.track)
         guard let backend = backends[kind] else {
             throw PlaybackFailure(
                 trackID: currentID,
@@ -343,7 +349,7 @@ extension PlaybackCoordinator {
                 return
             }
             if let original = next, original.needsPreparation {
-                let prepared = try await original.preparedForPlayback()
+                let prepared = try await original.preparedForPlayback(backend: backendKind)
                 guard followingTrackID == nextID, followingPreparationIsCurrent(
                     intent: intent,
                     loadGeneration: expectedLoadGeneration,
@@ -400,7 +406,8 @@ extension PlaybackCoordinator {
     }
 
     var followingTrackID: UUID? {
-        guard let queue = state.queue else {
+        guard let queue = state.queue,
+              sleepAtTrackEnd == nil || sleepAtTrackEnd != queue.currentTrackID else {
             return nil
         }
         let nextIndex = queue.currentIndex + 1

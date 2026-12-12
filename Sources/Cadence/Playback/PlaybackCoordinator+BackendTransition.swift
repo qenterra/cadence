@@ -121,12 +121,15 @@ extension PlaybackCoordinator {
             resolved.map { ($0.track.id, $0) },
             uniquingKeysWith: { _, new in new }
         )
-        guard let current = resolvedTracks[transition.currentID] else {
+        guard let resolvedCurrent = resolvedTracks[transition.currentID] else {
             throw PlaybackFailure(
                 trackID: transition.currentID,
                 message: "The current managed audio file is unavailable."
             )
         }
+        let current = try await resolvedCurrent.preparedForPlayback(backend: transition.requestedKind)
+        guard routeTransitionIsCurrent(transition) else { throw CancellationError() }
+        resolvedTracks[transition.currentID] = current
         let next = compatibleNext(
             for: transition.requestedKind,
             route: transition.candidateRoute
@@ -159,7 +162,7 @@ extension PlaybackCoordinator {
         followingTrackID
             .flatMap { resolvedTracks[$0] }
             .flatMap { candidate in
-                !candidate.needsPreparation && routeBackend(
+                !candidate.needsPreparation && (backend == .pcm || !candidate.streamsPCM) && routeBackend(
                     for: candidate.track,
                     route: route
                 ) == backend

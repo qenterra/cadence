@@ -11,8 +11,9 @@ use symphonia::core::{
     audio::GenericAudioBufferRef,
     codecs::audio::well_known::CODEC_ID_OPUS,
     codecs::registry::CodecRegistry,
-    formats::{probe::Hint, TrackType},
+    formats::{probe::Hint, SeekMode, SeekTo, TrackType},
     io::{MediaSourceStream, MediaSourceStreamOptions},
+    units::Time,
 };
 
 pub(crate) type AudioResult<T> = Result<T, Box<dyn std::error::Error>>;
@@ -34,11 +35,20 @@ pub(crate) fn decode(
     source: &Path,
     mut receive: impl FnMut(u32, usize, &[f32]) -> AudioResult<bool>,
 ) -> AudioResult<()> {
+    decode_at(source, 0.0, true, &mut receive)
+}
+
+fn decode_at(
+    source: &Path,
+    start_seconds: f64,
+    try_seek: bool,
+    receive: &mut dyn FnMut(u32, usize, &[f32]) -> AudioResult<bool>,
+) -> AudioResult<()> {
     if source
         .extension()
         .is_some_and(|ext| ext.eq_ignore_ascii_case("wv"))
     {
-        return decode_wavpack(source, receive);
+        return decode_wavpack(source, start_seconds, receive);
     }
     static CODECS: OnceLock<CodecRegistry> = OnceLock::new();
     let codecs = CODECS.get_or_init(|| {
@@ -69,6 +79,35 @@ pub(crate) fn decode(
     let mut decoder = codecs.make_audio_decoder(params, &Default::default())?;
     let trim_opus = params.codec == CODEC_ID_OPUS;
     let mut opus_delay = track.delay.unwrap_or(0) as usize;
+    let mut remaining = start_seconds;
+    if try_seek && start_seconds >= 1.0 {
+        if let Some(time_base) = track.time_base {
+            let from = (start_seconds - 0.12).max(0.0);
+            let origin = time_base.calc_time_saturating(track.start_ts).as_secs_f64();
+            let position = Time::try_from_secs_f64(from + origin).ok_or("Invalid seek time")?;
+            match format.seek(
+                SeekMode::Accurate,
+                SeekTo::Time {
+                    time: position,
+                    track_id: Some(track_id),
+                },
+            ) {
+                Ok(seek) => {
+                    let actual =
+                        time_base.calc_time_saturating(seek.actual_ts).as_secs_f64() - origin;
+                    if actual > start_seconds {
+                        return decode_at(source, start_seconds, false, receive);
+                    }
+                    remaining = (start_seconds - actual).max(0.0);
+                    if actual > 0.0 {
+                        opus_delay = 0;
+                    }
+                }
+                Err(_) => return decode_at(source, start_seconds, false, receive),
+            }
+        }
+    }
+    let mut skip_frames = None;
     let mut interleaved = Vec::<f32>::new();
     let mut found = false;
     while let Some(packet) = format.next_packet()? {
@@ -100,7 +139,12 @@ pub(crate) fn decode(
             continue;
         }
         found = true;
-        if !receive(spec.rate(), channels, &interleaved[start..end])? {
+        let skip =
+            skip_frames.get_or_insert_with(|| (remaining * f64::from(spec.rate())).round() as u64);
+        let discard = (*skip).min(((end - start) / channels) as u64);
+        *skip -= discard;
+        let offset = start + discard as usize * channels;
+        if !receive(spec.rate(), channels, &interleaved[offset..end])? {
             break;
         }
     }
@@ -113,6 +157,7 @@ pub(crate) fn decode(
 
 fn decode_wavpack(
     source: &Path,
+    start_seconds: f64,
     mut receive: impl FnMut(u32, usize, &[f32]) -> AudioResult<bool>,
 ) -> AudioResult<()> {
     let mut file = BufReader::new(File::open(source)?);
@@ -121,6 +166,7 @@ fn decode_wavpack(
     let mut header_bytes = [0; 32];
     let mut frames = 0u64;
     let mut total_frames = None;
+    let mut target_frame = None;
     loop {
         if file.read(&mut header_bytes[..1])? == 0 {
             break;
@@ -133,6 +179,22 @@ fn decode_wavpack(
         let header = wavicle::BlockHeader::parse(&header_bytes)?;
         if frames == 0 {
             total_frames = header.total_samples;
+        }
+        if let Some(rate) = header.flags.sample_rate() {
+            let target = *target_frame
+                .get_or_insert_with(|| (start_seconds * f64::from(rate)).round() as u64);
+            let end = header.block_index + u64::from(header.block_samples);
+            if header.block_samples > 0 && end <= target {
+                if header.block_index != frames || header.flags.0 & 0x1800 != 0x1800 {
+                    return Err("Unsupported WavPack channel layout or block sequence".into());
+                }
+                file.seek(SeekFrom::Current((header.block_len() - 32) as i64))?;
+                frames = end;
+                if !receive(rate, 0, &[])? {
+                    return Ok(());
+                }
+                continue;
+            }
         }
         block.resize(header.block_len(), 0);
         block[..32].copy_from_slice(&header_bytes);
@@ -153,8 +215,14 @@ fn decode_wavpack(
                 sample as f32 * scale
             }
         }));
+        let target = *target_frame
+            .get_or_insert_with(|| (start_seconds * f64::from(audio.sample_rate)).round() as u64);
+        let offset = target
+            .saturating_sub(frames)
+            .min(u64::from(header.block_samples)) as usize
+            * audio.channels as usize;
         frames += u64::from(header.block_samples);
-        if !receive(audio.sample_rate, audio.channels as usize, &pcm)? {
+        if !receive(audio.sample_rate, audio.channels as usize, &pcm[offset..])? {
             return Ok(());
         }
     }
@@ -165,36 +233,198 @@ fn decode_wavpack(
     }
 }
 
-const WAV_HEADER_BYTES: u32 = 44;
-const MAX_PCM_BYTES: u32 = 2 * 1024 * 1024 * 1024;
+struct StreamChunk {
+    rate: u32,
+    channels: usize,
+    samples: Vec<f32>,
+}
 
-fn wav_header(rate: u32, channels: u16, bytes: u32) -> [u8; WAV_HEADER_BYTES as usize] {
-    let mut header = [0; WAV_HEADER_BYTES as usize];
-    header[..4].copy_from_slice(b"RIFF");
-    header[4..8].copy_from_slice(&(bytes + WAV_HEADER_BYTES - 8).to_le_bytes());
-    header[8..16].copy_from_slice(b"WAVEfmt ");
-    header[16..20].copy_from_slice(&16u32.to_le_bytes());
-    header[20..22].copy_from_slice(&3u16.to_le_bytes());
-    header[22..24].copy_from_slice(&channels.to_le_bytes());
-    header[24..28].copy_from_slice(&rate.to_le_bytes());
-    header[28..32].copy_from_slice(&(rate * u32::from(channels) * 4).to_le_bytes());
-    header[32..34].copy_from_slice(&(channels * 4).to_le_bytes());
-    header[34..36].copy_from_slice(&32u16.to_le_bytes());
-    header[36..40].copy_from_slice(b"data");
-    header[40..44].copy_from_slice(&bytes.to_le_bytes());
+pub struct CadencePCMStream {
+    receiver: std::sync::mpsc::Receiver<Option<StreamChunk>>,
+    cancelled: std::sync::Arc<std::sync::atomic::AtomicBool>,
+}
+
+const STREAM_FRAMES: usize = 8192;
+
+fn send_pcm(
+    source: &Path,
+    start_seconds: f64,
+    sender: &std::sync::mpsc::SyncSender<Option<StreamChunk>>,
+    cancelled: &std::sync::atomic::AtomicBool,
+) -> AudioResult<()> {
+    let mut format = None;
+    let mut pending = Vec::new();
+    let mut connected = true;
+    decode_at(
+        source,
+        start_seconds,
+        true,
+        &mut |rate, channels, samples| {
+            if cancelled.load(std::sync::atomic::Ordering::Relaxed) {
+                connected = false;
+                return Ok(false);
+            }
+            if samples.is_empty() {
+                return Ok(true);
+            }
+            if !(8000..=768000).contains(&rate) || !(1..=8).contains(&channels) {
+                return Err("Unsupported PCM format".into());
+            }
+            let format = format.get_or_insert((rate, channels));
+            if *format != (rate, channels) {
+                return Err("Audio format changed during decoding".into());
+            }
+            let mut samples = samples;
+            while !samples.is_empty() {
+                let count = (STREAM_FRAMES * channels - pending.len()).min(samples.len());
+                pending.extend(samples[..count].iter().map(|&sample| {
+                    if sample.is_finite() {
+                        sample
+                    } else {
+                        0.0
+                    }
+                }));
+                samples = &samples[count..];
+                if pending.len() == STREAM_FRAMES * channels
+                    && sender
+                        .send(Some(StreamChunk {
+                            rate,
+                            channels,
+                            samples: std::mem::take(&mut pending),
+                        }))
+                        .is_err()
+                {
+                    connected = false;
+                    return Ok(false);
+                }
+            }
+            Ok(true)
+        },
+    )?;
+    if connected && !pending.is_empty() {
+        let (rate, channels) = format.ok_or("Missing PCM format")?;
+        let _ = sender.send(Some(StreamChunk {
+            rate,
+            channels,
+            samples: pending,
+        }));
+    }
+    Ok(())
+}
+
+/// # Safety
+/// `source` must be a live nul-terminated string. Close the returned handle once after the last read.
+#[no_mangle]
+pub unsafe extern "C" fn cadence_pcm_stream_open(
+    source: *const c_char,
+    start_seconds: f64,
+) -> *mut CadencePCMStream {
+    if source.is_null() || !start_seconds.is_finite() {
+        return std::ptr::null_mut();
+    }
+    let source = path_from_c(unsafe { CStr::from_ptr(source) }).to_owned();
+    let (sender, receiver) = std::sync::mpsc::sync_channel(4);
+    let cancelled = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let worker_cancelled = cancelled.clone();
+    if std::thread::Builder::new()
+        .name("cadence-pcm".into())
+        .spawn(move || {
+            let decoded = std::panic::catch_unwind(|| {
+                send_pcm(&source, start_seconds, &sender, &worker_cancelled)
+            });
+            if !matches!(decoded, Ok(Ok(()))) {
+                let _ = sender.send(None);
+            }
+        })
+        .is_err()
+    {
+        return std::ptr::null_mut();
+    }
+    Box::into_raw(Box::new(CadencePCMStream {
+        receiver,
+        cancelled,
+    }))
+}
+
+/// # Safety
+/// The handle and output pointers must remain live. Calls on a handle must be serialized.
+/// A negative count signals an error; zero means end of stream.
+#[no_mangle]
+pub unsafe extern "C" fn cadence_pcm_stream_read(
+    stream: *mut CadencePCMStream,
+    output: *mut f32,
+    capacity: usize,
+    rate: *mut u32,
+    channels: *mut usize,
+) -> i32 {
+    if stream.is_null() || output.is_null() || rate.is_null() || channels.is_null() {
+        return -1;
+    }
+    let stream = unsafe { &*stream };
+    match stream.receiver.recv() {
+        Ok(Some(chunk)) if chunk.samples.len() <= capacity => {
+            unsafe {
+                output.copy_from_nonoverlapping(chunk.samples.as_ptr(), chunk.samples.len());
+                *rate = chunk.rate;
+                *channels = chunk.channels;
+            }
+            chunk.samples.len() as i32
+        }
+        Err(_) => 0,
+        _ => -1,
+    }
+}
+
+/// # Safety
+/// The handle must remain live while cancellation is signalled.
+#[no_mangle]
+pub unsafe extern "C" fn cadence_pcm_stream_cancel(stream: *mut CadencePCMStream) {
+    if let Some(stream) = unsafe { stream.as_ref() } {
+        stream
+            .cancelled
+            .store(true, std::sync::atomic::Ordering::Relaxed);
+    }
+}
+
+/// # Safety
+/// Close only a handle from cadence_pcm_stream_open, after all reads finish.
+#[no_mangle]
+pub unsafe extern "C" fn cadence_pcm_stream_close(stream: *mut CadencePCMStream) {
+    if !stream.is_null() {
+        drop(unsafe { Box::from_raw(stream) });
+    }
+}
+
+fn caf_header(rate: u32, channels: u32, bytes: i64) -> [u8; 68] {
+    let mut header = [0; 68];
+    header[..4].copy_from_slice(b"caff");
+    header[4..6].copy_from_slice(&1u16.to_be_bytes());
+    header[8..12].copy_from_slice(b"desc");
+    header[12..20].copy_from_slice(&32i64.to_be_bytes());
+    header[20..28].copy_from_slice(&f64::from(rate).to_be_bytes());
+    header[28..32].copy_from_slice(b"lpcm");
+    header[32..36].copy_from_slice(&3u32.to_be_bytes());
+    header[36..40].copy_from_slice(&(channels * 4).to_be_bytes());
+    header[40..44].copy_from_slice(&1u32.to_be_bytes());
+    header[44..48].copy_from_slice(&channels.to_be_bytes());
+    header[48..52].copy_from_slice(&32u32.to_be_bytes());
+    header[52..56].copy_from_slice(b"data");
+    header[56..64].copy_from_slice(&bytes.to_be_bytes());
     header
 }
 
-pub(crate) fn render_wav(source: &Path, target: &Path, cancel: Cancel) -> AudioResult<()> {
+fn render_caf(source: &Path, target: &Path, cancel: Cancel) -> AudioResult<()> {
     check_cancel(cancel)?;
-    let file = OpenOptions::new()
-        .create_new(true)
-        .write(true)
-        .open(target)?;
-    let mut output = BufWriter::new(file);
-    output.write_all(&[0; WAV_HEADER_BYTES as usize])?;
+    let mut output = BufWriter::new(
+        OpenOptions::new()
+            .create_new(true)
+            .write(true)
+            .open(target)?,
+    );
+    output.write_all(&[0; 68])?;
     let mut format = None;
-    let mut byte_count = 0u32;
+    let mut data_bytes = 4i64;
+    let mut bytes = Vec::new();
     decode(source, |rate, channels, samples| {
         check_cancel(cancel)?;
         if !(8000..=768000).contains(&rate) || !(1..=8).contains(&channels) {
@@ -203,30 +433,29 @@ pub(crate) fn render_wav(source: &Path, target: &Path, cancel: Cancel) -> AudioR
         if *format.get_or_insert((rate, channels)) != (rate, channels) {
             return Err("Audio format changed during decoding".into());
         }
-        byte_count = byte_count
-            .checked_add(u32::try_from(
-                samples.len().checked_mul(4).ok_or("PCM overflow")?,
-            )?)
-            .filter(|&value| value <= MAX_PCM_BYTES)
-            .ok_or("Decoded PCM exceeds the playback cache limit")?;
-        for sample in samples {
-            let finite = if sample.is_finite() { *sample } else { 0.0 };
-            output.write_all(&finite.to_le_bytes())?;
-        }
+        bytes.clear();
+        bytes.extend(
+            samples
+                .iter()
+                .flat_map(|&sample| (if sample.is_finite() { sample } else { 0.0 }).to_le_bytes()),
+        );
+        data_bytes = data_bytes
+            .checked_add(bytes.len() as i64)
+            .ok_or("PCM overflow")?;
+        output.write_all(&bytes)?;
         Ok(true)
     })?;
     let (rate, channels) = format.ok_or("Missing decoded PCM")?;
     output.seek(SeekFrom::Start(0))?;
-    output.write_all(&wav_header(rate, channels as u16, byte_count))?;
+    output.write_all(&caf_header(rate, channels as u32, data_bytes))?;
     output.flush()?;
     Ok(())
 }
 
 /// # Safety
-/// Both paths point to live NUL-terminated strings. The target must be a new
-/// temporary file. The optional callback may be called on the calling thread.
+/// Both paths point to live NUL-terminated strings. The target must be a new temporary file.
 #[no_mangle]
-pub unsafe extern "C" fn cadence_render_pcm(
+pub unsafe extern "C" fn cadence_render_caf(
     source: *const c_char,
     target: *const c_char,
     cancel: Cancel,
@@ -236,5 +465,5 @@ pub unsafe extern "C" fn cadence_render_pcm(
     }
     let source = path_from_c(unsafe { CStr::from_ptr(source) });
     let target = path_from_c(unsafe { CStr::from_ptr(target) });
-    std::panic::catch_unwind(|| render_wav(source, target, cancel).is_ok()).unwrap_or(false)
+    std::panic::catch_unwind(|| render_caf(source, target, cancel).is_ok()).unwrap_or(false)
 }

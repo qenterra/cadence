@@ -88,7 +88,7 @@ struct CloudDriveAccess: Sendable {
     }
 
     func waitForUploads(
-        _ urls: [URL], idleLimit: Duration = .seconds(300),
+        _ urls: [URL], idleLimit: Duration = .seconds(300), activeLimit: Duration = .seconds(1800),
         progress: @Sendable (Int, Int) async -> Void = { _, _ in }
     ) async throws {
         var pending = Array(Set(urls)).sorted { $0.path < $1.path }
@@ -110,19 +110,20 @@ struct CloudDriveAccess: Sendable {
             if waiting.count != pending.count {
                 await progress(total - waiting.count, total)
             }
-            if isTransferring || waiting.count != pending.count { lastCompletion = clock.now }
+            if waiting.count != pending.count { lastCompletion = clock.now }
             pending = waiting
             guard !pending.isEmpty else { return }
-            if clock.now - lastCompletion >= idleLimit { throw CloudDriveError.unavailable(first.lastPathComponent) }
+            let limit = isTransferring ? max(idleLimit, activeLimit) : idleLimit
+            if clock.now - lastCompletion >= limit { throw CloudDriveError.unavailable(first.lastPathComponent) }
             try await pause()
         }
     }
 
     func materialize(
-        _ url: URL, waitLimit: Duration = .seconds(180)
+        _ url: URL, waitLimit: Duration = .seconds(180), activeLimit: Duration = .seconds(1800)
     ) async throws {
         let clock = ContinuousClock()
-        var deadline = clock.now.advanced(by: waitLimit)
+        let started = clock.now
         var requested = false
         while true {
             try Task.checkCancellation()
@@ -135,8 +136,8 @@ struct CloudDriveAccess: Sendable {
                 try requestDownload(url)
                 requested = true
             }
-            if state.isTransferring { deadline = clock.now.advanced(by: waitLimit) }
-            if clock.now >= deadline { throw CloudDriveError.unavailable(url.lastPathComponent) }
+            let limit = state.isTransferring ? max(waitLimit, activeLimit) : waitLimit
+            if clock.now - started >= limit { throw CloudDriveError.unavailable(url.lastPathComponent) }
             try await pause()
         }
     }

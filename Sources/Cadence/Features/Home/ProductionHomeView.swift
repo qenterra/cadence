@@ -136,6 +136,8 @@ struct ProductionHomeView: View {
                 ) {
                     model.requestNavigationDestination(.importMusic)
                 }
+                Button("Connect Existing Library…") { model.connectExistingLibrary() }
+                    .padding(.bottom, CadenceLayout.pageInset)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(CadenceTheme.contentBackground)

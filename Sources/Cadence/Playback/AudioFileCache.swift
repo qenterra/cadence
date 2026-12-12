@@ -1,6 +1,16 @@
 import Foundation
 import QenTerraFoundation
 
+final class PlaybackTemporaryAudio: Hashable, Sendable {
+    let url: URL
+
+    init(_ url: URL) { self.url = url }
+    deinit { try? FileManager.default.removeItem(at: url) }
+
+    static func == (lhs: PlaybackTemporaryAudio, rhs: PlaybackTemporaryAudio) -> Bool { lhs.url == rhs.url }
+    func hash(into hasher: inout Hasher) { hasher.combine(url) }
+}
+
 struct AudioFileStamp: Codable, Equatable, Sendable {
     let path: String
     let size: Int64
@@ -67,9 +77,12 @@ actor AudioRenderCache {
 
     func prepare(_ track: ResolvedPlaybackTrack) async throws -> ResolvedPlaybackTrack {
         guard track.needsAudioRendering else { return track }
-        let stamp = try AudioFileStamp(url: track.mediaURL)
+        if track.belongsToCloudLibrary || track.cachedMedia != nil {
+            return try await temporaryNativeAudio(track)
+        }
+        let stamp = try AudioFileStamp(url: track.playbackURL)
         let key = stamp.key
-        let source = track.mediaURL
+        let source = track.playbackURL
         let worker: Task<URL, Error>
         if let pending = workers[key] {
             worker = pending
@@ -83,12 +96,39 @@ actor AudioRenderCache {
         guard let rendered = try? result.get() else {
             throw PlaybackFailure(trackID: track.track.id, message: "Cadence could not decode this audio file.")
         }
-        return ResolvedPlaybackTrack(track: track.track, mediaURL: source, renderedMediaURL: rendered)
+        var resultTrack = track
+        resultTrack.renderedMediaURL = rendered
+        return resultTrack
+    }
+
+    private func temporaryNativeAudio(_ track: ResolvedPlaybackTrack) async throws -> ResolvedPlaybackTrack {
+        let source = track.playbackURL
+        let work = Task.detached(priority: .userInitiated) { () throws -> PlaybackTemporaryAudio in
+            let directory = try AudioCacheLocation.directory("Native-Temporary")
+            let output = directory.appending(path: UUID().uuidString + ".caf")
+            let lifetime = PlaybackTemporaryAudio(output)
+            let success = source.withUnsafeFileSystemRepresentation { input in
+                output.withUnsafeFileSystemRepresentation { destination in
+                    cadence_render_caf(input, destination) { Task.isCancelled }
+                }
+            }
+            try Task.checkCancellation()
+            guard success else { throw CocoaError(.fileReadCorruptFile) }
+            return lifetime
+        }
+        let audio = try await withTaskCancellationHandler {
+            try await work.value
+        } onCancel: { work.cancel() }
+        try Task.checkCancellation()
+        var result = track
+        result.renderedMediaURL = audio.url
+        result.temporaryAudio = audio
+        return result
     }
 
     private static func render(_ source: URL, stamp: AudioFileStamp, key: String) throws -> URL {
         let directory = try AudioCacheLocation.directory("Decoded-v1")
-        let destination = directory.appending(path: key + ".wav")
+        let destination = directory.appending(path: key + ".caf")
         if FileManager.default.fileExists(atPath: destination.path) {
             try? FileManager.default.setAttributes([.modificationDate: Date()], ofItemAtPath: destination.path)
             return destination
@@ -97,14 +137,14 @@ actor AudioRenderCache {
         defer { try? FileManager.default.removeItem(at: temporary) }
         let success = source.withUnsafeFileSystemRepresentation { input in
             temporary.withUnsafeFileSystemRepresentation { output in
-                cadence_render_pcm(input, output) { Task.isCancelled }
+                cadence_render_caf(input, output) { Task.isCancelled }
             }
         }
         guard success, try AudioFileStamp(url: source) == stamp else { throw CocoaError(.fileReadCorruptFile) }
         try FileManager.default.moveItem(at: temporary, to: destination)
         AudioCacheLocation.prune(
             directory: directory,
-            fileExtension: "wav",
+            fileExtension: "caf",
             keeping: destination,
             capacity: 16,
             bytes: 4 * 1024 * 1024 * 1024

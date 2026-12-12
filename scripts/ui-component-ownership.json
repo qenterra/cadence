@@ -7022,6 +7022,74 @@
       }
     },
     {
+      "path": "Features/Settings/LibraryActivitySettingsView.swift",
+      "symbol": "LibraryActivitySettingsView",
+      "kind": "View",
+      "line": 3,
+      "classification": "product-shell",
+      "resolution": "cadence-owned",
+      "ownershipReason": "LibraryActivitySettingsView presents Cadence library availability, synchronization, linked folders, and cache preferences.",
+      "sharedTarget": null,
+      "remainingCadenceSymbol": "Cadence.LibraryActivitySettingsView",
+      "consumers": [],
+      "dependencies": {
+        "data": [
+          {
+            "symbol": "cacheLimit",
+            "role": "data"
+          },
+          {
+            "symbol": "cacheRetention",
+            "role": "data"
+          },
+          {
+            "symbol": "model",
+            "role": "data"
+          }
+        ],
+        "actions": [
+          {
+            "symbol": "model.chooseLinkedFolder",
+            "role": "actions"
+          },
+          {
+            "symbol": "model.exportLibraryBackup",
+            "role": "actions"
+          },
+          {
+            "symbol": "model.pausePendingCloudImport",
+            "role": "actions"
+          }
+        ]
+      },
+      "states": {
+        "appearance": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "motion": [
+          "static"
+        ],
+        "accessibility": [
+          "native-semantics",
+          "keyboard-focus"
+        ],
+        "interaction": [
+          "default"
+        ]
+      },
+      "wave": "wave-7-product",
+      "evidence": {
+        "status": "verified",
+        "detail": "SettingsPresentationTests covers the activity tab and LibraryActivityTests covers the transfer controls' backing deadline and linked paths.",
+        "references": [
+          "Tests/CadenceTests/SettingsPresentationTests.swift",
+          "Tests/CadenceTests/LibraryActivityTests.swift"
+        ]
+      }
+    },
+    {
       "path": "Features/Settings/ManagedLibrarySettingsCard.swift",
       "symbol": "ManagedLibrarySettingsCard",
       "kind": "View",
@@ -7146,7 +7214,7 @@
       "path": "Features/Settings/ProductionSettingsView.swift",
       "symbol": "ProductionSettingsView",
       "kind": "View",
-      "line": 52,
+      "line": 55,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "ProductionSettingsView composes Cadence-owned appearanceRawValue, catalogCardSizeRawValue, hiddenHomeSectionsRawValue, hiddenNavigationRawValue, homeSectionOrderRawValue, interfaceTextSizeRawValue, model, model.chooseAnotherLibraryLocation, model.dismissLibraryRelocationError, model.openConflictingLibrary, navigationOrderRawValue, notificationController, openDestination, startupPageRawValue, tab, updateController into a product route or feature surface; shared primitives remain package-owned.",
@@ -7257,7 +7325,7 @@
       "path": "Features/Settings/ProductionSettingsView.swift",
       "symbol": "SettingsCard",
       "kind": "View",
-      "line": 370,
+      "line": 375,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "SettingsCard composes Cadence-owned content, symbol, title into a product route or feature surface; shared primitives remain package-owned.",

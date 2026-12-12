@@ -265,6 +265,10 @@ final class CadenceAppModel {
     var pendingCloudImport = false
     var isResumingCloudImport = false
     var cloudImportRecoveryMessage: String?
+    var libraryHealthActionMessage: String?
+    var playlistFileMessage: String?
+    @ObservationIgnored var resumedCloudImportTask: Task<Void, Never>?
+    @ObservationIgnored var cloudCacheMaintenance: Task<Void, Never>?
     var isResettingLibrary = false
     var libraryResetNotice: String?
     var libraryResetRevision = 0
@@ -346,6 +350,15 @@ final class CadenceAppModel {
         resetImportPreviewCandidates()
         importCoordinator?.onStateChange = { [weak self] state in
             self?.applyImportCoordinatorState(state)
+        }
+        playbackCoordinator?.onAudibleTrack = { [weak self] id in
+            guard let self, !self.isCurrentPlaybackExternal else { return }
+            let store = self.librarySession.store
+            let context = store.captureLibraryContext()
+            Task {
+                guard store.isCurrentLibraryContext(context) else { return }
+                await store.recordRecentlyPlayed(trackID: id)
+            }
         }
     }
 

@@ -55,6 +55,12 @@ final class PlaybackCoordinator {
     var resolvedTracks: [UUID: ResolvedPlaybackTrack] = [:]
     var failedTrackIDs: Set<UUID> = []
     var canonicalOrder: [UUID] = []
+    @ObservationIgnored var onAudibleTrack: ((UUID) -> Void)?
+    @ObservationIgnored var historyBaseline: (id: UUID, time: TimeInterval)?
+    @ObservationIgnored var historyRecordedTrackID: UUID?
+    @ObservationIgnored var sleepTask: Task<Void, Never>?
+    var sleepDeadline: Date?
+    var sleepAtTrackEnd: UUID?
     var loadGeneration = 0
     var routeGeneration = 0
     var pendingOutputRoute: AudioRouteSnapshot?
@@ -281,20 +287,12 @@ final class PlaybackCoordinator {
     }
 
     func setShuffleEnabled(_ enabled: Bool) {
-        guard var queue = state.queue,
-              let currentTrackID = queue.currentTrackID
-        else {
+        guard var queue = state.queue, queue.isShuffled != enabled else {
             return
         }
-
-        if enabled {
-            var generator = SystemRandomNumberGenerator()
-            queue.setShuffled(true, using: &generator)
-        } else {
-            queue.replaceOrder(canonicalOrder, currentTrackID: currentTrackID)
-            var generator = SystemRandomNumberGenerator()
-            queue.setShuffled(false, using: &generator)
-        }
+        var generator = SystemRandomNumberGenerator()
+        queue.setShuffled(enabled, canonicalOrder: canonicalOrder, using: &generator)
+        if !enabled { canonicalOrder = queue.orderedTrackIDs }
         state.queue = queue
         publishState()
         Task {
@@ -311,6 +309,8 @@ final class PlaybackCoordinator {
     }
 
     func stop(resetQueue: Bool = true) {
+        historyBaseline = nil
+        historyRecordedTrackID = nil
         routeRecoveryShouldResume = false
         advancePlaybackIntent(
             currentItemID: nil,

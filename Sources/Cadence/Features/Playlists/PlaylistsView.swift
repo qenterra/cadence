@@ -30,6 +30,14 @@ struct PlaylistsView: View {
         .task {
             await store.loadPlaylists()
         }
+        .alert("Playlist File", isPresented: Binding(
+            get: { model.playlistFileMessage != nil },
+            set: { if !$0 { model.playlistFileMessage = nil } }
+        )) {
+            Button("OK") { model.playlistFileMessage = nil }
+        } message: {
+            Text(model.playlistFileMessage ?? "")
+        }
         .alert(
             playlistNameOperation?.title ?? "Playlist",
             isPresented: playlistNameOperationPresented
@@ -124,6 +132,14 @@ private extension PlaylistsView {
     private var sidebar: some View {
         VStack(spacing: 0) {
             WorkspacePaneHeader("Playlists") {
+                Button {
+                    model.importPlaylistFile()
+                } label: {
+                    Image(systemName: "square.and.arrow.down")
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("Import Playlist…")
+                .help("Import Playlist…")
                 Button {
                     playlistNameOperation = .create
                     playlistName = playlistNameOperation?.initialName ?? ""
@@ -445,6 +461,9 @@ private extension PlaylistsView {
         _ playlist: LibraryPlaylistProjection
     ) -> some View {
         CloudOfflineMenuItem(library: model.cloudOfflineLibrary, selection: .playlist(playlist.id))
+        Button("Export Playlist…", systemImage: "square.and.arrow.up") {
+            model.exportPlaylistFile(playlist)
+        }
         Button(
             HomePinStore.contains(playlist.id, in: .playlist)
                 ? "Unpin from Home"

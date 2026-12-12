@@ -200,6 +200,18 @@ mode, a versioned catalog snapshot preserves playlists and library metadata
 for recovery. Cadence detects conflicting snapshots and preserves the local
 catalog. The current workflow uses one Mac for library edits.
 
+**Settings → Library Activity** shows the last catalog check, indexed files,
+uploads, local and offline availability, and devices that have opened the
+library. It offers file recovery, full library backups, and catalog conflict
+resolution with copies of both catalogs retained in Application Support.
+Connected folders stay in place and are checked for changes while Cadence is
+open. Use **Restore Backup** to open a separate copy of a backup.
+
+Cadence limits its temporary iCloud playback copies by size and by 7-, 14-,
+or 30-day retention. Files pinned for offline playback use separate storage.
+macOS controls its iCloud Drive cache. Playlist menus support M3U/M3U8
+exchange, and playback settings include a sleep timer.
+
 - [Privacy](PRIVACY.md)
 - [Terms of Use](TERMS_OF_USE.md)
 - [Security](SECURITY.md)

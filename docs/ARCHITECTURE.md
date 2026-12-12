@@ -154,3 +154,27 @@ xcodegen generate --spec project.yml
 ```
 
 Regenerate before checking the project into Git.
+
+## Library activity and portable changes
+
+The library identity and track UUIDs identify the catalog and media across a
+location change. A linked track additionally contains the source UUID and its
+relative path. Only this logical path travels in the catalog. Security-scoped
+bookmarks stay in the local library's Application Support directory.
+
+Each device owns one versioned presence record in `Metadata/Devices`.
+Presence reports describe an observed state and do not authorize catalog
+writes. Startup checks the remote catalog revision without creating a new
+snapshot. A local save marks the catalog dirty before the sync worker can
+publish it. In a snapshot conflict, either catalog can be selected and both
+versions are saved for recovery.
+
+For a second editing client, use a per-library, versioned change stream
+independent of file delivery. An operation includes a stable operation ID,
+its device ID, and the affected track, playlist, or playlist-entry UUID.
+Favorite assignments and deletions carry a logical clock with device ID as a
+deterministic tie-breaker. Playlist membership and order use independent
+operations, so concurrent additions survive and deletion does not resurrect
+an older entry. Keep deletion records until known clients have acknowledged
+them. A compact snapshot can seed a fresh client, followed by idempotent
+replay of outstanding operations.

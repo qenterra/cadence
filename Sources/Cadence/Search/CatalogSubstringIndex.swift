@@ -8,6 +8,7 @@ struct CatalogIndexEntry: Sendable {
     let key: String
     let identity: String
     let group: CatalogSearchGroup
+    var searchText: String?
 }
 
 private final class CatalogIndexInvalidation: @unchecked Sendable {
@@ -58,7 +59,7 @@ actor CatalogSubstringIndex {
                 try await database.write { db in
                     try db.execute(sql: """
                     CREATE VIRTUAL TABLE catalog_lookup USING fts5(
-                        search_key, entity_id UNINDEXED, sort_identity UNINDEXED, category UNINDEXED,
+                        search_key, sort_key UNINDEXED, entity_id UNINDEXED, sort_identity UNINDEXED, category UNINDEXED,
                         tokenize='trigram case_sensitive 1'
                     )
                     """)
@@ -76,11 +77,11 @@ actor CatalogSubstringIndex {
                 let documents = try await reader.catalogIndexEntries(group: group)
                 try await database.write { db in
                     let statement = try db.makeStatement(sql: """
-                    INSERT INTO catalog_lookup(search_key, entity_id, sort_identity, category) VALUES (?, ?, ?, ?)
+                    INSERT INTO catalog_lookup(search_key, sort_key, entity_id, sort_identity, category) VALUES (?, ?, ?, ?, ?)
                     """)
                     for (offset, document) in documents.enumerated() {
                         if offset.isMultiple(of: 512) { try Task.checkCancellation() }
-                        try statement.execute(arguments: [document.key, document.id.uuidString,
+                        try statement.execute(arguments: [document.searchText ?? document.key, document.key, document.id.uuidString,
                                                           document.identity, document.group.rawValue])
                     }
                 }
@@ -95,29 +96,46 @@ actor CatalogSubstringIndex {
     func search(
         repository: LibraryRepository,
         query: String,
-        limit requestedLimit: Int = 40
+        limit requestedLimit: Int = 40,
+        group: CatalogSearchGroup? = nil,
+        after cursor: LibraryPageCursor? = nil
     ) async throws -> CatalogSearchResults? {
         let limit = min(max(requestedLimit, 1), LibraryRepository.maximumPageSize)
         let normalized = SearchNormalizer.normalize(query)
-        // Short and non-ASCII queries keep the catalog's native comparison semantics.
-        guard normalized.utf8.count >= 3, normalized.utf8.allSatisfy({ $0 >= 32 && $0 < 127 }),
-              let ready, ready.generation == invalidation.current else { return nil }
+        let tokens = normalized.split(whereSeparator: \.isWhitespace).map(String.init)
+        let indexed = tokens.filter { $0.unicodeScalars.count >= 3 }
+        guard !indexed.isEmpty else { return nil }
+        if ready?.generation != invalidation.current { await prepare() }
+        guard let ready, ready.generation == invalidation.current else { return nil }
         try Task.checkCancellation()
-        let expression = "\"" + normalized.replacingOccurrences(of: "\"", with: "\"\"") + "\""
+        let expression = indexed.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: " AND ")
+        let short = tokens.filter { $0.unicodeScalars.count < 3 }
+        let groups = group.map { [$0] } ?? Self.groups
         let hits = try await ready.database.read { database in
             var matches: [CatalogSearchGroup: [CatalogIndexEntry]] = [:]
-            for group in Self.groups {
+            for group in groups {
                 try Task.checkCancellation()
+                var clauses = ["catalog_lookup MATCH ?", "category = ?"]
+                var arguments: StatementArguments = [expression, group.rawValue]
+                for token in short {
+                    clauses.append("instr(search_key, ?) > 0")
+                    arguments += [token]
+                }
+                if let cursor {
+                    clauses.append("(sort_key > ? OR (sort_key = ? AND sort_identity > ?))")
+                    arguments += [cursor.sortValue, cursor.sortValue, cursor.identity]
+                }
+                arguments += [limit + 1]
                 let rows = try Row.fetchAll(database, sql: """
-                SELECT search_key, entity_id, sort_identity FROM catalog_lookup
-                WHERE catalog_lookup MATCH ? AND category = ?
-                ORDER BY search_key, sort_identity
+                SELECT sort_key, entity_id, sort_identity FROM catalog_lookup
+                WHERE \(clauses.joined(separator: " AND "))
+                ORDER BY sort_key, sort_identity
                 LIMIT ?
-                """, arguments: [expression, group.rawValue, limit + 1])
+                """, arguments: arguments)
                 matches[group] = rows.compactMap { row in
                     let rawID: String = row["entity_id"]
                     guard let id = UUID(uuidString: rawID) else { return nil }
-                    return CatalogIndexEntry(id: id, key: row["search_key"],
+                    return CatalogIndexEntry(id: id, key: row["sort_key"],
                                              identity: row["sort_identity"], group: group)
                 }
             }
@@ -133,10 +151,15 @@ extension LibraryRepository {
     func catalogIndexEntries(group: CatalogSearchGroup) throws -> [CatalogIndexEntry] {
         switch group {
         case .tracks:
-            var descriptor = FetchDescriptor<TrackRecord>()
-            descriptor.propertiesToFetch = [\.id, \.normalizedTitle, \.sortIdentity]
-            return try modelContext.fetch(descriptor).map {
-                CatalogIndexEntry(id: $0.id, key: $0.normalizedTitle, identity: $0.sortIdentity, group: group)
+            let credits = try modelContext.fetch(FetchDescriptor<TrackArtistCreditRecord>())
+            let byTrack = Dictionary(grouping: credits, by: \.trackID)
+            return try modelContext.fetch(FetchDescriptor<TrackRecord>()).map { track in
+                let names = byTrack[track.id, default: []].map(\.displayArtistName).joined(separator: " ")
+                let document = [track.normalizedTitle, track.artist?.normalizedName ?? "",
+                                track.album?.normalizedTitle ?? "", names, track.originalFilename]
+                    .joined(separator: " ")
+                return CatalogIndexEntry(id: track.id, key: track.normalizedTitle, identity: track.sortIdentity, group: group,
+                                         searchText: SearchNormalizer.normalize(document))
             }
         case .artists:
             var descriptor = FetchDescriptor<ArtistRecord>()

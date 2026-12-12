@@ -288,18 +288,6 @@ struct CadenceRootView: View {
             await model.loadInitialPersistentFeatures()
             await model.repairImportedMetadataIfNeeded()
         }
-        .task(id: model.currentPlaybackTrack?.id) {
-            guard !preservesVisualRegressionFixtureState,
-                  !usesStableSystemControls,
-                  !model.isCurrentPlaybackExternal,
-                  let trackID = model.currentPlaybackTrack?.id
-            else {
-                return
-            }
-            await model.librarySession.store.recordRecentlyPlayed(
-                trackID: trackID
-            )
-        }
         .task(id: folderIconRefreshID) {
             guard let location = model.librarySession.location else {
                 return

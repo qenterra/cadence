@@ -38,7 +38,17 @@ final class ManagedPlaybackTrackResolver: PlaybackTrackResolving {
         let cloud = location.usesCloudDrive
         for track in tracks {
             if cloud, let local = librarySession.store.cloudOfflineLibrary.localCopy(for: track) {
-                resolved.append(ResolvedPlaybackTrack(track: track, mediaURL: local))
+                resolved.append(ResolvedPlaybackTrack(track: track, mediaURL: local, belongsToCloudLibrary: true))
+                continue
+            }
+            if let link = LinkedMediaPath(track.relativeMediaPath) {
+                if let url = librarySession.store.linkedLibrarySources.sourceURL(for: link),
+                   CloudDriveAccess.exists(url) {
+                    resolved.append(.init(
+                        track: track, mediaURL: url, needsCloudDownload: CloudDriveAccess.contains(url.deletingLastPathComponent()),
+                        belongsToCloudLibrary: cloud
+                    ))
+                }
                 continue
             }
             if let url = try? location.resolve(
@@ -47,7 +57,7 @@ final class ManagedPlaybackTrackResolver: PlaybackTrackResolving {
                ),
                cloud || fileManager.fileExists(atPath: url.path) {
                 resolved.append(
-                    ResolvedPlaybackTrack(track: track, mediaURL: url, needsCloudDownload: cloud)
+                    ResolvedPlaybackTrack(track: track, mediaURL: url, needsCloudDownload: cloud, belongsToCloudLibrary: cloud)
                 )
             }
         }

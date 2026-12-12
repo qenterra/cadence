@@ -17,6 +17,12 @@ final class PCMPlaybackBackend: PlaybackBackend {
     var currentItem: ScheduledPCMItem?
     var preparedItem: ScheduledPCMItem?
     var progressTask: Task<Void, Never>?
+    var streamWorkers: [UInt64: Task<Void, Never>] = [:]
+    var streamReady: Set<UInt64> = []
+    var streamFinalized: Set<UInt64> = []
+    var streamFrameCounts: [UInt64: AVAudioFramePosition] = [:]
+    var pendingStreamSuccessor: ScheduledPCMItem?
+    var streamFailure: (any Error)?
     var trebleRampTask: Task<Void, Never>?
     var currentStartSample: AVAudioFramePosition = 0
     var currentScheduledEndSample: AVAudioFramePosition = 0
@@ -85,6 +91,7 @@ final class PCMPlaybackBackend: PlaybackBackend {
             startTime: request.startTime,
             autoplay: request.autoplay
         )
+        try await waitForStreamingStart(generation: scheduleGeneration)
         if request.autoplay {
             await setPresentationGain(1, duration: .milliseconds(90))
         }
@@ -94,6 +101,11 @@ final class PCMPlaybackBackend: PlaybackBackend {
     func prepareNext(
         _ track: ResolvedPlaybackTrack?
     ) async throws {
+        if let currentItem, currentItem.file == nil, !streamFinalized.contains(currentSegmentTicket) {
+            let candidate = try track.map { try scheduledItem($0, startTime: 0) }
+            pendingStreamSuccessor = candidate.flatMap { isGaplessCompatible(currentItem, $0) ? $0 : nil }
+            return
+        }
         guard preparedItem?.resolved.track.id != track?.track.id, let currentItem else {
             return
         }
@@ -125,6 +137,7 @@ final class PCMPlaybackBackend: PlaybackBackend {
             startTime: currentPlaybackTime,
             autoplay: isPlaying
         )
+        try await waitForStreamingStart(generation: scheduleGeneration)
     }
 
     func verifyStart(
@@ -225,6 +238,7 @@ final class PCMPlaybackBackend: PlaybackBackend {
             startTime: time,
             autoplay: isPlaying
         )
+        try await waitForStreamingStart(generation: scheduleGeneration)
         if resumesPlayback {
             await setPresentationGain(1, duration: .milliseconds(42))
         }
@@ -327,6 +341,7 @@ final class PCMPlaybackBackend: PlaybackBackend {
     }
 
     func stop() {
+        cancelStreams()
         progressTask?.cancel()
         progressTask = nil
         cancelTrebleRamp()
@@ -357,11 +372,12 @@ final class PCMPlaybackBackend: PlaybackBackend {
 
 struct ScheduledPCMItem {
     let resolved: ResolvedPlaybackTrack
-    let file: AVAudioFile
+    let file: AVAudioFile?
+    let format: AVAudioFormat
     let startingFrame: AVAudioFramePosition
     let frameCount: AVAudioFrameCount
 
     var sampleRate: Double {
-        file.processingFormat.sampleRate
+        format.sampleRate
     }
 }

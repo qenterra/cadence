@@ -118,9 +118,21 @@ actor LibraryRepository {
         lyrics.propertiesToFetch = [\.relativePath]
         var artwork = FetchDescriptor<ArtworkRecord>()
         artwork.propertiesToFetch = [\.relativeOriginalPath]
-        return try modelContext.fetch(tracks).map(\.relativeMediaPath)
+        return try modelContext.fetch(tracks).map(\.relativeMediaPath).filter { LinkedMediaPath($0) == nil }
             + modelContext.fetch(lyrics).map(\.relativePath)
             + modelContext.fetch(artwork).map(\.relativeOriginalPath)
+    }
+
+    func libraryMediaEntries(linkedOnly: Bool = false) throws -> [LibraryMediaEntry] {
+        var descriptor = if linkedOnly {
+            FetchDescriptor<TrackRecord>(predicate: #Predicate { $0.relativeMediaPath.starts(with: "Sources/") })
+        } else {
+            FetchDescriptor<TrackRecord>(sortBy: [SortDescriptor(\.normalizedTitle)])
+        }
+        descriptor.propertiesToFetch = [\.id, \.title, \.relativeMediaPath, \.contentHash]
+        return try modelContext.fetch(descriptor).map {
+            LibraryMediaEntry(id: $0.id, title: $0.title, path: $0.relativeMediaPath, contentHash: $0.contentHash)
+        }
     }
 
     func existingTrackIDs(in ids: [UUID]) throws -> Set<UUID> {

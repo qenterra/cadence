@@ -953,6 +953,7 @@ struct TrackTableCore: NSViewRepresentable {
             coordinator.resetPagingRequests()
         }
         coordinator.apply(plan.reload)
+        coordinator.refreshMissingMedia(visibleRows: visibleRows)
         if plan.restoresSelection {
             coordinator.restoreSelection()
         }

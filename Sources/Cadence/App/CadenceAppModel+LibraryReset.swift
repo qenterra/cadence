@@ -22,7 +22,7 @@ extension CadenceAppModel {
         checkpoint: LibraryResetCheckpoint? = nil,
         replacementActivation: LibraryResetReplacementActivation? = nil
     ) async {
-        guard !isResettingLibrary else {
+        guard !isResettingLibrary, !isMovingLibrary, importPreviewStage != .importing else {
             return
         }
         guard
@@ -38,10 +38,12 @@ extension CadenceAppModel {
         shutdownPlayback()
         importCoordinator?.cancel()
         clearImportPipeline()
+        await linkedLibrarySources.suspend()
 
         defer {
             libraryResetRevision &+= 1
             isResettingLibrary = false
+            linkedLibrarySources.refresh()
         }
 
         do {

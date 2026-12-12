@@ -94,6 +94,59 @@ enum CatalogDescriptionPolicy {
 }
 
 extension LibraryRepository {
+    func offlineSelectionName(_ selection: CloudOfflineSelection) throws -> String? {
+        switch selection {
+        case let .track(id): try trackRecord(id: id)?.title
+        case let .album(id): try albumRecord(id: id)?.title
+        case let .playlist(id): try playlistRecord(id: id)?.name
+        }
+    }
+
+    func importPlaylist(name proposedName: String, orderedIDs: [UUID]) throws -> UUID {
+        let occupied = try Set(modelContext.fetch(FetchDescriptor<PlaylistRecord>()).map(\.normalizedName))
+        let base = String(proposedName.prefix(72))
+        var candidate = base
+        var sequence = 2
+        while occupied.contains(SearchNormalizer.normalize(candidate)) {
+            candidate = "\(base) (\(sequence))"
+            sequence += 1
+        }
+        let record = try PlaylistRecord(name: validatedPlaylistName(candidate))
+        modelContext.insert(record)
+        var inserted: Set<UUID> = []
+        var position = 0
+        for start in stride(from: 0, to: orderedIDs.count, by: 100) {
+            let batch = Array(orderedIDs[start ..< min(start + 100, orderedIDs.count)])
+            let valid = try Set(trackRecords(ids: batch).map(\.id))
+            for id in batch where valid.contains(id) && inserted.insert(id).inserted {
+                modelContext.insert(PlaylistEntryRecord(playlistID: record.id, trackID: id, position: position))
+                position += 1
+            }
+        }
+        do {
+            try modelContext.save()
+            return record.id
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
+    func playlistMediaEntries(id: UUID) throws -> [LibraryMediaEntry] {
+        _ = try requiredPlaylistRecord(id: id)
+        let predicate = #Predicate<PlaylistEntryRecord> { $0.playlistID == id }
+        let order = try modelContext.fetch(FetchDescriptor(predicate: predicate, sortBy: [SortDescriptor(\.position)])).map(\.trackID)
+        var media: [LibraryMediaEntry] = []
+        for start in stride(from: 0, to: order.count, by: 100) {
+            let batch = Array(order[start ..< min(start + 100, order.count)])
+            let tracks = try Dictionary(uniqueKeysWithValues: trackRecords(ids: batch).map { ($0.id, $0) })
+            media.append(contentsOf: batch.compactMap { id in
+                tracks[id].map { LibraryMediaEntry(id: $0.id, title: $0.title, path: $0.relativeMediaPath, contentHash: $0.contentHash) }
+            })
+        }
+        return media
+    }
+
     func playlists() throws -> [LibraryPlaylistProjection] {
         let records = try modelContext.fetch(
             FetchDescriptor<PlaylistRecord>(

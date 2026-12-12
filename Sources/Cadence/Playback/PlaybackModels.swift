@@ -96,22 +96,36 @@ struct ResolvedPlaybackTrack: Hashable, Sendable {
     let mediaURL: URL
     var renderedMediaURL: URL?
     var needsCloudDownload = false
+    var cachedMedia: CloudCachedMedia?
+    var streamsPCM = false
+    var temporaryAudio: PlaybackTemporaryAudio?
+    var belongsToCloudLibrary = false
 
-    var playbackURL: URL { renderedMediaURL ?? mediaURL }
+    var playbackURL: URL { renderedMediaURL ?? cachedMedia?.url ?? mediaURL }
 
     var needsAudioRendering: Bool {
-        renderedMediaURL == nil
-            && SupportedAudioFormat(pathExtension: mediaURL.pathExtension)?.usesExtendedDecoder == true
+        renderedMediaURL == nil && !streamsPCM && requiresExtendedDecoder
+    }
+
+    var requiresExtendedDecoder: Bool {
+        SupportedAudioFormat(pathExtension: mediaURL.pathExtension)?.usesExtendedDecoder == true
     }
 
     var needsPreparation: Bool { needsCloudDownload || needsAudioRendering }
 
-    func preparedForPlayback() async throws -> Self {
+    func preparedForPlayback(backend: PlaybackBackendKind) async throws -> Self {
         var prepared = self
         if needsCloudDownload {
-            try await CloudDriveAccess.live.materialize(mediaURL)
+            prepared.cachedMedia = try await CloudPlaybackCache.shared.prepare(mediaURL, hash: track.contentHash)
             prepared.needsCloudDownload = false
         }
+        if backend == .pcm, prepared.requiresExtendedDecoder {
+            prepared.streamsPCM = true
+            prepared.renderedMediaURL = nil
+            prepared.temporaryAudio = nil
+            return prepared
+        }
+        prepared.streamsPCM = false
         return try await AudioRenderCache.shared.prepare(prepared)
     }
 }

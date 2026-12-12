@@ -216,6 +216,18 @@ extension CadenceAppModel {
         let offline = librarySession.store.cloudOfflineLibrary
         let identity = try? librarySession.locationController?.activeIdentity()
         offline.configure(package: package, identity: identity, repository: repository)
+        cloudCacheMaintenance?.cancel()
+        cloudCacheMaintenance = if package == nil {
+            nil
+        } else {
+            Task {
+                while !Task.isCancelled {
+                    _ = try? await CloudPlaybackCache.shared.clean()
+                    do { try await Task.sleep(for: .seconds(3600)) } catch { return }
+                }
+            }
+        }
+        configureLinkedMusic(location: location, repository: repository, identity: identity)
         cloudLibrarySync.configure(
             package: package,
             identity: identity,
@@ -223,7 +235,24 @@ extension CadenceAppModel {
         ) { [weak offline] in offline?.libraryDidChange() }
         Task {
             await updatePendingCloudImport()
-            if pendingCloudImport { await resumePendingCloudImport() }
+            if pendingCloudImport { startPendingCloudImport() }
+        }
+    }
+
+    func startPendingCloudImport() {
+        guard resumedCloudImportTask == nil else { return }
+        resumedCloudImportTask = Task { [weak self] in
+            guard let self else { return }
+            defer { self.resumedCloudImportTask = nil }
+            await resumePendingCloudImport()
+        }
+    }
+
+    func pausePendingCloudImport() {
+        if let resumedCloudImportTask {
+            resumedCloudImportTask.cancel()
+        } else {
+            cancelManagedImport()
         }
     }
 
@@ -253,6 +282,8 @@ extension CadenceAppModel {
                 await activateManagedLibraryAfterImport()
                 cloudImportRecoveryMessage = String(localized: "iCloud import completed.")
             }
+        } catch is CancellationError {
+            await updatePendingCloudImport()
         } catch {
             cloudImportRecoveryMessage = error.localizedDescription
         }

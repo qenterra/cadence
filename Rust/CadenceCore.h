@@ -184,7 +184,14 @@ typedef struct {
 
 typedef bool (*CadenceAudioCancel)(void);
 bool cadence_probe_audio(const char *source, bool properties, bool cover, CadenceAudioProbe *output);
-bool cadence_render_pcm(const char *source, const char *target, CadenceAudioCancel cancel);
+bool cadence_render_caf(const char *source, const char *target, CadenceAudioCancel cancel);
+typedef struct CadencePCMStream CadencePCMStream;
+CadencePCMStream *cadence_pcm_stream_open(const char *source, double start_seconds);
+int32_t cadence_pcm_stream_read(CadencePCMStream *stream, float *output, size_t capacity,
+                                uint32_t *rate, size_t *channels);
+void cadence_pcm_stream_cancel(CadencePCMStream *stream);
+void cadence_pcm_stream_close(CadencePCMStream *stream);
+
 
 typedef struct CadenceAudioAnalysis CadenceAudioAnalysis;
 CadenceAudioAnalysis *cadence_analysis_create(uint32_t rate, size_t channels, uint64_t frames, bool fingerprint_only);

@@ -107,5 +107,12 @@ struct CloudLibraryStorageTests {
         #expect(try await source.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
         let saved = try DatabaseQueue(path: archive.path)
         #expect(try await saved.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Road trip")
+        try saved.close()
+        try await publisher.stageCloudCatalog(package, identity: identity)
+        try source.close()
+        try CloudLibraryCatalog.installStagedReplacement(identity: identity, applicationSupportDirectory: first)
+        try await publisher.checkPublication(package, expectedIdentity: identity)
+        let replacement = try DatabaseQueue(path: local.storeURL.path)
+        #expect(try await replacement.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Road trip")
     }
 }

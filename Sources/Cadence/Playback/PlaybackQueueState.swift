@@ -108,6 +108,7 @@ struct PlaybackQueueState: Equatable, Sendable {
 
     mutating func setShuffled(
         _ shuffled: Bool,
+        canonicalOrder: [UUID] = [],
         using generator: inout some RandomNumberGenerator
     ) {
         guard shuffled != isShuffled, let currentTrackID else {
@@ -120,8 +121,24 @@ struct PlaybackQueueState: Equatable, Sendable {
             let upcoming = upNextTrackIDs.shuffled(using: &generator)
             orderedTrackIDs = history + [currentTrackID] + upcoming
             currentIndex = history.count
+        } else {
+            _ = replaceUpNextIfChanged(canonicalUpcoming(canonicalOrder))
         }
         isShuffled = shuffled
+    }
+
+    func canonicalUpcoming(_ canonicalOrder: [UUID]) -> [UUID] {
+        let upcoming = upNextTrackIDs
+        let available = Set(upcoming)
+        let ordered = Self.uniqueTrackIDs(canonicalOrder).filter(available.contains)
+        let known = Set(ordered)
+        return ordered + upcoming.filter { !known.contains($0) }
+    }
+
+    func inCanonicalOrder(_ canonicalOrder: [UUID]) -> Self {
+        var copy = self
+        _ = copy.replaceUpNextIfChanged(canonicalUpcoming(canonicalOrder))
+        return copy
     }
 
     @discardableResult

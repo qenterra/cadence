@@ -30,6 +30,7 @@ extension TrackTableCore {
         )
 
         var parent: TrackTableCore
+        var renderedMissingMediaIDs: Set<UUID> = []
         let queueIDProvider: TrackTableQueueIDProvider
         var renderedState: TrackTableRenderedState?
         var didReachEnd = false
@@ -374,7 +375,8 @@ extension TrackTableCore {
             let projection = displayProjectionCache.resolve(
                 track: track,
                 currentTrackID: parent.currentTrackID,
-                isCurrentTrackPlaying: parent.isCurrentTrackPlaying
+                isCurrentTrackPlaying: parent.isCurrentTrackPlaying,
+                isMediaMissing: parent.model.libraryHealth.missingIDs.contains(trackID)
             )
             let isSelected = parent.selection.contains(trackID)
             let isFocused = isSelected
@@ -395,6 +397,16 @@ extension TrackTableCore {
             commitConfiguredVirtualStamp(.track(track), at: row)
             requestNextPageIfNeeded(row: row)
             return cell
+        }
+
+        func refreshMissingMedia(visibleRows: IndexSet) {
+            let missing = parent.model.libraryHealth.missingIDs
+            guard missing != renderedMissingMediaIDs else { return }
+            let changed = missing.symmetricDifference(renderedMissingMediaIDs)
+            renderedMissingMediaIDs = missing
+            reloadRows(IndexSet(visibleRows.filter { row in
+                track(at: row).map { changed.contains($0.id) } == true
+            }))
         }
 
         func tableViewSelectionDidChange(_: Notification) {

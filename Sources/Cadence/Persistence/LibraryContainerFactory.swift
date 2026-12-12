@@ -103,6 +103,7 @@ enum LibraryContainerFactory {
     }
 
     static func cachedCloudCatalog(identity: LibraryIdentity) throws -> ModelContainer? {
+        try CloudLibraryCatalog.installStagedReplacement(identity: identity)
         let local = try LocalLibraryCatalogLocation.currentUser(identity: identity)
         guard FileManager.default.fileExists(atPath: local.storeURL.path) else { return nil }
         let pathGuard = LocalCatalogPathGuard(trustedRoot: local.applicationSupportDirectoryURL)

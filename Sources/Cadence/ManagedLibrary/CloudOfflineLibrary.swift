@@ -8,6 +8,13 @@ enum CloudOfflineSelection: Codable, Hashable, Sendable {
     case playlist(UUID)
 }
 
+struct CloudOfflineDownload: Identifiable, Sendable {
+    let id: CloudOfflineSelection
+    let title: String
+    let available: Int
+    let tracks: Int
+}
+
 @MainActor
 @Observable
 final class CloudOfflineLibrary {
@@ -15,6 +22,8 @@ final class CloudOfflineLibrary {
     private(set) var status: String?
     private(set) var canRetry = false
     private(set) var cacheDirectory: URL?
+    private(set) var downloadList: [CloudOfflineDownload] = []
+    var linkedRoots: [UUID: URL] = [:]
 
     @ObservationIgnored private var package: ManagedLibraryPackage?
     @ObservationIgnored private var repository: LibraryRepository?
@@ -33,6 +42,7 @@ final class CloudOfflineLibrary {
         status = nil
         canRetry = false
         needsRefresh = false
+        downloadList = []
         guard let package else { return }
         do {
             let identity = try identity ?? package.readIdentity()
@@ -78,6 +88,21 @@ final class CloudOfflineLibrary {
         return copy
     }
 
+    func refreshDownloadList() async {
+        guard let repository else { return }
+        let generation = generation
+        var list: [CloudOfflineDownload] = []
+        for selection in selections {
+            guard !Task.isCancelled, self.generation == generation else { return }
+            let tracks = await (try? repository.offlinePlaybackTracks(for: [selection])) ?? []
+            let title = await (try? repository.offlineSelectionName(selection)) ?? String(localized: "Unavailable Selection")
+            let available = tracks.filter { localCopy(for: $0) != nil }.count
+            list.append(CloudOfflineDownload(id: selection, title: title, available: available, tracks: tracks.count))
+        }
+        guard self.generation == generation else { return }
+        downloadList = list.sorted { $0.title.localizedStandardCompare($1.title) == .orderedAscending }
+    }
+
     func refresh() {
         guard let directory = cacheDirectory, let package, let repository else { return }
         needsRefresh = true
@@ -92,7 +117,7 @@ final class CloudOfflineLibrary {
                     try await Task.sleep(for: .milliseconds(500))
                     let selections = selections
                     let tracks = try await repository.offlinePlaybackTracks(for: selections)
-                    try await CloudOfflineCache.shared.update(tracks, package: package, cacheDirectory: directory) {
+                    try await CloudOfflineCache.shared.update(tracks, package: package, cacheDirectory: directory, linkedRoots: linkedRoots) {
                         [weak self] completed, total in
                         await MainActor.run {
                             guard let self, self.generation == generation else { return }
@@ -118,6 +143,10 @@ final class CloudOfflineLibrary {
         }
     }
 
+    nonisolated static func filename(id: UUID, hash: String?, path: String) -> String {
+        "\(id.uuidString)-\(hash ?? "legacy").\(URL(fileURLWithPath: path).pathExtension.lowercased())"
+    }
+
     private static func selectionFile(in directory: URL) -> URL {
         directory.appending(path: "Selections.json", directoryHint: .notDirectory)
     }
@@ -127,7 +156,7 @@ private actor CloudOfflineCache {
     static let shared = CloudOfflineCache()
 
     func update(
-        _ tracks: [PlaybackTrack], package: ManagedLibraryPackage, cacheDirectory: URL,
+        _ tracks: [PlaybackTrack], package: ManagedLibraryPackage, cacheDirectory: URL, linkedRoots: [UUID: URL],
         progress: @Sendable (Int, Int) async -> Void
     ) async throws {
         let fileManager = FileManager.default
@@ -142,26 +171,52 @@ private actor CloudOfflineCache {
 
         let missing = expected.filter { !fileManager.fileExists(atPath: $0.key.path) }
         await progress(0, missing.count)
-        for (index, asset) in missing.enumerated() {
+        var firstFailure: (any Error)?
+        var completed = 0
+        for asset in missing {
             try Task.checkCancellation()
-            let source = try package.location.resolve(relativePath: asset.value.relativeMediaPath)
-            try await CloudDriveAccess.live.materialize(source)
-            let staged = cacheDirectory.appending(path: ".\(UUID().uuidString).partial")
-            defer { try? fileManager.removeItem(at: staged) }
-            try fileManager.copyItem(at: source, to: staged)
-            let stagedHash = try await ContentHasher().sha256(of: staged)
-            let expectedHash: String = if let contentHash = asset.value.contentHash {
-                contentHash
-            } else {
-                try await ContentHasher().sha256(of: source)
+            do {
+                let path = asset.value.relativeMediaPath
+                let source: URL
+                if let link = LinkedMediaPath(path) {
+                    guard let root = linkedRoots[link.sourceID], let url = link.resolve(in: root) else {
+                        throw CloudDriveError.unavailable(asset.value.title)
+                    }
+                    source = url
+                } else {
+                    source = try package.location.resolve(relativePath: path)
+                }
+                if LinkedMediaPath(path) == nil || CloudDriveAccess.contains(source.deletingLastPathComponent()) {
+                    try await CloudDriveAccess.live.materialize(source)
+                }
+                try await install(source: source, at: asset.key, track: asset.value, cacheDirectory: cacheDirectory)
+                completed += 1
+                await progress(completed, missing.count)
+            } catch is CancellationError {
+                throw CancellationError()
+            } catch {
+                if firstFailure == nil { firstFailure = error }
             }
-            guard stagedHash == expectedHash else {
-                throw LibraryRelocationError.verificationFailed(asset.value.relativeMediaPath)
-            }
-            try Task.checkCancellation()
-            try fileManager.moveItem(at: staged, to: asset.key)
-            await progress(index + 1, missing.count)
         }
+        if let firstFailure { throw firstFailure }
+    }
+
+    private func install(source: URL, at destination: URL, track: PlaybackTrack, cacheDirectory: URL) async throws {
+        let fileManager = FileManager.default
+        let staged = cacheDirectory.appending(path: ".\(UUID().uuidString).partial")
+        defer { try? fileManager.removeItem(at: staged) }
+        try fileManager.copyItem(at: source, to: staged)
+        let stagedHash = try await ContentHasher().sha256(of: staged)
+        let expectedHash: String = if let contentHash = track.contentHash {
+            contentHash
+        } else {
+            try await ContentHasher().sha256(of: source)
+        }
+        guard stagedHash == expectedHash else {
+            throw LibraryRelocationError.verificationFailed(track.relativeMediaPath)
+        }
+        try Task.checkCancellation()
+        try fileManager.moveItem(at: staged, to: destination)
     }
 
     nonisolated static func copyURL(for track: PlaybackTrack, in directory: URL) -> URL? {
@@ -171,6 +226,6 @@ private actor CloudOfflineCache {
         guard hash == "legacy" || (hash.utf8.count == 64 && hash.utf8.allSatisfy {
             (48 ... 57).contains($0) || (97 ... 102).contains($0)
         }) else { return nil }
-        return directory.appending(path: "\(track.id.uuidString)-\(hash).\(suffix)", directoryHint: .notDirectory)
+        return directory.appending(path: CloudOfflineLibrary.filename(id: track.id, hash: hash, path: track.relativeMediaPath), directoryHint: .notDirectory)
     }
 }

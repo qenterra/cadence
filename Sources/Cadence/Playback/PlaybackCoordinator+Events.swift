@@ -32,6 +32,14 @@ extension PlaybackCoordinator {
             guard state.currentTrack?.id == trackID else {
                 return
             }
+            if sleepAtTrackEnd == trackID {
+                cancelSleepTimer()
+                if successorStarted != nil {
+                    activeBackend?.pause()
+                }
+                stop(resetQueue: false)
+                return
+            }
             if let successorStarted,
                reconcileStartedSuccessor(
                    predecessorID: trackID,
@@ -50,6 +58,7 @@ extension PlaybackCoordinator {
                 await self?.handleFinishedItem(expectation: expectation)
             }
         case let .timeline(sample):
+            observeAudibleTrack(sample)
             presentationClock.update(sample)
             if shouldPublishTimeline(sample) {
                 state.currentTime = min(
@@ -69,6 +78,20 @@ extension PlaybackCoordinator {
                 )
             )
             publishState(reanchorPresentationClock: false)
+        }
+    }
+
+    private func observeAudibleTrack(_ sample: PlaybackTimelineSample) {
+        guard state.isPlaying, sample.rate > 0, let id = state.currentTrack?.id else {
+            historyBaseline = nil
+            return
+        }
+        guard historyRecordedTrackID != id else { return }
+        if let baseline = historyBaseline, baseline.id == id, sample.mediaTime > baseline.time {
+            historyRecordedTrackID = id
+            onAudibleTrack?(id)
+        } else {
+            historyBaseline = (id, sample.mediaTime)
         }
     }
 
@@ -181,7 +204,11 @@ extension PlaybackCoordinator {
                 track: resolved.track.replacingArtworkID(artworkID),
                 mediaURL: resolved.mediaURL,
                 renderedMediaURL: resolved.renderedMediaURL,
-                needsCloudDownload: resolved.needsCloudDownload
+                needsCloudDownload: resolved.needsCloudDownload,
+                cachedMedia: resolved.cachedMedia,
+                streamsPCM: resolved.streamsPCM,
+                temporaryAudio: resolved.temporaryAudio,
+                belongsToCloudLibrary: resolved.belongsToCloudLibrary
             )
         }
 
@@ -201,8 +228,13 @@ extension PlaybackCoordinator {
               var refreshed = try? await resolver.resolve(trackIDs: [trackID]).first else {
             return
         }
-        if let current = resolvedTracks[trackID], current.mediaURL == refreshed.mediaURL {
+        if let current = resolvedTracks[trackID], current.mediaURL == refreshed.mediaURL,
+           current.track.contentHash == refreshed.track.contentHash {
             refreshed.renderedMediaURL = current.renderedMediaURL
+            refreshed.cachedMedia = current.cachedMedia
+            refreshed.needsCloudDownload = current.needsCloudDownload
+            refreshed.streamsPCM = current.streamsPCM
+            refreshed.temporaryAudio = current.temporaryAudio
         }
         resolvedTracks[trackID] = refreshed
         guard state.currentTrack?.id == trackID else {
