@@ -29,6 +29,11 @@ final class LibraryStore {
     @ObservationIgnored var catalogLookupClient: LibraryCatalogLookupClient?
     @ObservationIgnored var allTracksWindow: LibraryTrackWindow?
     @ObservationIgnored var favoriteTracksWindow: LibraryTrackWindow?
+    @ObservationIgnored var residentTrackCatalogTask: Task<ResidentTrackCatalog, Error>?
+    @ObservationIgnored var residentTrackCatalogOverrides: [UUID: LibraryTrackProjection] = [:]
+    @ObservationIgnored var residentTrackCatalogGeneration: UInt64 = 0
+    @ObservationIgnored var residentTrackOrders:
+        [LibraryTrackQuery: (TrackTableContentVersion, ResidentTrackRows)] = [:]
     @ObservationIgnored let tracksContentClock = TrackTableContentClock()
     @ObservationIgnored let favoriteTracksContentClock = TrackTableContentClock()
     @ObservationIgnored let browserTracksContentClock = TrackTableContentClock()
@@ -40,6 +45,7 @@ final class LibraryStore {
         sourceID: UUID(),
         generation: 0
     )
+    var favoriteTracksWindowContentVersion = TrackTableContentVersion(sourceID: UUID(), generation: 0)
     @ObservationIgnored var artworkAssetCache = ArtworkAssetCache()
     @ObservationIgnored var artworkLookupGenerations: [UUID: UInt64] = [:]
     @ObservationIgnored var artworkMetadataResults =
@@ -55,6 +61,8 @@ final class LibraryStore {
     var isLoadingNextArtists = false
     var isLoadingNextAlbums = false
     var favoriteTrackCursor: LibraryPageCursor?
+    @ObservationIgnored var favoriteTrackPageGeneration: UInt64 = 0
+    @ObservationIgnored var isReplacingFavoriteTrackPage = false
     var favoriteArtistCursor: LibraryPageCursor?
     var favoriteAlbumCursor: LibraryPageCursor?
     var isLoadingNextFavoriteTracks = false
@@ -337,6 +345,30 @@ private extension LibraryRefreshScope {
 extension LibraryStore {
     func advanceAllTracksWindowContentVersion() {
         allTracksWindowContentVersion = allTracksWindowContentVersion.advanced()
+        favoriteTracksWindowContentVersion = favoriteTracksWindowContentVersion.advanced()
+        resetResidentTrackCatalog()
+    }
+
+    func invalidateRenamedTrackOrder(includingFavorites: Bool) {
+        residentTrackOrders = residentTrackOrders.filter { query, _ in
+            query.search.isEmpty && (query.sort.field != .song || (query.scope == .favorites && !includingFavorites))
+        }
+        if let window = allTracksWindow, window.query.sort.field == .song || !window.query.search.isEmpty {
+            window.preserveRowsUntilReordered()
+            allTracksWindowContentVersion = allTracksWindowContentVersion.advanced()
+        }
+        if includingFavorites, let window = favoriteTracksWindow, window.query.sort.field == .song {
+            window.preserveRowsUntilReordered()
+            favoriteTracksWindowContentVersion = favoriteTracksWindowContentVersion.advanced()
+        }
+    }
+
+    func resetResidentTrackCatalog() {
+        residentTrackCatalogGeneration &+= 1
+        residentTrackCatalogTask?.cancel()
+        residentTrackCatalogTask = nil
+        residentTrackCatalogOverrides.removeAll()
+        residentTrackOrders.removeAll()
     }
 
     func advanceLibraryEpoch() {
@@ -471,11 +503,9 @@ private extension LibraryStore {
         catalogLookupClient = LibraryCatalogLookupClient(
             repository: repository
         )
-        trackPageLoader = { query, cursor in
-            try await repository.tracksPage(
-                query: query,
-                after: cursor
-            )
+        trackPageLoader = { [weak self] query, cursor in
+            let version = await self?.contentVersionForTrackWindow(scope: query.scope)
+            return try await repository.tracksPage(query: query, after: cursor, windowVersion: version)
         }
         let windowLoader: VersionedTrackWindowLoader = { query, offset, limit, version in
             try await repository.tracksWindow(
@@ -485,26 +515,9 @@ private extension LibraryStore {
                 version: version
             )
         }
-        let container = repository.modelContainer
         let snapshotLoader: TrackWindowSnapshotLoader = { [weak self] query in
-            guard let self, let task = startAttachmentTask(context: captureLibraryContext(), operation: {
-                let worker = Task.detached(priority: .utility) {
-                    let reader = LibraryRepository(modelContainer: container)
-                    return try await reader.trackWindowSnapshot(query: query)
-                }
-                return try await withTaskCancellationHandler {
-                    try await worker.value
-                } onCancel: {
-                    worker.cancel()
-                }
-            }) else {
-                throw CancellationError()
-            }
-            return try await withTaskCancellationHandler {
-                try await task.value
-            } onCancel: {
-                task.cancel()
-            }
+            guard let self else { throw CancellationError() }
+            return try await residentTrackWindow(query: query, repository: repository)
         }
         allTracksWindow = LibraryTrackWindow(snapshotLoader: snapshotLoader, versionedLoader: windowLoader)
         favoriteTracksWindow = LibraryTrackWindow(snapshotLoader: snapshotLoader, versionedLoader: windowLoader)
@@ -521,6 +534,93 @@ private extension LibraryStore {
             configureLyricsSearch(package: package, repository: repository)
         }
         attachmentPhase = .active
+    }
+
+    func contentVersionForTrackWindow(scope: LibraryTrackScope) -> TrackTableContentVersion {
+        scope == .favorites ? favoriteTracksWindowContentVersion : allTracksWindowContentVersion
+    }
+
+    func residentTrackWindow(
+        query: LibraryTrackQuery,
+        repository: LibraryRepository
+    ) async throws -> ResidentTrackRows {
+        let context = captureLibraryContext()
+        let generation = residentTrackCatalogGeneration
+        let version = contentVersionForTrackWindow(scope: query.scope)
+        guard context.repository === repository else { throw CancellationError() }
+        if let (cachedVersion, rows) = residentTrackOrders[query], cachedVersion == version {
+            var result = rows
+            result.overrides = residentTrackCatalogOverrides
+            return result
+        }
+        let catalog = try await sharedResidentTrackCatalog(repository: repository, context: context)
+        try Task.checkCancellation()
+        let order = try await residentOrderingIDs(
+            query: query,
+            version: version,
+            repository: repository,
+            context: context
+        )
+        let worker = Task.detached(priority: .utility) { ResidentTrackRows(catalog: catalog, orderingIDs: order) }
+        var result = await worker.value
+        try Task.checkCancellation()
+        let currentVersion = contentVersionForTrackWindow(scope: query.scope)
+        guard generation == residentTrackCatalogGeneration,
+              version == currentVersion, isCurrentLibraryContext(context) else {
+            throw CancellationError()
+        }
+        if residentTrackOrders[query] == nil, residentTrackOrders.count >= 4,
+           let evicted = residentTrackOrders.keys.first {
+            residentTrackOrders.removeValue(forKey: evicted)
+        }
+        residentTrackOrders[query] = (version, result)
+        result.overrides = residentTrackCatalogOverrides
+        return result
+    }
+
+    func sharedResidentTrackCatalog(
+        repository: LibraryRepository,
+        context: LibraryStoreContext
+    ) async throws -> ResidentTrackCatalog {
+        if let task = residentTrackCatalogTask { return try await task.value }
+        let generation = residentTrackCatalogGeneration
+        let container = repository.modelContainer
+        guard let task = startAttachmentTask(context: context, operation: {
+            let worker = Task.detached(priority: .utility) {
+                let reader = LibraryRepository(modelContainer: container)
+                return try await reader.residentTrackCatalog()
+            }
+            return try await withTaskCancellationHandler {
+                try await worker.value
+            } onCancel: { worker.cancel() }
+        }) else { throw CancellationError() }
+        residentTrackCatalogTask = task
+        do { return try await task.value } catch {
+            if generation == residentTrackCatalogGeneration { residentTrackCatalogTask = nil }
+            throw error
+        }
+    }
+
+    func residentOrderingIDs(
+        query: LibraryTrackQuery,
+        version: TrackTableContentVersion,
+        repository: LibraryRepository,
+        context: LibraryStoreContext
+    ) async throws -> [UUID] {
+        if let cached = await repository.cachedTrackWindowOrder(query: query, version: version) { return cached }
+        let container = repository.modelContainer
+        guard let task = startAttachmentTask(context: context, operation: {
+            let worker = Task.detached(priority: .utility) {
+                let reader = LibraryRepository(modelContainer: container)
+                return try await reader.residentTrackOrder(query: query)
+            }
+            return try await withTaskCancellationHandler {
+                try await worker.value
+            } onCancel: { worker.cancel() }
+        }) else { throw CancellationError() }
+        return try await withTaskCancellationHandler {
+            try await task.value
+        } onCancel: { task.cancel() }
     }
 
     func clearAttachment() {
@@ -543,6 +643,7 @@ private extension LibraryStore {
     func resetAttachmentPublishedState(
         availability: LibraryAvailability
     ) {
+        resetResidentTrackCatalog()
         catalogSearchGeneration &+= 1
         catalogSearchQuery = ""
         isCatalogSearching = false

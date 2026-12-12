@@ -66,7 +66,7 @@ struct ManagedTrackMetadataTransaction {
             let scanned = try await reader.read(url: fileURL)
             let merged = merging(edit.normalized, into: scanned)
             let sourceMetadata = if let snapshot = merged.sourceMetadata {
-                try JSONEncoder().encode(snapshot)
+                try snapshot.encodedForStorage()
             } else {
                 try JSONEncoder().encode(ManagedImportManifest.Metadata(merged))
             }

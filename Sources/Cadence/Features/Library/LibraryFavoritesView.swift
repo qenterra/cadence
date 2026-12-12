@@ -28,7 +28,7 @@ struct LibraryFavoritesView: View {
                     scope: .favorites,
                     sort: favoriteSort
                 ),
-                contentVersion: store.allTracksWindowContentVersion
+                contentVersion: store.favoriteTracksWindowContentVersion
             )
         }
     }
@@ -269,7 +269,7 @@ struct LibraryFavoritesView: View {
         FavoriteWindowConfigurationID(
             totalCount: store.favoriteTrackIDs.count,
             sort: favoriteSort,
-            contentVersion: store.allTracksWindowContentVersion
+            contentVersion: store.favoriteTracksWindowContentVersion
         )
     }
 

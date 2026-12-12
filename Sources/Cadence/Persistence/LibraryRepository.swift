@@ -5,11 +5,10 @@ import SwiftData
 @ModelActor
 actor LibraryRepository {
     static let maximumPageSize = 200
-    var trackWindowOrders: [LibraryTrackScope: TrackWindowOrder] = [:]
+    var trackWindowOrders: [LibraryTrackQuery: TrackWindowOrder] = [:]
 
     struct TrackWindowOrder {
         let version: TrackTableContentVersion
-        let query: LibraryTrackQuery
         let ids: [UUID]
     }
 

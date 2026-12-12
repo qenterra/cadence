@@ -204,12 +204,7 @@ extension LibraryStore {
     private func publishArtworkPayload(
         _ payload: LibraryArtworkPublicationPayload
     ) {
-        if !payload.tracksByID.isEmpty {
-            advanceAllTracksWindowContentVersion()
-        }
-        for projection in payload.tracksByID.values {
-            publishTrackProjection(projection)
-        }
+        publishTrackProjections(Array(payload.tracksByID.values))
         publishTrackArtworkInLyrics(payload.tracksByID)
         publishAlbumArtwork(payload.albumsByID)
         publishArtistArtwork(payload.artistsByID)

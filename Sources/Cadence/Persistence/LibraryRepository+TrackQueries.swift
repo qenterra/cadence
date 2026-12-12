@@ -11,7 +11,7 @@ extension LibraryRepository {
         let boundedOffset = max(offset, 0)
         let boundedLimit = min(max(limit, 1), Self.maximumPageSize)
         if query.sort.field == .album || query.sort.field == .year {
-            if let version, query.scope == .all || query.scope == .favorites {
+            if let version, query.search.isEmpty, query.scope == .all || query.scope == .favorites {
                 return try relationshipSortedWindow(
                     query: query,
                     offset: boundedOffset,
@@ -42,14 +42,15 @@ extension LibraryRepository {
         return try trackProjections(modelContext.fetch(descriptor))
     }
 
-    func trackWindowSnapshot(query: LibraryTrackQuery) throws -> ResidentTrackRows {
+    func residentTrackCatalog() throws -> ResidentTrackCatalog {
         try Task.checkCancellation()
-        let records: [TrackRecord] = switch query.sort.field {
-        case .album, .year:
-            try relationshipSortedRecords(query: query)
-        case .song, .duration:
-            try scalarSnapshotRecords(query: query)
-        }
+        var descriptor = FetchDescriptor<TrackRecord>()
+        descriptor.relationshipKeyPathsForPrefetching = [
+            \TrackRecord.artist,
+            \TrackRecord.album,
+            \TrackRecord.lyrics,
+        ]
+        let records = try modelContext.fetch(descriptor)
         var rows: [LibraryTrackProjection] = []
         rows.reserveCapacity(records.count)
         for start in stride(from: 0, to: records.count, by: 512) {
@@ -57,7 +58,24 @@ extension LibraryRepository {
             let end = min(start + 512, records.count)
             try rows.append(contentsOf: trackProjections(Array(records[start ..< end])))
         }
-        return ResidentTrackRows(rows: rows)
+        return ResidentTrackCatalog(rows: rows)
+    }
+
+    func residentTrackOrder(query: LibraryTrackQuery) throws -> [UUID] {
+        try Task.checkCancellation()
+        return switch query.sort.field {
+        case .album, .year:
+            try relationshipSortedRecords(query: query).map(\.id)
+        case .song, .duration:
+            try scalarSnapshotRecords(query: query).map(\.id)
+        }
+    }
+
+    func cachedTrackWindowOrder(query: LibraryTrackQuery, version: TrackTableContentVersion) -> [UUID]? {
+        guard let cached = trackWindowOrders[query], cached.version == version else {
+            return nil
+        }
+        return cached.ids
     }
 
     private func scalarSnapshotRecords(query: LibraryTrackQuery) throws -> [TrackRecord] {
@@ -117,19 +135,25 @@ extension LibraryRepository {
         limit: Int,
         version: TrackTableContentVersion
     ) throws -> [LibraryTrackProjection] {
-        let ids: [UUID]
-        if let cached = trackWindowOrders[query.scope],
-           cached.version == version, cached.query == query {
-            ids = cached.ids
-        } else {
-            ids = try relationshipSortedRecords(query: query).map(\.id)
-            trackWindowOrders[query.scope] = TrackWindowOrder(
-                version: version,
-                query: query,
-                ids: ids
-            )
+        let ids = try relationshipTrackWindowIDs(query: query, version: version)
+        return try trackProjections(inOrder: Array(ids.dropFirst(offset).prefix(limit)))
+    }
+
+    private func relationshipTrackWindowIDs(
+        query: LibraryTrackQuery,
+        version: TrackTableContentVersion
+    ) throws -> [UUID] {
+        if let cached = cachedTrackWindowOrder(query: query, version: version) { return cached }
+        let ids = try relationshipSortedRecords(query: query).map(\.id)
+        if trackWindowOrders[query] == nil, trackWindowOrders.count >= 6,
+           let evicted = trackWindowOrders.keys.first {
+            trackWindowOrders.removeValue(forKey: evicted)
         }
-        let windowIDs = Array(ids.dropFirst(offset).prefix(limit))
+        trackWindowOrders[query] = TrackWindowOrder(version: version, ids: ids)
+        return ids
+    }
+
+    private func trackProjections(inOrder windowIDs: [UUID]) throws -> [LibraryTrackProjection] {
         guard !windowIDs.isEmpty else {
             return []
         }
@@ -143,7 +167,8 @@ extension LibraryRepository {
     func tracksPage(
         query: LibraryTrackQuery,
         after cursor: LibraryPageCursor? = nil,
-        limit: Int = maximumPageSize
+        limit: Int = maximumPageSize,
+        windowVersion: TrackTableContentVersion? = nil
     ) throws -> LibraryPage<LibraryTrackProjection> {
         let boundedLimit = min(max(limit, 1), Self.maximumPageSize)
 
@@ -165,6 +190,15 @@ extension LibraryRepository {
         }
 
         if query.sort.field == .album || query.sort.field == .year {
+            if let windowVersion, query.search.isEmpty, query.scope == .all || query.scope == .favorites {
+                let offset = max(cursor?.offset ?? 0, 0)
+                let ids = try relationshipTrackWindowIDs(query: query, version: windowVersion)
+                let remaining = ids.dropFirst(offset)
+                return try LibraryPage(
+                    items: trackProjections(inOrder: Array(remaining.prefix(boundedLimit))),
+                    nextCursor: remaining.count > boundedLimit ? .offset(offset + boundedLimit) : nil
+                )
+            }
             return try relationshipSortedTracksPage(
                 query: query,
                 after: cursor,

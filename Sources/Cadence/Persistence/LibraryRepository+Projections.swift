@@ -259,7 +259,7 @@ private extension LibraryRepository {
             )
         }
         var artistsByID: [UUID: ArtistRecord] = [:]
-        for artistIDChunk in projectionChunks(credits.map(\.artistID)) {
+        for artistIDChunk in projectionChunks(Array(Set(credits.map(\.artistID)))) {
             let predicate = #Predicate<ArtistRecord> {
                 artistIDChunk.contains($0.id)
             }

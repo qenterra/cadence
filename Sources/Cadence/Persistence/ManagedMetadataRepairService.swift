@@ -124,7 +124,7 @@ struct ManagedMetadataRepairService: Sendable {
         let scanned = try await reader.read(url: url)
         let metadata = ManagedImportManifest.Metadata(scanned)
         let sourceMetadata = if let snapshot = scanned.sourceMetadata {
-            try JSONEncoder().encode(snapshot)
+            try snapshot.encodedForStorage()
         } else {
             try JSONEncoder().encode(metadata)
         }

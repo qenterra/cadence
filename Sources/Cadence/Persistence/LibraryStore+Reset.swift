@@ -2,6 +2,9 @@ import Foundation
 
 extension LibraryStore {
     func resetLibrary(availability: LibraryAvailability) {
+        resetResidentTrackCatalog()
+        favoriteTrackPageGeneration &+= 1
+        isReplacingFavoriteTrackPage = false
         artworkPublication = nil
         resetCatalogContent()
         resetSmartCollections()

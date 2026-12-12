@@ -15,13 +15,59 @@ typealias VersionedTrackWindowLoader = @Sendable (
     _ version: TrackTableContentVersion?
 ) async throws -> [LibraryTrackProjection]
 
-struct ResidentTrackRows: Sendable {
+struct ResidentTrackCatalog: Sendable {
     let rows: [LibraryTrackProjection]
     let indexesByID: [UUID: Int]
 
     init(rows: [LibraryTrackProjection]) {
         self.rows = rows
-        indexesByID = Dictionary(uniqueKeysWithValues: rows.enumerated().map { ($0.element.id, $0.offset) })
+        var indexes: [UUID: Int] = [:]
+        indexes.reserveCapacity(rows.count)
+        for (index, row) in rows.enumerated() {
+            indexes[row.id] = index
+        }
+        indexesByID = indexes
+    }
+}
+
+struct ResidentTrackRows: Sendable {
+    let catalog: ResidentTrackCatalog
+    let order: [Int32]
+    let offsetsByIndex: [Int32]
+    var overrides: [UUID: LibraryTrackProjection] = [:]
+
+    var count: Int { order.count }
+
+    init(rows: [LibraryTrackProjection]) {
+        let catalog = ResidentTrackCatalog(rows: rows)
+        self.init(catalog: catalog, order: rows.indices.compactMap { Int32(exactly: $0) })
+    }
+
+    init(catalog: ResidentTrackCatalog, orderingIDs: [UUID]) {
+        let order = orderingIDs.compactMap { id in catalog.indexesByID[id].flatMap { Int32(exactly: $0) } }
+        self.init(catalog: catalog, order: order)
+    }
+
+    private init(catalog: ResidentTrackCatalog, order: [Int32]) {
+        self.catalog = catalog
+        self.order = order
+        var offsets = [Int32](repeating: -1, count: catalog.rows.count)
+        for (offset, index) in order.enumerated() {
+            offsets[Int(index)] = Int32(offset)
+        }
+        offsetsByIndex = offsets
+    }
+
+    func track(at index: Int) -> LibraryTrackProjection? {
+        guard order.indices.contains(index) else { return nil }
+        let track = catalog.rows[Int(order[index])]
+        return overrides[track.id] ?? track
+    }
+
+    func index(of id: UUID) -> Int? {
+        guard let index = catalog.indexesByID[id] else { return nil }
+        let offset = offsetsByIndex[index]
+        return offset >= 0 ? Int(offset) : nil
     }
 }
 
@@ -65,6 +111,15 @@ final class LibraryTrackWindow {
     private var residentOverrides: [UUID: LibraryTrackProjection] = [:]
     @ObservationIgnored
     private var snapshotTask: Task<Void, Never>?
+    @ObservationIgnored
+    private var snapshotPreparationFailed = false
+
+    @ObservationIgnored
+    private var retainRowsForOrderRefresh = false
+
+    func preserveRowsUntilReordered() {
+        retainRowsForOrderRefresh = true
+    }
 
     convenience init(
         pageSize: Int = 64,
@@ -146,12 +201,13 @@ final class LibraryTrackWindow {
         contentVersion: TrackTableContentVersion
     ) async {
         let boundedCount = max(totalCount, 0)
-        if query != self.query || boundedCount != self.totalCount || requestedContentVersion != contentVersion {
-            resetSnapshot()
+        let replacesSource = self.contentVersion?.sourceID != contentVersion.sourceID
+        let changesScope = query != self.query || boundedCount != self.totalCount || replacesSource
+        if changesScope || requestedContentVersion != contentVersion {
+            resetSnapshot(keepingRows: !changesScope && retainRowsForOrderRefresh)
+            retainRowsForOrderRefresh = false
         }
         requestedContentVersion = contentVersion
-        let replacesSource = self.contentVersion?.sourceID
-            != contentVersion.sourceID
         guard
             boundedCount != self.totalCount
             || query != self.query
@@ -168,6 +224,11 @@ final class LibraryTrackWindow {
             generation &+= 1
             let configurationGeneration = generation
             requests.invalidate()
+            if residentRows != nil {
+                self.contentVersion = contentVersion
+                prepareSnapshot(replacingRows: true)
+                return
+            }
             let cachedPageIndexes = pages.cachedPageIndexes
             if cachedPageIndexes.isEmpty, boundedCount > 0 {
                 await load(page: 0)
@@ -222,39 +283,54 @@ final class LibraryTrackWindow {
 
     func track(at index: Int) -> LibraryTrackProjection? {
         _ = revision
-        if let snapshot = residentRows, snapshot.rows.indices.contains(index) {
-            let track = snapshot.rows[index]
-            return residentOverrides[track.id] ?? track
+        let track = if let residentRows {
+            residentRows.track(at: index)
+        } else {
+            pages.item(at: index, pageSize: pageSize)
         }
-        return pages.item(at: index, pageSize: pageSize)
+        guard let track else {
+            return nil
+        }
+        return residentOverrides[track.id] ?? track
     }
 
     func index(ofTrackID trackID: UUID) -> Int? {
-        residentRows?.indexesByID[trackID] ?? pages.index(
+        if let residentRows { return residentRows.index(of: trackID) }
+        return pages.index(
             where: { $0.id == trackID },
             pageSize: pageSize
         )
     }
 
     func replace(_ track: LibraryTrackProjection) {
-        let replacedPage = pages.replace(where: { $0.id == track.id }, with: track)
-        if residentRows?.indexesByID[track.id] != nil || snapshotTask != nil {
+        replace([track])
+    }
+
+    func replace(_ tracks: [LibraryTrackProjection]) {
+        var changed = false
+        for track in tracks {
+            if let index = index(ofTrackID: track.id), self.track(at: index) != track {
+                changed = true
+            }
+            // An in-flight page may have started before this edit committed.
             residentOverrides[track.id] = track
-            revision &+= 1
-        } else if replacedPage {
-            revision &+= 1
+        }
+        if changed { revision &+= 1 }
+    }
+
+    private func resetSnapshot(keepingRows: Bool) {
+        snapshotTask?.cancel()
+        snapshotTask = nil
+        snapshotPreparationFailed = false
+        if !keepingRows {
+            residentRows = nil
+            residentOverrides.removeAll()
         }
     }
 
-    private func resetSnapshot() {
-        snapshotTask?.cancel()
-        snapshotTask = nil
-        residentRows = nil
-        residentOverrides.removeAll()
-    }
-
-    private func prepareSnapshot() {
-        guard let snapshotLoader, totalCount >= 4096, snapshotTask == nil, residentRows == nil else {
+    private func prepareSnapshot(replacingRows: Bool = false) {
+        guard let snapshotLoader, (4096 ... Int(Int32.max)).contains(totalCount), snapshotTask == nil,
+              !snapshotPreparationFailed, residentRows == nil || replacingRows else {
             return
         }
         let query = query
@@ -263,8 +339,15 @@ final class LibraryTrackWindow {
             let result = try? await snapshotLoader(query)
             guard let self, !Task.isCancelled, self.generation == generation else { return }
             snapshotTask = nil
-            guard let result, result.rows.count == totalCount else {
-                residentOverrides.removeAll()
+            guard let result, result.count == totalCount else {
+                snapshotPreparationFailed = true
+                if replacingRows {
+                    residentRows = nil
+                    pages.removeAll()
+                    requests.invalidate()
+                    revision &+= 1
+                    await load(page: 0)
+                }
                 return
             }
             residentRows = result

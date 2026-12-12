@@ -190,6 +190,22 @@ struct AllTracksPerformanceTests {
         #expect(await counter.requests == [0])
     }
 
+    @Test("Projected rows can be shared across filtered and reversed orders")
+    func sharedResidentTrackRows() {
+        let tracks = makeTracks(count: 4)
+        let catalog = ResidentTrackCatalog(rows: tracks)
+        let all = ResidentTrackRows(catalog: catalog, orderingIDs: Array(tracks.map(\.id).reversed()))
+        var favorites = ResidentTrackRows(catalog: catalog, orderingIDs: [tracks[1].id, tracks[3].id])
+        #expect(all.track(at: 0) == tracks[3])
+        #expect(all.index(of: tracks[1].id) == 2)
+        #expect(favorites.index(of: tracks[0].id) == nil)
+
+        let edited = replacingTitle(tracks[3], with: "Updated")
+        favorites.overrides[edited.id] = edited
+        #expect(favorites.track(at: 1) == edited)
+        #expect(all.track(at: 0) == tracks[3])
+    }
+
     @Test("A superseded semantic refresh cannot publish its older version")
     func supersededSemanticRefreshCannotRegressContentVersion() async {
         let initial = makeTrack(title: "Initial")
@@ -267,6 +283,52 @@ extension AllTracksPerformanceTests {
         #expect(window.query == .allTracks)
         #expect(window.track(at: 0)?.title == "Renamed Track")
         #expect(window.revision == revisionBeforeRename + 1)
+    }
+
+    @Test("Renaming a track keeps catalog state and skips lyric synchronization")
+    func trackRenameKeepsUnchangedCatalogState() async throws {
+        let fixture = try VirtualTrackMutationFixture()
+        defer { fixture.remove() }
+        let context = ModelContext(fixture.container)
+        let records = try context.fetch(FetchDescriptor<TrackRecord>())
+        let original = try #require(records.first)
+        let other = TrackRecord(
+            originalFilename: "Zulu.flac",
+            title: "Zulu",
+            duration: original.duration,
+            codec: original.codec,
+            container: original.container,
+            sampleRate: original.sampleRate,
+            channelCount: original.channelCount,
+            contentHash: String(repeating: "b", count: 64),
+            relativeMediaPath: "Media/zulu.flac",
+            importSessionID: original.importSessionID,
+            artist: original.artist,
+            album: original.album
+        )
+        context.insert(other)
+        try context.save()
+        let indexer = RenameLyricsSynchronizationProbe()
+        let store = LibraryStore()
+        try await store.attach(
+            repository: LibraryRepository(modelContainer: fixture.container),
+            package: fixture.package,
+            lyricsSearchIndexer: indexer
+        )
+        await store.loadInitialLibrary()
+        let counts = store.catalogCounts
+        let artists = store.artists
+        let albums = store.albums
+        #expect(await indexer.fullSynchronizations == 1)
+
+        #expect(store.tracks.map(\.id) == [fixture.trackID, other.id])
+        let renamed = try await store.renameTrack(id: fixture.trackID, title: "Zzz")
+        #expect(renamed.title == "Zzz")
+        #expect(store.tracks.map(\.id) == [other.id, fixture.trackID])
+        #expect(store.catalogCounts == counts)
+        #expect(store.artists == artists)
+        #expect(store.albums == albums)
+        #expect(await indexer.fullSynchronizations == 1)
     }
 
     @Test("A same-count track artwork replacement refreshes the virtual page once")
@@ -627,4 +689,13 @@ extension AllTracksPerformanceTests {
         )
         #expect(repositoryProbe.sortPasses == 0)
     }
+}
+
+private actor RenameLyricsSynchronizationProbe: LyricsSearchIndexing {
+    private(set) var fullSynchronizations = 0
+
+    func synchronize() async throws { fullSynchronizations += 1 }
+    func synchronize(trackIDs _: Set<UUID>) async throws {}
+    func search(query _: String, limit _: Int) async throws -> [LyricsSearchMatch] { [] }
+    func close() async throws {}
 }

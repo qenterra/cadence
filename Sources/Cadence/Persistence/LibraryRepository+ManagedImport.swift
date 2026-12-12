@@ -285,7 +285,7 @@ extension LibraryRepository {
         _ metadata: ManagedImportManifest.Metadata
     ) -> Data? {
         if let snapshot = metadata.sourceMetadata {
-            return try? JSONEncoder().encode(snapshot)
+            return try? snapshot.encodedForStorage()
         }
         return try? JSONEncoder().encode(metadata)
     }
