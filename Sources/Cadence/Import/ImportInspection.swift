@@ -25,11 +25,13 @@ struct ImportMetadataIdentity: Hashable, Sendable {
 struct ImportDuplicateProbe: Hashable, Sendable {
     let contentHash: String
     let identity: ImportMetadataIdentity
+    var fingerprint: AudioFingerprint?
 }
 
 struct ImportDuplicateEvidence: Equatable, Sendable {
     let exactHashes: Set<String>
     let metadataIdentities: Set<ImportMetadataIdentity>
+    var acousticHashes: Set<String> = []
 
     static let empty = ImportDuplicateEvidence(
         exactHashes: [],
@@ -41,6 +43,7 @@ enum ImportDuplicateDisposition: Equatable, Sendable {
     case unique
     case exactDuplicate
     case possibleDuplicate
+    case acousticDuplicate
 }
 
 enum ImportLyricsInspection: Equatable, Sendable {
@@ -63,6 +66,7 @@ struct ImportInspectionDraft: Equatable, Sendable {
     let contentHash: String?
     let lyrics: ImportLyricsInspection
     let failure: ImportInspectionFailure?
+    let fingerprint: AudioFingerprint?
 
     init(
         id: UUID = UUID(),
@@ -71,7 +75,8 @@ struct ImportInspectionDraft: Equatable, Sendable {
         metadata: ScannedAudioMetadata?,
         contentHash: String?,
         lyrics: ImportLyricsInspection,
-        failure: ImportInspectionFailure?
+        failure: ImportInspectionFailure?,
+        fingerprint: AudioFingerprint? = nil
     ) {
         self.id = id
         self.sourceFile = sourceFile
@@ -80,6 +85,7 @@ struct ImportInspectionDraft: Equatable, Sendable {
         self.contentHash = contentHash
         self.lyrics = lyrics
         self.failure = failure
+        self.fingerprint = fingerprint
     }
 
     var duplicateProbe: ImportDuplicateProbe? {
@@ -94,7 +100,8 @@ struct ImportInspectionDraft: Equatable, Sendable {
             identity: ImportMetadataIdentity(
                 artist: metadata.artist,
                 title: metadata.title
-            )
+            ),
+            fingerprint: fingerprint
         )
     }
 }
@@ -159,9 +166,13 @@ struct DuplicateClassifier: Sendable {
         var dispositions = [UInt8](repeating: 0, count: probes.count)
         cadence_duplicates(probes, probes.count, &dispositions)
 
+        var knownFingerprints: [Int: [AudioFingerprint]] = [:]
         return zip(drafts, dispositions).map { draft, result in
+            let alsoInBatch = Self.matchesEarlier(draft.fingerprint, known: &knownFingerprints)
+            let acoustic = draft.contentHash.map(evidence.acousticHashes.contains) == true || alsoInBatch
             let disposition: ImportDuplicateDisposition = switch result {
             case 1: .exactDuplicate
+            case _ where acoustic: .acousticDuplicate
             case 2: .possibleDuplicate
             default: .unique
             }
@@ -176,6 +187,18 @@ struct DuplicateClassifier: Sendable {
                 duplicateDisposition: disposition
             )
         }
+    }
+
+    private static func matchesEarlier(_ candidate: AudioFingerprint?, known: inout [Int: [AudioFingerprint]]) -> Bool {
+        guard let candidate, (0 ... 604_800).contains(candidate.duration), !candidate.words.isEmpty else {
+            return false
+        }
+        let bucket = Int(candidate.duration.rounded(.down))
+        let found = (-2 ... 2).contains { offset in
+            known[bucket + offset, default: []].suffix(64).contains(where: candidate.matches)
+        }
+        known[bucket, default: []].append(candidate)
+        return found
     }
 }
 
@@ -218,6 +241,8 @@ extension ImportInspectionCandidate {
             return .exactDuplicate
         case .possibleDuplicate:
             return .possibleDuplicate
+        case .acousticDuplicate:
+            return .acousticDuplicate
         case .unique:
             break
         }

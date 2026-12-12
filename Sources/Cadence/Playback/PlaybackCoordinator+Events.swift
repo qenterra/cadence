@@ -179,7 +179,8 @@ extension PlaybackCoordinator {
             }
             resolvedTracks[trackID] = ResolvedPlaybackTrack(
                 track: resolved.track.replacingArtworkID(artworkID),
-                mediaURL: resolved.mediaURL
+                mediaURL: resolved.mediaURL,
+                renderedMediaURL: resolved.renderedMediaURL
             )
         }
 
@@ -195,11 +196,12 @@ extension PlaybackCoordinator {
     }
 
     func refreshManagedTrackMetadata(trackID: UUID) async {
-        guard state.queue?.source != .externalFiles else {
+        guard state.queue?.source != .externalFiles,
+              var refreshed = try? await resolver.resolve(trackIDs: [trackID]).first else {
             return
         }
-        guard let refreshed = await (try? resolver.resolve(trackIDs: [trackID]))?.first else {
-            return
+        if let current = resolvedTracks[trackID], current.mediaURL == refreshed.mediaURL {
+            refreshed.renderedMediaURL = current.renderedMediaURL
         }
         resolvedTracks[trackID] = refreshed
         guard state.currentTrack?.id == trackID else {

@@ -63,7 +63,10 @@ extension ProductionNowPlayingView {
                         isPresented: $isAudioDetailsPresented,
                         arrowEdge: .bottom
                     ) {
-                        AudioDetailsPopover(presentation: presentation)
+                        AudioDetailsPopover(
+                            presentation: presentation,
+                            analysis: model.playbackCoordinator?.currentAudioAnalysis
+                        )
                     }
                 }
 

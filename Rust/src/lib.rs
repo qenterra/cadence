@@ -1,3 +1,6 @@
+mod audio_analysis;
+mod audio_decode;
+mod audio_tags;
 mod bass;
 mod flac;
 mod integrity;
@@ -279,7 +282,7 @@ mod tests {
             )
         };
         assert_eq!(&order[result[0].start..result[0].end], [1]);
-        assert_eq!(&order[result[1].start..result[1].end], []);
+        assert!(order[result[1].start..result[1].end].is_empty());
         assert_eq!(&order[result[2].start..result[2].end], [0, 2]);
     }
 }

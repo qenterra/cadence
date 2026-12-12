@@ -71,6 +71,7 @@ extension CadenceAppModel {
         await loadPersistedSmartCollections()
         await librarySession.store.loadPlaylists()
         await runConfiguredLibraryMaintenance()
+        librarySession.store.warmAcousticFingerprintCatalog()
     }
 
     func runConfiguredLibraryMaintenance(

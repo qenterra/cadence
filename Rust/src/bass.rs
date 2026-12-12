@@ -53,7 +53,28 @@ pub struct CadenceBassFilter {
 }
 
 impl CadenceBassFilter {
-    fn level(&mut self, rms: f32, frames: usize) -> f32 {
+    pub(crate) fn new(rate: f64, channels: usize) -> Self {
+        Self {
+            filters: (0..channels)
+                .map(|_| {
+                    (
+                        Biquad::new(rate, 32.0, true),
+                        Biquad::new(rate, 160.0, false),
+                    )
+                })
+                .collect(),
+            rate,
+            reference: None,
+            envelope: 0.0,
+        }
+    }
+
+    pub(crate) fn energy(&mut self, channel: usize, input: f32) -> f32 {
+        let (high_pass, low_pass) = &mut self.filters[channel];
+        low_pass.sample(high_pass.sample(input)).powi(2)
+    }
+
+    pub(crate) fn level(&mut self, rms: f32, frames: usize) -> f32 {
         let mut normalized = 0.0;
         if rms.is_finite() && rms > 0.002 {
             let reference = if let Some(previous) = self.reference {
@@ -81,20 +102,7 @@ pub extern "C" fn cadence_bass_create(rate: f64, channels: usize) -> *mut Cadenc
     if !(1..=64).contains(&channels) || !rate.is_finite() || rate <= 0.0 {
         return ptr::null_mut();
     }
-    let rate = rate.max(1.0);
-    Box::into_raw(Box::new(CadenceBassFilter {
-        filters: (0..channels)
-            .map(|_| {
-                (
-                    Biquad::new(rate, 32.0, true),
-                    Biquad::new(rate, 160.0, false),
-                )
-            })
-            .collect(),
-        rate,
-        reference: None,
-        envelope: 0.0,
-    }))
+    Box::into_raw(Box::new(CadenceBassFilter::new(rate.max(1.0), channels)))
 }
 
 /// # Safety

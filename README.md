@@ -77,7 +77,7 @@ synthetic; the capture process cannot open the developer's music library.
 ### Managed local library
 
 - Import individual audio files, folders, or Finder drops.
-- Review duplicates before Cadence copies anything.
+- Review possible duplicates by metadata or acoustic fingerprint before importing.
 - Preserve original files and store managed media under stable track IDs.
 - Link a same-folder `.lrc` file when its normalized basename matches the audio
   file.
@@ -87,11 +87,11 @@ synthetic; the capture process cannot open the developer's music library.
 
 ### Native playback
 
-- Open registered AAC, AIFF, FLAC, M4A, MP3, and WAV files from Finder in a
-  temporary queue without importing or scanning nearby folders.
+- Open AAC, AIFF, FLAC, M4A, MP3, Ogg Vorbis, Ogg Opus, WAV, and supported
+  WavPack files from Finder in a temporary queue.
 - Choose **Add to Library…** to send only the current external file through the
   normal scan and duplicate-review flow.
-- Play supported lossless stereo through an `AVAudioEngine` PCM path.
+- Play supported mono and stereo audio through an `AVAudioEngine` PCM path.
 - Use an `AVPlayer`-backed path for AirPlay, multichannel or Dolby Atmos audio,
   and compatible formats that do not use the PCM path.
 - Control playback from the app, media keys, Control Center, queue, and Now
@@ -99,12 +99,11 @@ synthetic; the capture process cannot open the developer's music library.
 - Play, pause, seek, skip, adjust volume, shuffle only the upcoming items, and
   cycle repeat off, repeat all, or repeat one.
 - Reorder or remove upcoming items without rewriting playback history.
-- Inspect the source format, sample rate, channel count, selected backend, and
-  output route.
+- Inspect the source format, output route, waveform, integrated loudness, and true peak.
 - Adjust the ten-band equalizer in Settings > Playback or choose headphone
   correction with built-in AutoEq presets and Equalizer APO preset import.
   Both modes apply to PCM playback.
-- Optionally apply Track ReplayGain when a file provides it. Crossfade is
+- Optionally normalize volume using ReplayGain or measured loudness. Crossfade is
   limited to compatible tracks during normal queue advancement. With crossfade
   off, compatible PCM tracks with matching sample rate and channel count can
   transition gaplessly.
@@ -147,7 +146,7 @@ developer identity. Install the release from the DMG or ZIP linked above.
 
 - Apple silicon Mac with macOS 26 or later.
 - For source builds: Xcode 27 or later with a compatible macOS SDK, Homebrew,
-  Git, and Rust 1.88 or later (installed by `brew bundle`).
+  Git, and Rust 1.97.1 or later (installed by `brew bundle`).
 
 ### Build from source
 

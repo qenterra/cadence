@@ -36,6 +36,17 @@ actor ManagedLibraryImportDestination {
         guard let repository else {
             return .empty
         }
-        return try await repository.importDuplicateEvidence(probes: probes)
+        var evidence = try await repository.importDuplicateEvidence(probes: probes)
+        var matches: [String: [String]] = [:]
+        for probe in probes where !evidence.exactHashes.contains(probe.contentHash) {
+            try Task.checkCancellation()
+            let candidates = await AudioFeatureCache.shared.acousticCandidates(for: probe)
+            if !candidates.isEmpty { matches[probe.contentHash] = candidates }
+        }
+        let committed = try await repository.committedHashes(in: Array(Set(matches.values.joined())))
+        evidence.acousticHashes = Set(matches.compactMap { hash, candidates in
+            candidates.contains(where: committed.contains) ? hash : nil
+        })
+        return evidence
     }
 }

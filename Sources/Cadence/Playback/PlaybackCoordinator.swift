@@ -97,6 +97,10 @@ final class PlaybackCoordinator {
     var bassPresentationIsActive = false
     @ObservationIgnored
     var bassEnvelopeCache = PlaybackBassEnvelopeCache(capacity: 8)
+    var currentAudioAnalysis: AudioFeatureAnalysis?
+    @ObservationIgnored var audioAnalysisTrackID: UUID?
+    @ObservationIgnored var audioAnalysisWorker: Task<AudioFeatureAnalysis?, Never>?
+    @ObservationIgnored var audioAnalysisPartialBass: PlaybackBassEnvelope?
     let bassEnvelopeLoader: PlaybackBassEnvelopeLoading
     let usesProgressiveBassAnalysis: Bool
     var repeatMode: RepeatMode = .off
@@ -313,6 +317,7 @@ final class PlaybackCoordinator {
             transport: .idle
         )
         invalidateBassState()
+        invalidateAudioFeatureAnalysis()
         backends.values.forEach { $0.stop() }
         loadGeneration += 1
         routeGeneration += 1
@@ -339,6 +344,7 @@ final class PlaybackCoordinator {
     }
 
     func shutdown() {
+        invalidateAudioFeatureAnalysis()
         state.currentTime = presentationTime()
         persistPlaybackSession()
         audioRouteProvider.stopMonitoring()

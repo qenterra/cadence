@@ -30,20 +30,32 @@ enum PlaybackRoutingPolicy {
         guard track.channelCount == 1 || track.channelCount == 2 else {
             return false
         }
-        return [
+        return isAppleCompressedAudio(track) || [
             "aif",
             "aiff",
             "alac",
             "flac",
             "lpcm",
+            "opus",
             "pcm",
+            "vorbis",
             "wav",
+            "wavpack",
         ].contains(track.codec.lowercased())
             || [
                 "aif",
                 "aiff",
                 "flac",
+                "oga",
+                "ogg",
+                "opus",
                 "wav",
+                "wv",
             ].contains(track.container.lowercased())
+    }
+
+    static func isAppleCompressedAudio(_ track: PlaybackTrack) -> Bool {
+        [".mp3", "mp3", "aac", "aach", "aacl", "aace", "aacp"].contains(track.codec.lowercased())
+            || ["aac", "mp3"].contains(track.container.lowercased())
     }
 }

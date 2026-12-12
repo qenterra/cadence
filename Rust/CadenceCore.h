@@ -174,4 +174,27 @@ uint8_t cadence_rewrite_flac(const char *original, const char *temporary,
 
 // Output holds up to five triples of normalized RGB channels.
 size_t cadence_palette(const uint8_t *rgba, size_t count, double *rgb);
+
+typedef struct {
+    uint8_t *json;
+    size_t json_count;
+    uint8_t *artwork;
+    size_t artwork_count;
+} CadenceAudioProbe;
+
+typedef bool (*CadenceAudioCancel)(void);
+bool cadence_probe_audio(const char *source, bool properties, bool cover, CadenceAudioProbe *output);
+bool cadence_render_pcm(const char *source, const char *target, CadenceAudioCancel cancel);
+
+typedef struct CadenceAudioAnalysis CadenceAudioAnalysis;
+CadenceAudioAnalysis *cadence_analysis_create(uint32_t rate, size_t channels, uint64_t frames, bool fingerprint_only);
+void cadence_analysis_add(CadenceAudioAnalysis *state, const void *buffers, size_t frames);
+uint8_t *cadence_analysis_finish(CadenceAudioAnalysis *state, size_t *count);
+void cadence_analysis_free(CadenceAudioAnalysis *state);
+uint8_t *cadence_analysis_file(const char *path, double duration, bool fingerprint_only,
+                              size_t *count, CadenceAudioCancel cancel);
+bool cadence_fingerprints_match(const uint32_t *first, size_t first_count,
+                                const uint32_t *second, size_t second_count);
+size_t cadence_analysis_bass_count(const CadenceAudioAnalysis *state);
+double cadence_analysis_copy_bass(const CadenceAudioAnalysis *state, float *output, size_t count);
 #endif

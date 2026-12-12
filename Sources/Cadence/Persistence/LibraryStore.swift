@@ -25,6 +25,7 @@ final class LibraryStore {
     var isLoadingNextTags = false
     @ObservationIgnored var catalogSearchTypingTask: Task<Void, Never>?
     @ObservationIgnored var catalogIndexWarmup: Task<Void, Error>?
+    @ObservationIgnored var fingerprintBackfill: Task<Void, Error>?
     @ObservationIgnored var catalogSubstringIndex: CatalogSubstringIndex?
     var catalogSearchGeneration = 0
     @ObservationIgnored var playbackQueueProjectionGeneration = 0

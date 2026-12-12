@@ -96,8 +96,8 @@ struct SettingsPlaybackView: View {
             Text(
                 """
                 Restored queues open paused. Crossfade works between tracks \
-                played in order. Normalization uses ReplayGain when the file \
-                provides it.
+                played in order. Normalization uses ReplayGain or measured \
+                loudness.
                 """
             )
             .font(.caption)

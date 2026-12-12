@@ -26,8 +26,7 @@ enum LibraryProjectionFactory {
                 sourceMetadata: track.sourceMetadata
             ),
             customArtworkID: track.customArtworkID,
-            artworkID:
-            track.customArtworkID ?? track.album?.customArtworkID,
+            artworkID: track.customArtworkID ?? track.album?.customArtworkID,
             relativeMediaPath: track.relativeMediaPath,
             lastPlayedAt: track.lastPlayedAt,
             hasSynchronizedLyrics: track.lyrics?.parsingStatus == .valid
@@ -113,7 +112,8 @@ enum LibraryProjectionFactory {
             replayGainTrackPeak: track.replayGainTrackPeak,
             year: track.album?.year,
             discNumber: track.discNumber,
-            trackNumber: track.trackNumber
+            trackNumber: track.trackNumber,
+            contentHash: track.contentHash
         )
     }
 }

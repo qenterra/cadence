@@ -9,7 +9,7 @@ if [[ "${ARCHS:?}" != arm64 ]]; then
     echo "error: Cadence's Rust library requires the supported arm64 macOS target." >&2
     exit 1
 fi
-cargo build --locked --offline --release --manifest-path "$manifest" \
+cargo build --locked --release --manifest-path "$manifest" \
     --target aarch64-apple-darwin --target-dir "$output/cadence-rust"
 archive="$output/cadence-rust/aarch64-apple-darwin/release/libcadence_core.a"
 if ! cmp -s "$archive" "$output/libcadence_core.a"; then

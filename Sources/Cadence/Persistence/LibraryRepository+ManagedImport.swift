@@ -277,7 +277,9 @@ extension LibraryRepository {
             trackNumber: entry.metadata.trackNumber,
             discNumber: entry.metadata.discNumber,
             spatialFormat: entry.metadata.spatialFormat,
-            sourceMetadata: encodedSourceMetadata(entry.metadata)
+            sourceMetadata: encodedSourceMetadata(entry.metadata),
+            replayGainTrackGain: entry.metadata.sourceMetadata?.replayGainTrackGain,
+            replayGainTrackPeak: entry.metadata.sourceMetadata?.replayGainTrackPeak
         )
     }
 

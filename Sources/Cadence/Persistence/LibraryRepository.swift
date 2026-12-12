@@ -145,7 +145,7 @@ actor LibraryRepository {
         )
     }
 
-    private func committedHashes(
+    func committedHashes(
         in hashes: [String]
     ) throws -> Set<String> {
         var matches: Set<String> = []

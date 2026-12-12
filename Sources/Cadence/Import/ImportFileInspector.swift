@@ -62,12 +62,13 @@ struct ImportFileInspector: ImportFileInspecting {
         try Task.checkCancellation()
 
         do {
-            let attributes = try FileManager.default.attributesOfItem(
-                atPath: audio.url.path
+            let stamp = try AudioFileStamp(url: audio.url)
+            let inspection = try await inspection(url: audio.url, stamp: stamp)
+            let metadata = inspection.metadata
+            let fingerprint = try await AudioFeatureAnalyzer.fingerprint(
+                url: audio.url, hash: inspection.sha256, duration: metadata.duration, stamp: stamp
             )
-            let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-            let metadata = try await metadataReader.read(url: audio.url)
-            let contentHash = try await hasher.sha256(of: audio.url)
+            guard try AudioFileStamp(url: audio.url) == stamp else { throw CocoaError(.fileReadCorruptFile) }
             let lyrics = lyricsInspection(
                 sidecar: sidecar,
                 embedded: metadata.embeddedLyrics
@@ -75,11 +76,12 @@ struct ImportFileInspector: ImportFileInspecting {
 
             return ImportInspectionDraft(
                 sourceFile: audio,
-                sizeInBytes: size,
+                sizeInBytes: stamp.size,
                 metadata: metadata,
-                contentHash: contentHash,
+                contentHash: inspection.sha256,
                 lyrics: lyrics,
-                failure: nil
+                failure: nil,
+                fingerprint: fingerprint
             )
         } catch is CancellationError {
             throw CancellationError()
@@ -93,6 +95,17 @@ struct ImportFileInspector: ImportFileInspecting {
                 failure: .unreadableSource(error.localizedDescription)
             )
         }
+    }
+
+    private func inspection(url: URL, stamp: AudioFileStamp) async throws -> CachedAudioInspection {
+        let cache = AudioFeatureCache.shared
+        if let inspection = await cache.inspection(for: stamp) { return inspection }
+        async let metadata = metadataReader.read(url: url)
+        async let contentHash = hasher.sha256(of: url)
+        let result = try await CachedAudioInspection(sha256: contentHash, metadata: metadata)
+        guard try AudioFileStamp(url: url) == stamp else { throw CocoaError(.fileReadCorruptFile) }
+        await cache.save(result, for: stamp)
+        return result
     }
 
     private func lyricsInspection(

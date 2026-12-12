@@ -15,12 +15,23 @@ enum SupportedAudioFormat: String, CaseIterable, Codable, Sendable {
     case flac
     case m4a
     case mp3
+    case oga
+    case ogg
+    case opus
     case wav
+    case wv
 
     static let supportedPathExtensions = Set(allCases.map(\.rawValue))
 
     init?(pathExtension: String) {
         self.init(rawValue: pathExtension.lowercased())
+    }
+
+    var usesExtendedDecoder: Bool {
+        switch self {
+        case .oga, .ogg, .opus, .wv: true
+        default: false
+        }
     }
 }
 

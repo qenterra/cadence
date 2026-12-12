@@ -114,13 +114,14 @@ enum ImportCandidateClassification: Hashable, Sendable {
     case ready
     case exactDuplicate
     case possibleDuplicate
+    case acousticDuplicate
     case issue(ImportPreviewIssue)
 
     var reviewCategory: ImportReviewCategory {
         switch self {
         case .ready:
             .ready
-        case .exactDuplicate, .possibleDuplicate:
+        case .exactDuplicate, .possibleDuplicate, .acousticDuplicate:
             .duplicates
         case .issue:
             .issues
@@ -129,7 +130,7 @@ enum ImportCandidateClassification: Hashable, Sendable {
 
     var isEligible: Bool {
         switch self {
-        case .ready, .possibleDuplicate:
+        case .ready, .possibleDuplicate, .acousticDuplicate:
             true
         case .exactDuplicate:
             false
@@ -150,6 +151,8 @@ enum ImportCandidateClassification: Hashable, Sendable {
             String(localized: "Already in Library")
         case .possibleDuplicate:
             String(localized: "Possible Duplicate")
+        case .acousticDuplicate:
+            String(localized: "Matching Audio")
         case let .issue(issue):
             issue.title
         }
@@ -163,6 +166,8 @@ enum ImportCandidateClassification: Hashable, Sendable {
             "equal"
         case .possibleDuplicate:
             "rectangle.on.rectangle"
+        case .acousticDuplicate:
+            "waveform"
         case let .issue(issue):
             issue.blocksAudio
                 ? "exclamationmark.triangle"

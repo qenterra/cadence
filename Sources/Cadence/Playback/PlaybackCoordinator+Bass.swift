@@ -224,6 +224,7 @@ extension PlaybackCoordinator {
             return
         }
         bassPresentationIsActive = true
+        startAudioFeatureAnalysis(for: resolved)
         guard backend.bassLevelProvider == nil else {
             return
         }
@@ -231,6 +232,7 @@ extension PlaybackCoordinator {
         let mediaIdentity = PlaybackBassMediaIdentity(resolved: resolved)
         let cached = bassEnvelopeCache.value(for: mediaIdentity)
         let time = state.currentTime
+        if usesProgressiveBassAnalysis, analyzedBassLevel(at: time) != nil { return }
         if let cached {
             bassEnvelope = cached
             bassEnvelopeTrackID = resolved.track.id
@@ -244,7 +246,7 @@ extension PlaybackCoordinator {
         let backendKind = backend.kind
         let intendedTransport = state.transport
         let loader = bassEnvelopeLoader
-        let url = resolved.mediaURL
+        let url = resolved.playbackURL
         let progressive = usesProgressiveBassAnalysis
         let (updates, continuation) = AsyncStream<PlaybackBassPreview>.makeStream(bufferingPolicy: .bufferingNewest(2))
         let worker = Task.detached(priority: .utility) {
@@ -254,12 +256,7 @@ extension PlaybackCoordinator {
                 if let preview = try? RustBassEnvelope.preview(url: url, around: time), !Task.isCancelled {
                     continuation.yield(preview)
                 }
-                if let cached { return cached }
-                if let full = try? RustBassEnvelope.analyze(url: url, onProgress: { continuation.yield($0) }) {
-                    return full
-                }
-                guard !Task.isCancelled else { return nil }
-                return try? PlaybackBassEnvelopeAnalyzer.analyze(url: url)
+                return cached
             }
             return await loader(url)
         }
@@ -329,10 +326,11 @@ extension PlaybackCoordinator {
             let level = provider.currentBassLevel()
             return level.isFinite ? min(max(level, 0), 1) : 0
         }
+        let time = presentationTime()
+        if let level = analyzedBassLevel(at: time) { return level }
         guard bassEnvelopeTrackID == state.currentTrack?.id else {
             return 0
         }
-        let time = presentationTime()
         if let bassEnvelope, time * bassEnvelope.samplesPerSecond <= Double(bassEnvelope.levels.count - 1) {
             return bassEnvelope.level(at: time)
         }

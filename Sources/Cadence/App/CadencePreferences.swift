@@ -100,7 +100,7 @@ enum VolumeNormalizationMode: String, CaseIterable, Codable, Identifiable,
     var title: String {
         switch self {
         case .off: String(localized: "Off")
-        case .track: String(localized: "Track ReplayGain")
+        case .track: String(localized: "Track normalization")
         }
     }
 }

@@ -67,7 +67,11 @@ targets:
               - flac
               - m4a
               - mp3
+              - oga
+              - ogg
+              - opus
               - wav
+              - wv
             CFBundleTypeName: Supported Audio
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate

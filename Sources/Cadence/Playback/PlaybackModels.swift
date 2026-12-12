@@ -94,6 +94,14 @@ struct PlaybackFailure: Equatable, Error, LocalizedError, Sendable {
 struct ResolvedPlaybackTrack: Hashable, Sendable {
     let track: PlaybackTrack
     let mediaURL: URL
+    var renderedMediaURL: URL?
+
+    var playbackURL: URL { renderedMediaURL ?? mediaURL }
+
+    var needsAudioRendering: Bool {
+        renderedMediaURL == nil
+            && SupportedAudioFormat(pathExtension: mediaURL.pathExtension)?.usesExtendedDecoder == true
+    }
 }
 
 extension PlaybackTrack {
@@ -120,7 +128,8 @@ extension PlaybackTrack {
             replayGainTrackPeak: replayGainTrackPeak,
             year: year,
             discNumber: discNumber,
-            trackNumber: trackNumber
+            trackNumber: trackNumber,
+            contentHash: contentHash
         )
     }
 }

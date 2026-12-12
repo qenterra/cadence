@@ -1,6 +1,66 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ LUFS" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ LUFS"
+          }
+        }
+      }
+    },
+    "%@ dBTP" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ дБTP"
+          }
+        }
+      }
+    },
+    "Matching Audio" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Совпадение по звуку"
+          }
+        }
+      }
+    },
+    "Restored queues open paused. Crossfade works between tracks played in order. Normalization uses ReplayGain or measured loudness." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Восстановленная очередь открывается на паузе. Плавный переход работает между треками, воспроизводимыми по порядку. Нормализация использует ReplayGain или измеренную громкость."
+          }
+        }
+      }
+    },
+    "Track normalization" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нормализация трека"
+          }
+        }
+      }
+    },
+    "Waveform" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Форма волны"
+          }
+        }
+      }
+    },
     "%@ Hz" : {
       "localizations" : {
         "ru" : {
@@ -6775,16 +6835,6 @@
         }
       }
     },
-    "Restored queues open paused. Crossfade works between tracks played in order. Normalization uses ReplayGain when the file provides it." : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Восстановленная очередь открывается на паузе. Кроссфейд работает между треками, воспроизводимыми по порядку. Нормализация использует ReplayGain, если он есть в файле."
-          }
-        }
-      }
-    },
     "Restores the default columns, sorting, density, and artwork layout in every track list." : {
       "extractionState" : "stale",
       "localizations" : {
@@ -8492,6 +8542,7 @@
       }
     },
     "Track ReplayGain" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {

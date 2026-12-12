@@ -7,6 +7,8 @@ extension LibraryStore {
         catalogSearchTypingTask = nil
         catalogIndexWarmup?.cancel()
         catalogIndexWarmup = nil
+        fingerprintBackfill?.cancel()
+        fingerprintBackfill = nil
         hasPublishedInitialCatalog = false
         favoriteTrackPageGeneration &+= 1
         isReplacingFavoriteTrackPage = false

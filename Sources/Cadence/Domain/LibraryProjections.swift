@@ -320,6 +320,7 @@ struct PlaybackTrack: Identifiable, Hashable, Sendable {
     let artworkID: UUID?
     let replayGainTrackGain: Double?
     let replayGainTrackPeak: Double?
+    let contentHash: String?
 
     init(
         id: UUID,
@@ -343,7 +344,8 @@ struct PlaybackTrack: Identifiable, Hashable, Sendable {
         replayGainTrackPeak: Double?,
         year: Int? = nil,
         discNumber: Int? = nil,
-        trackNumber: Int? = nil
+        trackNumber: Int? = nil,
+        contentHash: String? = nil
     ) {
         self.id = id
         self.title = title
@@ -367,5 +369,6 @@ struct PlaybackTrack: Identifiable, Hashable, Sendable {
         self.artworkID = artworkID
         self.replayGainTrackGain = replayGainTrackGain
         self.replayGainTrackPeak = replayGainTrackPeak
+        self.contentHash = contentHash
     }
 }

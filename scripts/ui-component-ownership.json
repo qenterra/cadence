@@ -5277,7 +5277,7 @@
       "line": 4,
       "classification": "cadence-adapter",
       "resolution": "cadence-owned",
-      "ownershipReason": "AudioDetailsPopover maps Cadence-owned presentation into AudioDetailsView; the package retains reusable presentation.",
+      "ownershipReason": "AudioDetailsPopover maps Cadence-owned analysis and presentation into AudioDetailsView; the package retains reusable presentation.",
       "sharedTarget": {
         "componentID": "audio-details-view",
         "deliveryProduct": "QenTerraMediaComponents",
@@ -5287,6 +5287,10 @@
       "consumers": [],
       "dependencies": {
         "data": [
+          {
+            "symbol": "analysis",
+            "role": "data"
+          },
           {
             "symbol": "presentation",
             "role": "data"

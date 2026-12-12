@@ -34,10 +34,12 @@ extension PlaybackCoordinator {
     func normalizationGain(
         for track: PlaybackTrack
     ) -> Float {
-        PlaybackNormalization.gain(
+        let measured = audioAnalysisTrackID == track.id ? currentAudioAnalysis : nil
+        let measuredGain = measured?.loudnessLufs.map { -18 - $0 }
+        return PlaybackNormalization.gain(
             mode: CadencePreferences.volumeNormalization(in: preferences),
-            trackGainDecibels: track.replayGainTrackGain,
-            trackPeak: track.replayGainTrackPeak
+            trackGainDecibels: track.replayGainTrackGain ?? measuredGain,
+            trackPeak: track.replayGainTrackPeak ?? measured?.truePeak
         )
     }
 

@@ -193,7 +193,7 @@ extension PCMPlaybackBackend {
         _ resolved: ResolvedPlaybackTrack,
         startTime: TimeInterval
     ) throws -> ScheduledPCMItem {
-        let file = try AVAudioFile(forReading: resolved.mediaURL)
+        let file = try AVAudioFile(forReading: resolved.playbackURL)
         guard file.length > 0 else {
             throw PlaybackFailure(
                 trackID: resolved.track.id,

@@ -174,8 +174,8 @@ final class ExternalAudioSession {
             relativeMediaPath: url.path,
             lyricRelativePath: nil,
             artworkID: artwork?.id,
-            replayGainTrackGain: nil,
-            replayGainTrackPeak: nil,
+            replayGainTrackGain: metadata.sourceMetadata?.replayGainTrackGain,
+            replayGainTrackPeak: metadata.sourceMetadata?.replayGainTrackPeak,
             year: metadata.year,
             discNumber: metadata.discNumber,
             trackNumber: metadata.trackNumber
