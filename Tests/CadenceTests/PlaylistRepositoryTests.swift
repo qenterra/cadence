@@ -1,9 +1,33 @@
 @testable import Cadence
 import Foundation
 import SwiftData
+import Synchronization
 import Testing
 
 struct PlaylistRepositoryTests {
+    @Test("Reapplying the current order does not save the catalog")
+    func unchangedPlaylistOrderDoesNotSave() async throws {
+        let container = try makeContainer(titles: ["First", "Second"])
+        let repository = LibraryRepository(modelContainer: container)
+        let trackIDs = try await repository.tracksPage().items.map(\.id)
+        let playlist = try await repository.createPlaylist(name: "Same order")
+        try await repository.addToPlaylist(playlistID: playlist.id, trackIDs: trackIDs)
+
+        let saves = Mutex(0)
+        let observer = NotificationCenter.default.addObserver(
+            forName: ModelContext.didSave, object: nil, queue: nil
+        ) { notification in
+            guard let context = notification.object as? ModelContext, context.container === container else { return }
+            saves.withLock { $0 += 1 }
+        }
+        defer { NotificationCenter.default.removeObserver(observer) }
+
+        try await repository.reorderPlaylist(playlistID: playlist.id, orderedTrackIDs: trackIDs)
+        #expect(saves.withLock { $0 } == 0)
+        try await repository.reorderPlaylist(playlistID: playlist.id, orderedTrackIDs: Array(trackIDs.reversed()))
+        #expect(saves.withLock { $0 } == 1)
+    }
+
     @Test("Playlist creation starts without an app-supplied name")
     func playlistCreationStartsBlank() {
         #expect(PlaylistNameOperation.create.initialName.isEmpty)

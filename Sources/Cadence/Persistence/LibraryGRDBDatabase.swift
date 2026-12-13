@@ -56,6 +56,16 @@ struct LibraryGRDBDatabase: Sendable {
             INSERT INTO cadence_catalog (store_identifier, format_version) VALUES (?, ?);
             """, arguments: [UUID().uuidString, Self.version])
         }
+        migrator.registerMigration("catalog-duration-order") { db in
+            let duration = LibraryGRDBQuery.column("duration")
+            let identity = LibraryGRDBQuery.column("sortIdentity")
+            try db.execute(sql: """
+            CREATE INDEX cadence_duration_order ON cadence_records (entity, \(duration) ASC, \(identity) ASC)
+                WHERE entity = 'TrackRecord';
+            CREATE INDEX cadence_duration_desc_order ON cadence_records (entity, \(duration) DESC, \(identity) ASC)
+                WHERE entity = 'TrackRecord';
+            """)
+        }
         try migrator.migrate(writer)
         identifier = try writer.read { db in
             guard let row = try Row.fetchOne(db, sql: "SELECT * FROM cadence_catalog"),
@@ -81,10 +91,12 @@ struct LibraryGRDBDatabase: Sendable {
         let payload: String
 
         func write(in db: Database) throws {
-            try db.execute(sql: """
+            let statement = try db.cachedStatement(sql: """
             INSERT INTO cadence_records (entity, identifier, payload) VALUES (?, ?, ?)
             ON CONFLICT (entity, identifier) DO UPDATE SET payload = excluded.payload
-            """, arguments: [entity, identifier, payload])
+            WHERE cadence_records.payload IS NOT excluded.payload
+            """)
+            try statement.execute(arguments: [entity, identifier, payload])
         }
     }
 }

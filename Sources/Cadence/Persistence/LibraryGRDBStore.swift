@@ -84,12 +84,10 @@ final class LibraryGRDBStore: DataStore, Sendable {
         }
         try storage.writer.write { db in
             let encoder = Self.encoder()
+            let delete = try db.cachedStatement(sql: "DELETE FROM cadence_records WHERE entity = ? AND identifier = ?")
             for deleted in request.deleted {
                 let key = deleted.persistentIdentifier
-                try db.execute(
-                    sql: "DELETE FROM cadence_records WHERE entity = ? AND identifier = ?",
-                    arguments: [key.entityName, encoder.encode(key)]
-                )
+                try delete.execute(arguments: [key.entityName, encoder.encode(key)])
             }
             for snapshot in saved {
                 try Self.record(for: snapshot, using: encoder).write(in: db)

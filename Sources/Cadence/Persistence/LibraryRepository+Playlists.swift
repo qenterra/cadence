@@ -156,6 +156,7 @@ extension LibraryRepository {
                 ]
             )
         )
+        guard !records.isEmpty else { return [] }
         let entries = try modelContext.fetch(
             FetchDescriptor<PlaylistEntryRecord>()
         )
@@ -350,7 +351,7 @@ extension LibraryRepository {
             $0.playlistID == playlistID
         }
         let entries = try modelContext.fetch(
-            FetchDescriptor(predicate: predicate)
+            FetchDescriptor(predicate: predicate, sortBy: [SortDescriptor(\.position), SortDescriptor(\.id)])
         )
         let entriesByTrackID = Dictionary(
             uniqueKeysWithValues: entries.map { ($0.trackID, $0) }
@@ -360,13 +361,14 @@ extension LibraryRepository {
             entriesByTrackID[$0] != nil && seen.insert($0).inserted
         }
         let remainder = entries
-            .sorted { $0.position < $1.position }
             .map(\.trackID)
             .filter { seen.insert($0).inserted }
         for (position, trackID) in (requested + remainder).enumerated() {
-            entriesByTrackID[trackID]?.position = position
+            if let entry = entriesByTrackID[trackID], entry.position != position {
+                entry.position = position
+            }
         }
-        try modelContext.save()
+        if modelContext.hasChanges { try modelContext.save() }
     }
 
     func playlistTrackIDs(
@@ -447,13 +449,13 @@ private extension LibraryRepository {
         let entries = try modelContext.fetch(
             FetchDescriptor(
                 predicate: predicate,
-                sortBy: [SortDescriptor(\.position)]
+                sortBy: [SortDescriptor(\.position), SortDescriptor(\.id)]
             )
         )
-        for (position, entry) in entries.enumerated() {
+        for (position, entry) in entries.enumerated() where entry.position != position {
             entry.position = position
         }
-        try modelContext.save()
+        if modelContext.hasChanges { try modelContext.save() }
     }
 
     func validatedPlaylistName(
