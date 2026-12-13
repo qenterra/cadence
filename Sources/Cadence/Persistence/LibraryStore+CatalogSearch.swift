@@ -58,7 +58,13 @@ extension LibraryStore {
         cursor: LibraryPageCursor,
         generation: Int
     ) async throws {
-        if let page = try await catalogSubstringIndex?.search(repository: repository, query: query, limit: 40, group: group, after: cursor) {
+        if let page = try await catalogSubstringIndex?.search(
+            repository: repository,
+            query: query,
+            limit: LibraryRepository.maximumPageSize,
+            group: group,
+            after: cursor
+        ) {
             guard isCurrentCatalogSearch(query, generation: generation) else { return }
             switch group {
             case .tracks:
