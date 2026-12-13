@@ -18,8 +18,7 @@ extension CadenceAppModel {
                 let context = store.captureLibraryContext()
                 let entries = try await repository.libraryMediaEntries()
                 let paths = resolvedPlaylistPaths(entries, location: location)
-                let file = try PlaylistFile(data: Data(contentsOf: url))
-                let match = await PlaylistFileMatcher.shared.match(file, base: url.deletingLastPathComponent(), entries: entries, paths: paths)
+                let (file, match) = try await PlaylistFileMatcher.shared.match(url, entries: entries, paths: paths)
                 guard store.isCurrentLibraryContext(context) else { throw CancellationError() }
                 let missing = match.missing.count
                 guard !match.ids.isEmpty else {
@@ -85,28 +84,25 @@ private actor PlaylistFileMatcher {
     static let shared = PlaylistFileMatcher()
 
     func match(
-        _ file: PlaylistFile, base: URL, entries: [LibraryMediaEntry], paths: [UUID: URL]
-    ) async -> (ids: [UUID], missing: [String]) {
-        let byPath = Dictionary(grouping: paths.keys, by: { paths[$0]!.standardizedFileURL.path })
+        _ url: URL, entries: [LibraryMediaEntry], paths: [UUID: URL]
+    ) throws -> (PlaylistFile, (ids: [UUID], missing: [String])) {
+        let file = try PlaylistFile(url: url)
+        let base = url.deletingLastPathComponent()
+        let byPath = Dictionary(grouping: paths, by: { $0.value.standardizedFileURL.path })
         let byID = Dictionary(uniqueKeysWithValues: entries.map { ($0.id, $0) })
         let byHash = Dictionary(grouping: entries, by: \.contentHash)
         var matched: [UUID] = []
         var seen: Set<UUID> = []
         var missing: [String] = []
-        let hasher = ContentHasher()
         for item in file.entries {
-            if Task.isCancelled { break }
+            try Task.checkCancellation()
             let url = PlaylistFile.fileURL(for: item.path, relativeTo: base)
             let id: UUID? = if let stored = item.cadenceID, byID[stored] != nil {
                 stored
             } else if let hash = item.digest, let matches = byHash[hash], matches.count == 1 {
                 matches.first?.id
             } else if let url, let matches = byPath[url.path], matches.count == 1 {
-                matches.first
-            } else if let url, FileManager.default.isReadableFile(atPath: url.path),
-                      !CloudDriveAccess.contains(url.deletingLastPathComponent()),
-                      let hash = try? await hasher.sha256(of: url), let matches = byHash[hash], matches.count == 1 {
-                matches.first?.id
+                matches.first?.key
             } else {
                 nil
             }
@@ -116,6 +112,6 @@ private actor PlaylistFileMatcher {
                 missing.append(item.path)
             }
         }
-        return (matched, missing)
+        return (file, (matched, missing))
     }
 }

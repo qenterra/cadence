@@ -54,7 +54,7 @@ actor ManagedLyricsService {
         }
         let source: String
         do {
-            source = try String(contentsOf: url, encoding: .utf8)
+            source = try LineLevelLRC.read(url)
         } catch {
             throw ManagedLyricsServiceError.unreadableManagedLyrics
         }

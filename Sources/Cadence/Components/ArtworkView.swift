@@ -103,7 +103,7 @@ struct ArtworkImageCacheMetrics: Equatable, Sendable {
 
 enum ArtworkImageDecoder {
     static func image(for asset: ArtworkAsset) -> CGImage? {
-        ImageDataDecoder.image(from: asset.data, maximumPixelDimension: asset.variant.maximumPixelDimension)
+        ArtworkImageLimits.decode(from: asset.data, maximumPixelDimension: asset.variant.maximumPixelDimension)
     }
 
     static func decodedByteCost(of image: CGImage) -> Int {

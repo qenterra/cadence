@@ -107,7 +107,7 @@ struct ImportFileInspector: ImportFileInspecting {
             sidecar: sidecar,
             embedded: embedded
         ) { url in
-            try String(contentsOf: url, encoding: .utf8)
+            try LineLevelLRC.read(url)
         }
     }
 }

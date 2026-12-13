@@ -4,6 +4,18 @@ import Synchronization
 import Testing
 
 struct LibraryActivityTests {
+    @Test("Imported text must fit the configured read limit")
+    func boundsImportedText() throws {
+        let url = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? FileManager.default.removeItem(at: url) }
+        let data = Data("abcd".utf8)
+        try data.write(to: url)
+        #expect(try BoundedFileReader.read(url, maximumBytes: 4) == data)
+        #expect(throws: BoundedFileReader.ReadError.tooLarge) {
+            try BoundedFileReader.read(url, maximumBytes: 3)
+        }
+    }
+
     @Test("Switching off shuffle preserves history, removals and manually queued tracks")
     func preservesQueue() {
         let a = UUID()

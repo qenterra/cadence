@@ -3,6 +3,33 @@ import Foundation
 import ImageIO
 import QenTerraFoundation
 
+enum ArtworkImageLimits {
+    struct Properties {
+        let source: CGImageSource
+        let width: Int
+        let height: Int
+        let values: [CFString: Any]
+    }
+
+    static let maximumBytes = 32 * 1024 * 1024
+    private static let maximumPixels = 48_000_000
+
+    static func properties(of data: Data) -> Properties? {
+        guard !data.isEmpty, data.count <= maximumBytes,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let values = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = values[kCGImagePropertyPixelWidth] as? Int,
+              let height = values[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0, width <= maximumPixels / height else { return nil }
+        return Properties(source: source, width: width, height: height, values: values)
+    }
+
+    static func decode(from data: Data, maximumPixelDimension: Int?) -> CGImage? {
+        guard properties(of: data) != nil else { return nil }
+        return ImageDataDecoder.image(from: data, maximumPixelDimension: maximumPixelDimension)
+    }
+}
+
 private enum FLACArtworkReadError: LocalizedError {
     case invalidSignature
     case truncatedBlockHeader
@@ -45,32 +72,16 @@ extension MetadataReader {
     func artworkPayload(
         data: Data
     ) -> EmbeddedArtworkPayload? {
-        guard
-            let source = CGImageSourceCreateWithData(
-                data as CFData,
-                nil
-            ),
-            let properties = CGImageSourceCopyPropertiesAtIndex(
-                source,
-                0,
-                nil
-            ) as? [CFString: Any],
-            let width = properties[kCGImagePropertyPixelWidth] as? Int,
-            let height = properties[kCGImagePropertyPixelHeight] as? Int,
-            width > 0,
-            height > 0
-        else {
-            return nil
-        }
+        guard let image = ArtworkImageLimits.properties(of: data) else { return nil }
         let format = artworkFormat(
-            typeIdentifier: CGImageSourceGetType(source)
+            typeIdentifier: CGImageSourceGetType(image.source)
         )
         return EmbeddedArtworkPayload(
             metadata: EmbeddedArtworkMetadata(
                 contentHash: ContentHasher().sha256(of: data),
                 format: format,
-                pixelWidth: width,
-                pixelHeight: height
+                pixelWidth: image.width,
+                pixelHeight: image.height
             ),
             data: data
         )

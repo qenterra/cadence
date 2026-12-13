@@ -1,6 +1,46 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Album normalization" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нормализация громкости альбома"
+          }
+        }
+      }
+    },
+    "Album normalization uses the album’s ReplayGain tags when available." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "При нормализации громкости альбома используются его теги ReplayGain, если они есть."
+          }
+        }
+      }
+    },
+    "Choose a regular file." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите обычный файл."
+          }
+        }
+      }
+    },
+    "This file is too large to import." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файл слишком большой для импорта."
+          }
+        }
+      }
+    },
     "%lld files could not be indexed." : {
       "localizations" : {
         "ru" : {

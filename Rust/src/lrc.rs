@@ -40,12 +40,17 @@ fn timestamp(line: &[u8]) -> Option<(usize, f64, bool)> {
 }
 
 fn parse(input: &[u8]) -> Option<Vec<CadenceLyricLine>> {
+    const MAX_LINES: usize = 100_000;
+    const MAX_TIMESTAMPS_PER_LINE: usize = 128;
     if !input.is_ascii() || input.is_empty() {
         return None;
     }
     let mut result = Vec::new();
     let mut offset = 0;
     while offset < input.len() {
+        if result.len() >= MAX_LINES {
+            return None;
+        }
         let length = input[offset..]
             .iter()
             .position(|&byte| matches!(byte, b'\r' | b'\n'))
@@ -72,7 +77,10 @@ fn parse(input: &[u8]) -> Option<Vec<CadenceLyricLine>> {
             let start = result.len();
             let mut cursor = 0;
             while let Some((consumed, timestamp, valid)) = timestamp(&line[cursor..]) {
-                if !valid {
+                if !valid
+                    || result.len() >= MAX_LINES
+                    || result.len() - start >= MAX_TIMESTAMPS_PER_LINE
+                {
                     return None;
                 }
                 result.push(CadenceLyricLine {
@@ -122,7 +130,7 @@ pub unsafe extern "C" fn cadence_prepare_lrc(
     length: usize,
     count: *mut usize,
 ) -> *mut CadenceLyricLine {
-    if length == 0 {
+    if bytes.is_null() || count.is_null() || length == 0 || length > 1024 * 1024 {
         return ptr::null_mut();
     }
     let Some(lines) = parse(unsafe { slice::from_raw_parts(bytes, length) }) else {

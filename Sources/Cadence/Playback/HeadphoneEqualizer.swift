@@ -157,10 +157,12 @@ enum HeadphoneEQImport {
     static func read(url: URL) throws -> HeadphoneEQPreset {
         let accessing = url.startAccessingSecurityScopedResource()
         defer { if accessing { url.stopAccessingSecurityScopedResource() } }
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        let data = try handle.read(upToCount: maximumBytes + 1) ?? Data()
-        guard data.count <= maximumBytes else { throw HeadphoneEQImportError.tooLarge }
+        let data: Data
+        do {
+            data = try BoundedFileReader.read(url, maximumBytes: maximumBytes)
+        } catch BoundedFileReader.ReadError.tooLarge {
+            throw HeadphoneEQImportError.tooLarge
+        }
         guard let text = String(data: data, encoding: .utf8) else { throw HeadphoneEQImportError.invalidText }
         let filename = url.deletingPathExtension().lastPathComponent.trimmingCharacters(in: .whitespacesAndNewlines)
         return try parse(text, id: UUID().uuidString, name: String(filename.prefix(80)))

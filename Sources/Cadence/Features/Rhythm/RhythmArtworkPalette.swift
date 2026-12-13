@@ -1,6 +1,5 @@
 import CoreGraphics
 import Foundation
-import ImageIO
 
 actor RhythmArtworkPaletteCache {
     private struct Key: Hashable {
@@ -53,20 +52,10 @@ private enum RhythmArtworkPaletteExtractor {
     }
 
     private static func rgbaPixels(from data: Data) -> [UInt8]? {
-        guard
-            let source = CGImageSourceCreateWithData(data as CFData, nil),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else {
-            return nil
-        }
+        guard let image = ArtworkImageLimits.decode(from: data, maximumPixelDimension: 64) else { return nil }
 
-        let maximumDimension = 64
-        let scale = min(
-            1,
-            Double(maximumDimension) / Double(max(image.width, image.height))
-        )
-        let width = max(Int(Double(image.width) * scale), 1)
-        let height = max(Int(Double(image.height) * scale), 1)
+        let width = image.width
+        let height = image.height
         let bytesPerRow = width * 4
         var pixels = [UInt8](repeating: 0, count: height * bytesPerRow)
 

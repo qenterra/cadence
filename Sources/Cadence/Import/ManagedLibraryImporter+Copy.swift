@@ -192,7 +192,7 @@ private func copyLyricsIfValid(
         let sourceURL: URL?
         if let sourcePath = entry.sourceLyricPath {
             let url = URL(filePath: sourcePath)
-            source = try String(contentsOf: url, encoding: .utf8)
+            source = try LineLevelLRC.read(url)
             sourceURL = url
         } else if let embedded = entry.metadata.embeddedLyrics {
             source = embedded.text

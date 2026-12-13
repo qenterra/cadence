@@ -1,9 +1,14 @@
 import Foundation
 
 enum LineLevelLRC {
+    private static let maximumBytes = 1024 * 1024
+    private static let maximumLines = 100_000
+    private static let maximumTimestampsPerLine = 128
+
     enum Error: Swift.Error, Equatable {
         case malformedLine(Int)
         case emptyDocument
+        case documentTooLarge
     }
 
     static func parse(
@@ -34,6 +39,14 @@ enum LineLevelLRC {
 
     static func validate(_ source: String) throws {
         _ = try parseContent(source)
+    }
+
+    static func read(_ url: URL) throws -> String {
+        let data = try BoundedFileReader.read(url, maximumBytes: maximumBytes)
+        guard let source = String(data: data, encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        return source
     }
 
     private struct ParsedContent {
@@ -68,6 +81,7 @@ enum LineLevelLRC {
     private static func parseContent(
         _ source: String
     ) throws -> ParsedContent {
+        guard source.utf8.count <= maximumBytes else { throw Error.documentTooLarge }
         if let prepared = try preparedContent(source) {
             return prepared
         }
@@ -96,6 +110,7 @@ enum LineLevelLRC {
         var metadataLines: [String] = []
 
         for (index, substring) in sourceLines.enumerated() {
+            guard lines.count + metadataLines.count < maximumLines else { throw Error.documentTooLarge }
             let line = String(substring)
             if line.isEmpty {
                 lines.append(LyricLine(text: ""))
@@ -154,6 +169,11 @@ enum LineLevelLRC {
                     match: match,
                     source: remainder
                 )
+                guard timestamps.count < maximumTimestampsPerLine,
+                      lines.count + metadataLines.count + timestamps.count < maximumLines
+                else {
+                    throw Error.documentTooLarge
+                }
                 timestamps.append(
                     TimeInterval(minutes * 60 + seconds) + fraction
                 )
