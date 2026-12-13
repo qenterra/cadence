@@ -115,6 +115,8 @@ struct ImportInspectionService: Sendable {
             var nextIndex = 0
             var completedCount = 0
             var indexedDrafts: [Int: ImportInspectionDraft] = [:]
+            let clock = ContinuousClock()
+            var nextPublication = clock.now
 
             let initialTaskCount = min(
                 audioFiles.count,
@@ -135,14 +137,6 @@ struct ImportInspectionService: Sendable {
                 try Task.checkCancellation()
                 indexedDrafts[index] = draft
                 completedCount += 1
-                await progress(
-                    ImportInspectionProgress(
-                        phase: .scanning,
-                        completedCount: completedCount,
-                        totalCount: audioFiles.count
-                    )
-                )
-
                 if nextIndex < audioFiles.count {
                     addInspectionTask(
                         at: nextIndex,
@@ -152,6 +146,13 @@ struct ImportInspectionService: Sendable {
                         group: &group
                     )
                     nextIndex += 1
+                }
+                let now = clock.now
+                if now >= nextPublication || completedCount == audioFiles.count {
+                    nextPublication = now + .milliseconds(100)
+                    await progress(.init(
+                        phase: .scanning, completedCount: completedCount, totalCount: audioFiles.count
+                    ))
                 }
             }
 

@@ -63,7 +63,9 @@ struct ImportFileInspector: ImportFileInspecting {
 
         do {
             let stamp = try AudioFileStamp(url: audio.url)
-            let inspection = try await inspection(url: audio.url, stamp: stamp)
+            let inspection = try await AudioFeatureCache.inspect(
+                audio.url, stamp: stamp, reader: metadataReader, hasher: hasher
+            )
             let metadata = inspection.metadata
             let fingerprint = try await AudioFeatureAnalyzer.fingerprint(
                 url: audio.url, hash: inspection.sha256, duration: metadata.duration, stamp: stamp
@@ -95,17 +97,6 @@ struct ImportFileInspector: ImportFileInspecting {
                 failure: .unreadableSource(error.localizedDescription)
             )
         }
-    }
-
-    private func inspection(url: URL, stamp: AudioFileStamp) async throws -> CachedAudioInspection {
-        let cache = AudioFeatureCache.shared
-        if let inspection = await cache.inspection(for: stamp) { return inspection }
-        async let metadata = metadataReader.read(url: url)
-        async let contentHash = hasher.sha256(of: url)
-        let result = try await CachedAudioInspection(sha256: contentHash, metadata: metadata)
-        guard try AudioFileStamp(url: url) == stamp else { throw CocoaError(.fileReadCorruptFile) }
-        await cache.save(result, for: stamp)
-        return result
     }
 
     private func lyricsInspection(

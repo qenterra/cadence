@@ -1,5 +1,6 @@
 import Foundation
 import GRDB
+import QenTerraFoundation
 
 struct CachedAudioInspection: Codable, Equatable, Sendable {
     let sha256: String
@@ -9,12 +10,28 @@ struct CachedAudioInspection: Codable, Equatable, Sendable {
 actor AudioFeatureCache {
     static let shared = AudioFeatureCache()
     private var database: DatabaseQueue?
+    private static let inspectionVersion = "2:"
+
+    nonisolated static func inspect(
+        _ url: URL,
+        stamp: AudioFileStamp,
+        reader: MetadataReader = MetadataReader(),
+        hasher: ContentHasher = ContentHasher()
+    ) async throws -> CachedAudioInspection {
+        if let inspection = await shared.inspection(for: stamp) { return inspection }
+        async let metadata = reader.read(url: url)
+        async let hash = hasher.sha256(of: url)
+        let inspection = try await CachedAudioInspection(sha256: hash, metadata: metadata)
+        guard try AudioFileStamp(url: url) == stamp else { throw CocoaError(.fileReadCorruptFile) }
+        await shared.save(inspection, for: stamp)
+        return inspection
+    }
 
     func inspection(for stamp: AudioFileStamp) -> CachedAudioInspection? {
         guard let database = try? open() else { return nil }
         let payload = try? database.read { db in
             try Data.fetchOne(db, sql: "SELECT payload FROM inspection WHERE path = ? AND stamp = ?",
-                              arguments: [stamp.path, stamp.key])
+                              arguments: [stamp.path, Self.inspectionVersion + stamp.key])
         }
         return payload.flatMap { try? JSONDecoder().decode(CachedAudioInspection.self, from: $0) }
     }
@@ -24,7 +41,7 @@ actor AudioFeatureCache {
               data.count <= 256 * 1024 else { return }
         try? database.write { db in
             try db.execute(sql: "INSERT OR REPLACE INTO inspection (path, stamp, payload) VALUES (?, ?, ?)",
-                           arguments: [stamp.path, stamp.key, data])
+                           arguments: [stamp.path, Self.inspectionVersion + stamp.key, data])
         }
     }
 
