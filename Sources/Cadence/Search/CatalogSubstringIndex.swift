@@ -314,6 +314,7 @@ extension LibraryRepository {
             FetchDescriptor<TrackArtistCreditRecord>()
         }
         credits.propertiesToFetch = [\.trackID, \.displayArtistName]
+        credits.includePendingChanges = false
         var byTrack: [UUID: [String]] = [:]
         for (offset, credit) in try modelContext.fetch(credits, batchSize: 1024).enumerated() {
             if offset.isMultiple(of: 512) { try Task.checkCancellation() }
@@ -325,6 +326,7 @@ extension LibraryRepository {
             FetchDescriptor<TrackRecord>()
         }
         tracks.relationshipKeyPathsForPrefetching = [\.artist, \.album]
+        tracks.includePendingChanges = false
         return try modelContext.fetch(tracks, batchSize: 1024).enumerated().map { offset, track in
             if offset.isMultiple(of: 512) { try Task.checkCancellation() }
             let names = byTrack[track.id, default: []].joined(separator: " ")
