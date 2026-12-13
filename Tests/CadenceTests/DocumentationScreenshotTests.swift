@@ -141,7 +141,7 @@ struct DocumentationScreenshotTests {
     }
 
     @Test("A visual mismatch produces a deterministic diff artifact")
-    func mismatchedBaselineProducesDiff() throws {
+    func mismatchedBaselineProducesDiff() {
         let baseline = Self.imageURL("qa-home-min-dark.png")
         let actual = Self.imageURL("qa-empty-home-min-dark.png")
         let diff = FileManager.default.temporaryDirectory.appending(

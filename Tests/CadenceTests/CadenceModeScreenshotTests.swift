@@ -653,8 +653,7 @@ struct CadenceModeBassVisualTests {
             topDownRegion.contains(difference)
                 || bottomUpRegion.contains(difference),
             Comment(
-                rawValue:
-                "difference=\(difference) "
+                rawValue: "difference=\(difference) "
                     + "silence=\(silence.artworkFrame) "
                     + "high=\(highBass.artworkFrame) "
                     + "topDown=\(topDownRegion) "

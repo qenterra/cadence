@@ -352,7 +352,9 @@ struct PlaybackCoordinatorTests {
             ) == true
         )
     }
+}
 
+extension PlaybackCoordinatorTests {
     @Test("A silent PCM start is rescheduled once before Playing")
     func silentPCMStartRetriesOnce() async {
         let track = playbackTestTrack(id: UUID(), title: "Retry")

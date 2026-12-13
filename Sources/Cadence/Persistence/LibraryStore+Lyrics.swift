@@ -109,10 +109,7 @@ extension LibraryStore {
             }
             throw error
         }
-        guard ownsLyricsOperation(context, service: lyricsService) else {
-            return result
-        }
-        guard !result.affectedTrackIDs.isEmpty else {
+        guard ownsLyricsOperation(context, service: lyricsService), !result.affectedTrackIDs.isEmpty else {
             return result
         }
         if let projectionRepository {
@@ -190,11 +187,8 @@ private extension LibraryStore {
             ownsLyricsOperation(context, service: service),
             let projections = try? await repository.tracks(
                 ids: Set(trackIDs)
-            )
-        else {
-            return
-        }
-        guard ownsLyricsOperation(context, service: service) else {
+            ),
+            ownsLyricsOperation(context, service: service) else {
             return
         }
         for projection in projections {

@@ -105,8 +105,7 @@ final class BenchmarkTrackHostingCell: NSTableCellView {
 
     init(
         contentMode: BenchmarkTrackRowContentMode,
-        actionMenuMaterializationPolicy:
-        TrackRowActionMenuMaterializationPolicy,
+        actionMenuMaterializationPolicy: TrackRowActionMenuMaterializationPolicy,
         probe: TrackTableWorkProbe
     ) {
         self.probe = probe
@@ -114,8 +113,7 @@ final class BenchmarkTrackHostingCell: NSTableCellView {
             rootView: BenchmarkTrackHostedRoot(
                 state: hostState,
                 contentMode: contentMode,
-                actionMenuMaterializationPolicy:
-                actionMenuMaterializationPolicy
+                actionMenuMaterializationPolicy: actionMenuMaterializationPolicy
             )
         )
         hostingView.sizingOptions = []
@@ -193,8 +191,7 @@ private struct BenchmarkTrackHostedRoot: View {
             select: configuration.select,
             interactionState: configuration.interactionState,
             workProbe: configuration.workProbe,
-            actionMenuMaterializationPolicy:
-            actionMenuMaterializationPolicy
+            actionMenuMaterializationPolicy: actionMenuMaterializationPolicy
         )
     }
 }

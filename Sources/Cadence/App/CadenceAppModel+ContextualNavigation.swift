@@ -171,8 +171,7 @@ extension CadenceAppModel {
             selectedProductionArtistID: selectedProductionArtistID,
             selectedProductionAlbumID: selectedProductionAlbumID,
             selectedProductionTagID: selectedProductionTagID,
-            selectedProductionTagEditingTrackID:
-            selectedProductionTagEditingTrackID,
+            selectedProductionTagEditingTrackID: selectedProductionTagEditingTrackID,
             playbackWorkspace: playbackWorkspace,
             selectedNowPlayingPanel: selectedNowPlayingPanel,
             lastNowPlayingPanel: lastNowPlayingPanel,

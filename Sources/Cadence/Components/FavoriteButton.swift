@@ -29,10 +29,6 @@ struct FavoriteButtonTransientState: Equatable, Sendable {
     private(set) var pendingValue: Bool?
     private(set) var activeRequestToken: UUID?
 
-    init(itemID: UUID) {
-        self.itemID = itemID
-    }
-
     mutating func reconcile(itemID: UUID) {
         guard self.itemID != itemID else {
             return

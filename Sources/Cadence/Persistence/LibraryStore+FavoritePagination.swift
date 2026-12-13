@@ -144,10 +144,7 @@ private extension Array where Element: Identifiable & Equatable, Element.ID == U
         id: UUID,
         with replacement: Element
     ) -> Bool {
-        guard let index = firstIndex(where: { $0.id == id }) else {
-            return false
-        }
-        guard self[index] != replacement else {
+        guard let index = firstIndex(where: { $0.id == id }), self[index] != replacement else {
             return false
         }
         self[index] = replacement

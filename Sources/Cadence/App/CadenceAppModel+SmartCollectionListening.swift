@@ -249,10 +249,7 @@ extension CadenceAppModel {
                 modifiedAt: modifiedAt
             )
         }
-        guard let target = pendingSmartCollectionTransition else {
-            return false
-        }
-        guard await saveSmartCollectionDraftPersisting(
+        guard let target = pendingSmartCollectionTransition, await saveSmartCollectionDraftPersisting(
             modifiedAt: modifiedAt
         ) else {
             return false

@@ -120,10 +120,7 @@ struct ProductionArtworkView: View {
                         variant: variant
                     )
                 }
-                guard !Task.isCancelled else {
-                    return
-                }
-                guard loadState.publish(
+                guard !Task.isCancelled, loadState.publish(
                     asset,
                     request: request,
                     generation: generation

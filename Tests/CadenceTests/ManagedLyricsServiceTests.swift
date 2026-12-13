@@ -108,7 +108,7 @@ struct ManagedLyricsServiceTests {
 
         await #expect(throws: ManagedLyricRepositoryError.self) {
             try await fixture.service.save(
-                self.document(
+                document(
                     trackID: missingTrackID,
                     text: "Would replace",
                     time: 2

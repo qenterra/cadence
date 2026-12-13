@@ -126,8 +126,7 @@ struct ProductionTrackTableRow: View {
         }
         .onChange(of: liveScrollPresentation) {
             workProbe?.recordLiveScrollPresentationChange(
-                usesLightweightPresentation:
-                liveScrollPresentation == .pointerScrolling
+                usesLightweightPresentation: liveScrollPresentation == .pointerScrolling
             )
         }
     }
