@@ -160,7 +160,9 @@ final class LinkedLibrarySources {
         guard let settingsURL else { throw ManagedLibraryError.musicDirectoryUnavailable }
         try JSONEncoder().encode(folders).write(to: settingsURL, options: .atomic)
     }
+}
 
+extension LinkedLibrarySources {
     private func startMonitoring() {
         worker?.cancel()
         worker = nil

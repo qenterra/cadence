@@ -2601,6 +2601,7 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
             )
             image_python.chmod(0o755)
         for command in (
+            "cargo",
             "xcodegen",
             "xcodebuild",
             "codesign",

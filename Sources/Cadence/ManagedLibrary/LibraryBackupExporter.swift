@@ -86,7 +86,7 @@ actor LibraryBackupExporter {
         try fm.createDirectory(at: target.packageURL, withIntermediateDirectories: false)
         let targetGuard = LocalCatalogPathGuard(trustedRoot: target.packageURL)
         let root = source.packageURL.standardizedFileURL.pathComponents
-        for case let file as URL in files {
+        while let file = files.nextObject() as? URL {
             try Task.checkCancellation()
             let components = file.standardizedFileURL.pathComponents
             guard components.starts(with: root), components.count > root.count else { throw CloudDriveError.invalidCatalog }

@@ -151,6 +151,7 @@ extension PredicateExpressions.Comparison: LibrarySQLExpression {
         case .lessThanOrEqual: "<="
         case .greaterThan: ">"
         case .greaterThanOrEqual: ">="
+        @unknown default: throw LibraryGRDBQuery.TranslationError.unsupportedExpression
         }
         return try query.expression(lhs).combined(with: query.expression(rhs), using: symbol)
     }
