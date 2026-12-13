@@ -372,7 +372,9 @@ final class LibraryTrackWindow {
             revision &+= 1
         }
     }
+}
 
+extension LibraryTrackWindow {
     func load(
         page: Int,
         allowsPrefetch: Bool = true,

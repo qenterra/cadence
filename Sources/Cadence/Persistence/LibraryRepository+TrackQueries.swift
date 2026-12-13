@@ -16,13 +16,15 @@ extension LibraryRepository {
             ids = cached.ids
         } else {
             ids = try orderedPlaylistTrackIDs(playlistID)
-            if let version { playlistWindowMembership = (playlistID, version, ids) }
+            if let version { playlistWindowMembership = PlaylistWindowMembership(id: playlistID, version: version, ids: ids) }
         }
         let predicate = #Predicate<TrackRecord> { ids.contains($0.id) }
         var descriptor = FetchDescriptor(predicate: predicate)
         if sort.field == .album || sort.field == .year {
             let sorted = try relationshipSortedRecords(descriptor: descriptor, sort: sort)
-            if let version { playlistWindowOrder = (playlistID, version, sort, sorted.map(\.id)) }
+            if let version {
+                playlistWindowOrder = PlaylistWindowOrder(id: playlistID, version: version, sort: sort, ids: sorted.map(\.id))
+            }
             return try trackProjections(Array(sorted.dropFirst(offset).prefix(limit)))
         }
         descriptor.sortBy = sort.field == .song

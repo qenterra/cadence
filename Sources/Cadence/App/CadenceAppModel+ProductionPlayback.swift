@@ -78,7 +78,8 @@ extension CadenceAppModel {
         Task {
             do {
                 let trackIDs = try await store.orderedPlaylistTrackIDs(id)
-                guard productionPlaybackRequestID == request, store.isCurrentLibraryContext(context), let first = shuffled ? trackIDs.randomElement() : trackIDs.first else { return }
+                guard productionPlaybackRequestID == request, store.isCurrentLibraryContext(context),
+                      let first = shuffled ? trackIDs.randomElement() : trackIDs.first else { return }
                 _ = await playbackCoordinator.startQueue(
                     source: .playlist(id), trackIDs: trackIDs, startingAt: first, isShuffled: shuffled
                 )
