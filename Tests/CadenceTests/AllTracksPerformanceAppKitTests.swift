@@ -685,7 +685,7 @@ extension AllTracksPerformanceTests {
     }
 
     @Test("Native play works outside playlist contexts")
-    func nativePlayWorksInLibraryContext() async {
+    func nativePlayWorksInLibraryContext() async throws {
         let tracks = makeTracks(count: 2)
         let resolver = PlaybackTestResolver(
             tracks: tracks.map {
@@ -697,10 +697,13 @@ extension AllTracksPerformanceTests {
             resolver: resolver,
             backends: [backend]
         )
+        let session = LibrarySession.preview()
+        let repository = try LibraryRepository(modelContainer: LibraryContainerFactory.inMemory())
+        try await session.store.attach(repository: repository)
         let model = CadenceAppModel(
             runtimeEnvironment: .production,
             importRuntimeAvailability: .unavailable("Not used by this test."),
-            librarySession: .preview(),
+            librarySession: session,
             playbackCoordinator: playbackCoordinator
         )
         let core = TrackTableCore(
