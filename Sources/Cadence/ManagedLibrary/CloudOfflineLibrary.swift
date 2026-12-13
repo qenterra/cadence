@@ -89,14 +89,15 @@ final class CloudOfflineLibrary {
     }
 
     func refreshDownloadList() async {
-        guard let repository else { return }
+        guard let repository, let cacheDirectory else { return }
         let generation = generation
+        let files = await CloudOfflineCache.shared.downloadedFilenames(in: cacheDirectory)
         var list: [CloudOfflineDownload] = []
         for selection in selections {
             guard !Task.isCancelled, self.generation == generation else { return }
             let tracks = await (try? repository.offlinePlaybackTracks(for: [selection])) ?? []
             let title = await (try? repository.offlineSelectionName(selection)) ?? String(localized: "Unavailable Selection")
-            let available = tracks.filter { localCopy(for: $0) != nil }.count
+            let available = await CloudOfflineCache.shared.availableCount(for: tracks, filenames: files)
             list.append(CloudOfflineDownload(id: selection, title: title, available: available, tracks: tracks.count))
         }
         guard self.generation == generation else { return }
@@ -154,6 +155,24 @@ final class CloudOfflineLibrary {
 
 private actor CloudOfflineCache {
     static let shared = CloudOfflineCache()
+
+    func downloadedFilenames(in directory: URL) -> Set<String> {
+        let keys: Set<URLResourceKey> = [.isRegularFileKey, .isSymbolicLinkKey]
+        let contents = try? FileManager.default.contentsOfDirectory(
+            at: directory, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles]
+        )
+        return Set((contents ?? []).compactMap { url in
+            guard let values = try? url.resourceValues(forKeys: keys),
+                  values.isRegularFile == true, values.isSymbolicLink != true else { return nil }
+            return url.lastPathComponent
+        })
+    }
+
+    func availableCount(for tracks: [PlaybackTrack], filenames: Set<String>) -> Int {
+        tracks.count { track in
+            Self.copyFilename(for: track).map(filenames.contains) ?? false
+        }
+    }
 
     func update(
         _ tracks: [PlaybackTrack], package: ManagedLibraryPackage, cacheDirectory: URL, linkedRoots: [UUID: URL],
@@ -220,12 +239,16 @@ private actor CloudOfflineCache {
     }
 
     nonisolated static func copyURL(for track: PlaybackTrack, in directory: URL) -> URL? {
+        copyFilename(for: track).map { directory.appending(path: $0, directoryHint: .notDirectory) }
+    }
+
+    private nonisolated static func copyFilename(for track: PlaybackTrack) -> String? {
         let suffix = URL(fileURLWithPath: track.relativeMediaPath).pathExtension.lowercased()
         guard SupportedAudioFormat(pathExtension: suffix) != nil else { return nil }
         let hash = track.contentHash ?? "legacy"
         guard hash == "legacy" || (hash.utf8.count == 64 && hash.utf8.allSatisfy {
             (48 ... 57).contains($0) || (97 ... 102).contains($0)
         }) else { return nil }
-        return directory.appending(path: CloudOfflineLibrary.filename(id: track.id, hash: hash, path: track.relativeMediaPath), directoryHint: .notDirectory)
+        return CloudOfflineLibrary.filename(id: track.id, hash: hash, path: track.relativeMediaPath)
     }
 }

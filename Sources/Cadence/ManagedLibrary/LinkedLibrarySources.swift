@@ -194,9 +194,12 @@ final class LinkedLibrarySources {
         var catalogChanged = false
         var failedRoots = lastScan?.failedRoots ?? []
         do {
-            let entries = try await repository.libraryMediaEntries(linkedOnly: true)
-            try requireCurrentLibrary(identity)
-            var settingsChanged = registerMissingFolders(entries)
+            var settingsChanged = false
+            if changes.requiresFullScan {
+                let entries = try await repository.libraryMediaEntries(linkedOnly: true)
+                try requireCurrentLibrary(identity)
+                settingsChanged = registerMissingFolders(entries)
+            }
             for folder in folders {
                 guard let url = roots[folder.id] else { continue }
                 do {
@@ -261,7 +264,7 @@ final class LinkedLibrarySources {
         knownPaths[folder.id] = paths
         errors[folder.id] = result.failedCount == 0
             ? nil : String(localized: "\(result.failedCount) files could not be indexed.")
-        return (count > 0, updateFolder(folder.id, with: result))
+        return (count > 0, updateFolder(folder.id, with: result, isFullScan: scopes == nil))
     }
 
     private func updatedPaths(for id: UUID, in scopes: Set<String>?, scanned: Set<String>) -> Set<String> {
@@ -271,12 +274,20 @@ final class LinkedLibrarySources {
         return scanned.union(untouched)
     }
 
-    private func updateFolder(_ id: UUID, with result: LinkedFolderScanner.Result) -> Bool {
+    private func updateFolder(_ id: UUID, with result: LinkedFolderScanner.Result, isFullScan: Bool) -> Bool {
         guard let index = folders.firstIndex(where: { $0.id == id }) else { return false }
+        let previousCount = folders[index].inspected.count
+        if isFullScan, result.failedCount == 0, previousCount > 0 {
+            let prefix = "Sources/\(id.uuidString)/"
+            folders[index].inspected = folders[index].inspected.filter { path, _ in
+                result.paths.contains(prefix + path)
+            }
+        }
+        let removedStamps = folders[index].inspected.count != previousCount
         folders[index].inspected.merge(result.stamps) { _, latest in latest }
         let completedPendingScan = result.failedCount == 0 && folders[index].pendingDirectories != nil
         if completedPendingScan { folders[index].pendingDirectories = nil }
-        return completedPendingScan || !result.stamps.isEmpty
+        return removedStamps || completedPendingScan || !result.stamps.isEmpty
     }
 
     private func publishScan(catalogChanged: Bool, failedRoots: Set<UUID>) async {
@@ -362,7 +373,10 @@ private actor LinkedFolderScanner {
             guard folder.inspected[path.relativePath] != stamp.key else { continue }
             do {
                 let inspection = try await AudioFeatureCache.inspect(file.url, stamp: stamp)
-                guard try AudioFileStamp(url: file.url) == stamp else { continue }
+                guard try AudioFileStamp(url: file.url) == stamp else {
+                    result.failedCount += 1
+                    continue
+                }
                 let ext = file.url.pathExtension.lowercased()
                 result.entries.append(.init(
                     trackID: UUID(), sourceAudioPath: file.url.path, sourceLyricPath: nil,
