@@ -351,8 +351,10 @@ struct SettingsVisualAcceptanceTests {
     )
     func renderSettingsMatrix() async throws {
         #expect(
-            CadenceSettingsTab.allCases.count
-                * DocumentationScreenshotAppearance.allCases.count == 24
+            CadenceSettingsTab.allCases == [
+                .general, .playback, .library, .libraryActivity, .interface,
+                .shortcuts, .updates, .advanced, .about,
+            ]
         )
 
         let fixture = try await DocumentationScreenshotFixture.make()
