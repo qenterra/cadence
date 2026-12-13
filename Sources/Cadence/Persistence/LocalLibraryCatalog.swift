@@ -189,22 +189,6 @@ struct LocalCatalogPathGuard: Sendable {
     }
 }
 
-func readLocalCatalogIdentity(
-    package: ManagedLibraryPackage,
-    fileManager _: FileManager
-) throws -> LibraryIdentity {
-    let guardRoot = LocalCatalogPathGuard(
-        trustedRoot: package.location.musicDirectory
-    )
-    guard try guardRoot.regularFileExists(at: package.identityURL) else {
-        throw LocalCatalogMigrationError.unsafePath(package.identityURL.path)
-    }
-    return try JSONDecoder().decode(
-        LibraryIdentity.self,
-        from: Data(contentsOf: package.identityURL)
-    )
-}
-
 struct PreparedLocalLibraryCatalogMigration: Sendable {
     let package: ManagedLibraryPackage
     let localCatalog: LocalLibraryCatalogLocation
@@ -508,7 +492,7 @@ struct LocalLibraryCatalogMigration: Sendable {
         applicationSupportDirectory: URL? = nil,
         fileManager: FileManager = .default
     ) throws -> PreparedLocalLibraryCatalogMigration? {
-        let identity = try readLocalCatalogIdentity(package: package, fileManager: fileManager)
+        let identity = try package.readIdentity()
         let localCatalog = if let applicationSupportDirectory {
             LocalLibraryCatalogLocation(
                 applicationSupportDirectory: applicationSupportDirectory,
@@ -618,10 +602,7 @@ struct LocalLibraryCatalogMigration: Sendable {
         libraryID: UUID,
         fileManager: FileManager = .default
     ) throws {
-        let identity = try readLocalCatalogIdentity(
-            package: package,
-            fileManager: fileManager
-        )
+        let identity = try package.readIdentity()
         guard identity.id == libraryID else {
             throw LocalCatalogMigrationError.invalidCatalogPointer(
                 "The opened catalog does not match the package identity."
@@ -1685,10 +1666,7 @@ private extension LocalLibraryCatalogMigration {
         let manifest = try loadManifest(
             from: prepared.localCatalog.migrationManifestURL
         )
-        let identity = try readLocalCatalogIdentity(
-            package: prepared.package,
-            fileManager: fileManager
-        )
+        let identity = try prepared.package.readIdentity()
         try validate(
             manifest: manifest,
             identity: identity,

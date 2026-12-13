@@ -5,6 +5,38 @@ import Synchronization
 import Testing
 
 struct CloudLibraryStorageTests {
+    @Test("Restoring a backup keeps copies independent and rejects symbolic links")
+    func restoresOnlySelfContainedBackupFiles() async throws {
+        let fm = FileManager.default
+        let root = fm.temporaryDirectory.appending(path: UUID().uuidString)
+        defer { try? fm.removeItem(at: root) }
+        let source = ManagedLibraryPackage(location: ManagedLibraryLocation(musicDirectory: root.appending(path: "Backup")))
+        try source.bootstrapForConfirmedImport()
+        let identity = LibraryIdentity()
+        try source.writeIdentity(identity)
+        try Data(identity.id.uuidString.utf8).write(to: source.metadataDirectoryURL.appending(path: "CadenceBackup"))
+        let database = try DatabaseQueue(path: source.metadataStoreURL.path)
+        try await database.write { db in try db.execute(sql: "CREATE TABLE playlist (name TEXT NOT NULL)") }
+        try database.close()
+        let destination = root.appending(path: "Destination")
+        try fm.createDirectory(at: destination, withIntermediateDirectories: false)
+        let exporter = LibraryBackupExporter()
+
+        let link = source.metadataDirectoryURL.appending(path: "Linked File")
+        try fm.createSymbolicLink(at: link, withDestinationURL: source.metadataStoreURL)
+        await #expect(throws: LocalCatalogMigrationError.self) {
+            try await exporter.restore(from: source.packageURL, to: destination)
+        }
+        #expect(try fm.contentsOfDirectory(atPath: destination.path).isEmpty)
+        try fm.removeItem(at: link)
+
+        let parent = try await exporter.restore(from: source.packageURL, to: destination)
+        let restored = ManagedLibraryPackage(location: ManagedLibraryLocation(musicDirectory: parent))
+        #expect(try restored.readIdentity().id != identity.id)
+        let copy = try DatabaseQueue(path: restored.metadataStoreURL.path)
+        #expect(try await copy.read { try $0.tableExists("playlist") })
+    }
+
     @Test("An upload completes only after iCloud reports every file as uploaded")
     func waitsForAllUploads() async throws {
         let media = URL(filePath: "/media")
@@ -91,6 +123,8 @@ struct CloudLibraryStorageTests {
         try await publisher.publishAndWait(package)
         let archive = CloudLibraryCatalog.archiveURL(package)
         #expect(!fileManager.fileExists(atPath: archive.path + "-wal"))
+        let firstRevision = root.appending(path: "First revision.sqlite")
+        try fileManager.copyItem(at: archive, to: firstRevision)
 
         let receiver = CloudLibraryCatalog(access: access, applicationSupportDirectory: second)
         try await receiver.restoreIfMissing(package: package)
@@ -111,6 +145,18 @@ struct CloudLibraryStorageTests {
         #expect(try await saved.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Road trip")
         try saved.close()
         try await publisher.stageCloudCatalog(package, identity: identity)
+        let recovery = local.rootURL.appending(path: "Catalog Recovery")
+        let revisionDirectory = try #require(fileManager.contentsOfDirectory(at: recovery, includingPropertiesForKeys: nil).first)
+        let incoming = revisionDirectory.appending(path: "iCloud.sqlite")
+        let selectedRevision = revisionDirectory.appending(path: "Selected revision.sqlite")
+        try fileManager.moveItem(at: incoming, to: selectedRevision)
+        try fileManager.copyItem(at: firstRevision, to: incoming)
+        #expect(throws: CloudDriveError.self) {
+            try CloudLibraryCatalog.installStagedReplacement(identity: identity, applicationSupportDirectory: first)
+        }
+        #expect(try await source.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
+        try fileManager.removeItem(at: incoming)
+        try fileManager.moveItem(at: selectedRevision, to: incoming)
         try source.close()
         try CloudLibraryCatalog.installStagedReplacement(identity: identity, applicationSupportDirectory: first)
         try await publisher.checkPublication(package, expectedIdentity: identity)

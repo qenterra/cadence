@@ -44,10 +44,7 @@ enum LibraryContainerFactory {
         migration: LocalLibraryCatalogMigration = LocalLibraryCatalogMigration(),
         openStore: ((URL) throws -> ModelContainer)? = nil
     ) throws -> ModelContainer {
-        let identity = try readLocalCatalogIdentity(
-            package: package,
-            fileManager: fileManager
-        )
+        let identity = try package.readIdentity()
         let localCatalog = if let applicationSupportDirectory {
             LocalLibraryCatalogLocation(
                 applicationSupportDirectory: applicationSupportDirectory,

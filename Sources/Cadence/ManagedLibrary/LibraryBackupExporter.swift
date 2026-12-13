@@ -19,20 +19,7 @@ actor LibraryBackupExporter {
         }
         try fm.createDirectory(at: staging, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: staging) }
-        if location.usesCloudDrive, let files = fm.enumerator(
-            at: source.packageURL,
-            includingPropertiesForKeys: [.isRegularFileKey, .isSymbolicLinkKey],
-            options: [.skipsHiddenFiles]
-        ) {
-            for case let file as URL in files {
-                try Task.checkCancellation()
-                let values = try file.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
-                if values.isRegularFile == true, values.isSymbolicLink != true {
-                    try await CloudDriveAccess.live.materialize(file)
-                }
-            }
-        }
-        try fm.copyItem(at: source.packageURL, to: target.packageURL)
+        try await copyPackage(from: source, to: target, materialize: location.usesCloudDrive)
         for file in [target.metadataStoreURL, target.lyricsSearchDatabaseURL, CloudLibraryCatalog.archiveURL(target)] {
             for suffix in ["", "-wal", "-shm"] {
                 let url = URL(filePath: file.path + suffix)
@@ -49,7 +36,7 @@ actor LibraryBackupExporter {
         return final
     }
 
-    func restore(from selected: URL, to parent: URL) throws -> URL {
+    func restore(from selected: URL, to parent: URL) async throws -> URL {
         let fm = FileManager.default
         let originalParent = selected.lastPathComponent == ManagedLibraryLocation.packageFilename
             ? selected.deletingLastPathComponent() : selected
@@ -58,8 +45,9 @@ actor LibraryBackupExporter {
         guard !parent.resolvingSymlinksInPath().pathComponents.starts(with: sourceRoot) else {
             throw LibraryRelocationError.sameLocation
         }
-        guard fm.fileExists(atPath: source.metadataDirectoryURL.appending(path: "CadenceBackup").path),
-              fm.fileExists(atPath: source.metadataStoreURL.path) else { throw CloudDriveError.invalidCatalog }
+        let sourceGuard = LocalCatalogPathGuard(trustedRoot: source.packageURL)
+        guard try sourceGuard.regularFileExists(at: source.metadataDirectoryURL.appending(path: "CadenceBackup")),
+              try sourceGuard.regularFileExists(at: source.metadataStoreURL) else { throw CloudDriveError.invalidCatalog }
         _ = try source.readIdentity()
         let id = LibraryIdentity()
         let temporary = parent.appending(path: ".Cadence-restore-\(id.id.uuidString)", directoryHint: .isDirectory)
@@ -67,7 +55,7 @@ actor LibraryBackupExporter {
         try fm.createDirectory(at: temporary, withIntermediateDirectories: false)
         defer { try? fm.removeItem(at: temporary) }
         let package = ManagedLibraryPackage(location: ManagedLibraryLocation(musicDirectory: temporary))
-        try fm.copyItem(at: source.packageURL, to: package.packageURL)
+        try await copyPackage(from: source, to: package, materialize: source.location.usesCloudDrive)
         for file in ["LibraryIdentity.json", "LocalCatalogPointer.json", "CadenceBackup"] {
             let url = package.metadataDirectoryURL.appending(path: file, directoryHint: .notDirectory)
             if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
@@ -77,5 +65,44 @@ actor LibraryBackupExporter {
         try package.writeIdentity(id)
         try fm.moveItem(at: temporary, to: destination)
         return destination
+    }
+
+    private func copyPackage(
+        from source: ManagedLibraryPackage, to target: ManagedLibraryPackage, materialize: Bool
+    ) async throws {
+        let fm = FileManager.default
+        let sourceGuard = LocalCatalogPathGuard(trustedRoot: source.packageURL)
+        try sourceGuard.validateDirectoryChain(to: source.packageURL)
+        var enumerationError: Error?
+        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isRegularFileKey, .isSymbolicLinkKey]
+        guard let files = fm.enumerator(
+            at: source.packageURL,
+            includingPropertiesForKeys: Array(keys),
+            errorHandler: { _, error in
+                enumerationError = error
+                return false
+            }
+        ) else { throw CloudDriveError.invalidCatalog }
+        try fm.createDirectory(at: target.packageURL, withIntermediateDirectories: false)
+        let targetGuard = LocalCatalogPathGuard(trustedRoot: target.packageURL)
+        let root = source.packageURL.standardizedFileURL.pathComponents
+        for case let file as URL in files {
+            try Task.checkCancellation()
+            let components = file.standardizedFileURL.pathComponents
+            guard components.starts(with: root), components.count > root.count else { throw CloudDriveError.invalidCatalog }
+            let path = components.dropFirst(root.count).joined(separator: "/")
+            let values = try file.resourceValues(forKeys: keys)
+            guard values.isSymbolicLink != true else { throw LocalCatalogMigrationError.unsafePath(file.path) }
+            let destination = target.packageURL.appending(path: path, directoryHint: values.isDirectory == true ? .isDirectory : .notDirectory)
+            if values.isDirectory == true {
+                try fm.createDirectory(at: destination, withIntermediateDirectories: false)
+            } else {
+                if materialize { try await CloudDriveAccess.live.materialize(file) }
+                guard try sourceGuard.regularFileExists(at: file) else { throw CloudDriveError.invalidCatalog }
+                try fm.copyItem(at: file, to: destination)
+                guard try targetGuard.regularFileExists(at: destination) else { throw CloudDriveError.invalidCatalog }
+            }
+        }
+        if let enumerationError { throw enumerationError }
     }
 }
