@@ -1570,14 +1570,16 @@ class ReleaseProvenanceScriptContractTests(unittest.TestCase):
         self.assertLess(script.index("archive-check"), script.index("notarytool submit"))
         self.assertLess(script.index("archive-check"), script.index("appcast_staging"))
 
-    def test_hosted_ci_names_partial_gate_and_never_requests_attestation(self) -> None:
+    def test_hosted_ci_runs_native_tests_without_requesting_attestation(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
             encoding="utf-8"
         )
 
         self.assertIn("partial", workflow.lower())
-        self.assertIn("Xcode 27 gate unavailable", workflow)
         self.assertIn('CADENCE_SKIP_XCODEBUILD: "1"', workflow)
+        self.assertIn("runs-on: xcode-27", workflow)
+        self.assertIn("xcodebuild -project Cadence.xcodeproj", workflow)
+        self.assertIn("test | xcbeautify", workflow)
         self.assertNotIn("--release-attestation", workflow)
 
     def test_project_declares_signed_provenance_keys_with_unattested_defaults(self) -> None:

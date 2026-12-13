@@ -170,10 +170,9 @@ environment is required for deterministic DMG image validation:
 bash scripts/verify.sh
 ```
 
-GitHub Actions regenerates the project and runs SwiftFormat and SwiftLint.
-The hosted macOS runner currently provides Xcode 26.6, so the complete build
-and test gate must be run locally with Xcode 27 until GitHub adds a compatible
-toolchain.
+GitHub Actions runs lint and release contract checks alongside a separate
+native build and test job on the Xcode 27 runner. Run the complete local gate
+before preparing a release.
 
 `project.yml` is the source of truth for Xcode configuration. Regenerate the
 committed `Cadence.xcodeproj` after changing targets, files, entitlements, or
@@ -274,8 +273,6 @@ the [GitHub Wiki](https://github.com/QenTerra/cadence/wiki) for more detail.
 - The 1.0.3 download is ad-hoc signed and not notarized; first launch may
   require the app-specific Gatekeeper exception described above.
 - Intel and universal binaries are not included in `1.0.3`.
-- The complete Xcode 27 build and test gate remains local while the hosted
-  GitHub runner provides an older toolchain.
 - Output-device behavior, long playback, VoiceOver, spatial audio, and large
   real libraries remain hardware or manual release gates.
 
