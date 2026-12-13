@@ -263,10 +263,8 @@ extension LibraryRepository {
         let entryPredicate = #Predicate<PlaylistEntryRecord> {
             $0.playlistID == id
         }
-        try modelContext.delete(
-            model: PlaylistEntryRecord.self,
-            where: entryPredicate
-        )
+        let entries = try modelContext.fetch(FetchDescriptor(predicate: entryPredicate))
+        for entry in entries { modelContext.delete(entry) }
         modelContext.delete(playlist)
         try modelContext.save()
     }
@@ -318,10 +316,8 @@ extension LibraryRepository {
             $0.playlistID == playlistID
                 && trackIDs.contains($0.trackID)
         }
-        try modelContext.delete(
-            model: PlaylistEntryRecord.self,
-            where: predicate
-        )
+        let entries = try modelContext.fetch(FetchDescriptor(predicate: predicate))
+        for entry in entries { modelContext.delete(entry) }
         try normalizePlaylistPositions(playlistID: playlistID)
     }
 

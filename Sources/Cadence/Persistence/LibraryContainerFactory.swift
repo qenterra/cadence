@@ -32,7 +32,9 @@ enum LibraryContainerFactory {
     static func persistent(
         package: ManagedLibraryPackage
     ) throws -> ModelContainer {
-        try persistent(storeURL: package.metadataStoreURL)
+        let url = package.metadataStoreURL
+        if try LibraryGRDBDatabase.usesGRDB(at: url) { return try LibraryGRDBMigration.container(at: url) }
+        return try legacyPersistent(storeURL: url)
     }
 
     static func persistentLocal(
@@ -73,10 +75,10 @@ enum LibraryContainerFactory {
                 at: localCatalog.metadataDirectoryURL,
                 withIntermediateDirectories: true
             )
-            let container = if let openStore {
-                try openStore(localCatalog.storeURL)
+            let opened = if let openStore {
+                try (container: openStore(localCatalog.storeURL), migrated: false)
             } else {
-                try persistent(storeURL: localCatalog.storeURL)
+                try LibraryGRDBMigration.open(at: localCatalog.storeURL, local: localCatalog, fileManager: fileManager)
             }
             try migration.recordSuccessfulCatalogOpen(
                 package: package,
@@ -86,7 +88,10 @@ enum LibraryContainerFactory {
             if let prepared {
                 try migration.commit(prepared, fileManager: fileManager)
             }
-            return container
+            if opened.migrated, package.location.usesCloudDrive {
+                CloudCatalogDirtyMarker(url: localCatalog.rootURL.appending(path: "CloudCatalogDirty")).mark()
+            }
+            return opened.container
         } catch {
             if let prepared {
                 do {
@@ -102,16 +107,31 @@ enum LibraryContainerFactory {
         }
     }
 
+    static func openLocal(package: ManagedLibraryPackage) async throws -> ModelContainer {
+        let worker = Task.detached(priority: .userInitiated) { try persistentLocal(package: package) }
+        return try await withTaskCancellationHandler {
+            try await worker.value
+        } onCancel: {
+            worker.cancel()
+        }
+    }
+
     static func cachedCloudCatalog(identity: LibraryIdentity) throws -> ModelContainer? {
         try CloudLibraryCatalog.installStagedReplacement(identity: identity)
         let local = try LocalLibraryCatalogLocation.currentUser(identity: identity)
         guard FileManager.default.fileExists(atPath: local.storeURL.path) else { return nil }
         let pathGuard = LocalCatalogPathGuard(trustedRoot: local.applicationSupportDirectoryURL)
         guard try pathGuard.regularFileExists(at: local.storeURL) else { return nil }
-        return try persistent(storeURL: local.storeURL)
+        let lock = try LocalCatalogTransactionLock.acquire(
+            at: local.transactionLockURL, trustedRoot: local.applicationSupportDirectoryURL, fileManager: .default
+        )
+        defer { withExtendedLifetime(lock) {} }
+        let opened = try LibraryGRDBMigration.open(at: local.storeURL, local: local, fileManager: .default)
+        if opened.migrated { CloudCatalogDirtyMarker(url: local.rootURL.appending(path: "CloudCatalogDirty")).mark() }
+        return opened.container
     }
 
-    private static func persistent(
+    static func legacyPersistent(
         storeURL: URL
     ) throws -> ModelContainer {
         let schema = Schema(versionedSchema: CadenceSchemaV7.self)

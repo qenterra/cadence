@@ -129,7 +129,7 @@ private final class CloudCatalogSaveObserver {
     }
 }
 
-private struct CloudCatalogDirtyMarker: Sendable {
+struct CloudCatalogDirtyMarker: Sendable {
     private static let lock = NSLock()
     let url: URL
 

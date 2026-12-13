@@ -182,7 +182,7 @@ private extension CadenceAppModel {
         transition: LibrarySessionTransitionToken
     ) async throws {
         let package = ManagedLibraryPackage(location: location)
-        let container = try LibraryContainerFactory.persistentLocal(
+        let container = try await LibraryContainerFactory.openLocal(
             package: package
         )
         let repository = LibraryRepository(modelContainer: container)
@@ -241,7 +241,7 @@ private extension CadenceAppModel {
         transition: LibrarySessionTransitionToken
     ) async throws -> Bool {
         let package = ManagedLibraryPackage(location: location)
-        let container = try LibraryContainerFactory.persistentLocal(
+        let container = try await LibraryContainerFactory.openLocal(
             package: package
         )
         let repository = LibraryRepository(modelContainer: container)

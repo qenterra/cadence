@@ -55,8 +55,8 @@ struct CloudLibraryStorageTests {
         #expect(requests.withLock { $0 } == 1)
     }
 
-    @Test("The cloud snapshot restores WAL rows and rejects a conflicting revision")
-    func cloudCatalogRoundTrip() async throws {
+    @Test("Cloud snapshots restore both catalog formats and reject conflicting revisions", arguments: [false, true])
+    func cloudCatalogRoundTrip(usesGRDB: Bool) async throws {
         let fileManager = FileManager.default
         let root = fileManager.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? fileManager.removeItem(at: root) }
@@ -72,6 +72,7 @@ struct CloudLibraryStorageTests {
         let local = LocalLibraryCatalogLocation(applicationSupportDirectory: first, identity: identity)
         try fileManager.createDirectory(at: local.metadataDirectoryURL, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: second, withIntermediateDirectories: true)
+        if usesGRDB { _ = try LibraryGRDBDatabase(url: local.storeURL) }
         let source = try DatabaseQueue(path: local.storeURL.path)
         try await source.writeWithoutTransaction { db in
             try db.execute(sql: "PRAGMA journal_mode=WAL")
@@ -95,6 +96,7 @@ struct CloudLibraryStorageTests {
         try await receiver.restoreIfMissing(package: package)
         let restored = LocalLibraryCatalogLocation(applicationSupportDirectory: second, identity: identity)
         let database = try DatabaseQueue(path: restored.storeURL.path)
+        #expect(try LibraryGRDBDatabase.usesGRDB(at: restored.storeURL) == usesGRDB)
         #expect(try await database.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
         #expect(try await database.read { try !$0.tableExists("cadence_cloud_catalog_header") })
         try await database.write { db in

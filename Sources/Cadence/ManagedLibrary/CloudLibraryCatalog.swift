@@ -120,7 +120,8 @@ actor CloudLibraryCatalog {
         let path = package.packageURL.standardizedFileURL.path
         let previous = try? JSONDecoder().decode(Publication.self, from: Data(contentsOf: stateURL))
         let previousState = previous.flatMap { $0.packagePath == path ? $0 : nil } ?? Publication(packagePath: path)
-        let header = Header(version: 1, libraryID: identity.id, revision: UUID())
+        let version = try LibraryGRDBDatabase.usesGRDB(at: local.storeURL) ? 2 : 1
+        let header = Header(version: version, libraryID: identity.id, revision: UUID())
         let staged = local.metadataDirectoryURL.appending(path: "CloudCatalog-\(UUID().uuidString).sqlite")
         defer { try? fm.removeItem(at: staged) }
         try Self.makeSnapshot(from: local.storeURL, to: staged, header: header)
@@ -242,14 +243,15 @@ actor CloudLibraryCatalog {
 
     private static func readHeader(_ url: URL) throws -> Header {
         let database = try readOnly(url)
-        let data = try database.read { db in
-            try Data.fetchOne(db, sql: "SELECT payload FROM " + Self.headerTable)
+        let header = try database.read { db in
+            guard let data = try Data.fetchOne(db, sql: "SELECT payload FROM " + Self.headerTable),
+                  let header = try? JSONDecoder().decode(Header.self, from: data),
+                  try header.version == (db.tableExists("cadence_catalog") ? 2 : 1) else {
+                throw CloudDriveError.invalidCatalog
+            }
+            return header
         }
         try database.close()
-        guard let data, let header = try? JSONDecoder().decode(Header.self, from: data),
-              header.version == 1 else {
-            throw CloudDriveError.invalidCatalog
-        }
         return header
     }
 
@@ -344,7 +346,7 @@ extension CloudLibraryCatalog {
         try result.get()
     }
 
-    /// This runs during launch, before SwiftData opens a connection for this library.
+    /// This runs during launch, before the catalog opens a connection for this library.
     nonisolated static func installStagedReplacement(identity: LibraryIdentity, applicationSupportDirectory: URL? = nil) throws {
         let fm = FileManager.default
         let local = if let applicationSupportDirectory {

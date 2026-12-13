@@ -86,7 +86,8 @@ final class LibrarySession {
     static func startup(
         location: ManagedLibraryLocation,
         fileManager: FileManager = .default,
-        locationController: LibraryLocationController? = nil
+        locationController: LibraryLocationController? = nil,
+        opensCatalogInBackground: Bool = false
     ) -> LibrarySession {
         do {
             try location.migrateLegacyPackageIfNeeded(
@@ -125,6 +126,12 @@ final class LibrarySession {
                 locationController: locationController
             )
         case .valid:
+            if opensCatalogInBackground {
+                return LibrarySession(
+                    location: location, store: LibraryStore(), availability: .recovering,
+                    locationController: locationController
+                )
+            }
             return openExistingPackage(
                 package,
                 at: location,

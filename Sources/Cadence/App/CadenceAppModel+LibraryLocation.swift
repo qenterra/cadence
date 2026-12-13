@@ -80,7 +80,7 @@ extension CadenceAppModel {
                 let activation = try controller.prepareReconnect(
                     parentURL: parent
                 )
-                let container = try LibraryContainerFactory.persistentLocal(
+                let container = try await LibraryContainerFactory.openLocal(
                     package: package
                 )
                 let repository = LibraryRepository(modelContainer: container)
@@ -176,7 +176,7 @@ extension CadenceAppModel {
             let identity = try await CloudLibraryCatalog.shared.downloadedIdentity(package)
             try await CloudLibraryCatalog.shared.verifyPublishedArchive(package, identity: identity)
             try await CloudLibraryCatalog.shared.restoreIfMissing(package: package)
-            let container = try LibraryContainerFactory.persistentLocal(package: package)
+            let container = try await LibraryContainerFactory.openLocal(package: package)
             let repository = LibraryRepository(modelContainer: container)
             let activation = try controller.prepareActivation(
                 parentURL: parent,
@@ -306,7 +306,7 @@ private extension CadenceAppModel {
         try package.bootstrapForConfirmedImport()
         let identity = LibraryIdentity()
         try package.writeIdentity(identity)
-        let container = try LibraryContainerFactory.persistentLocal(package: package)
+        let container = try await LibraryContainerFactory.openLocal(package: package)
         let repository = LibraryRepository(modelContainer: container)
         if location.usesCloudDrive {
             await updateLibraryRelocationProgress(.init(phase: .uploading, completedCount: 0, totalCount: 0))
