@@ -2,6 +2,20 @@ import Foundation
 import GRDB
 import Synchronization
 
+private final class FileCoordinationResult<Value: Sendable>: Sendable {
+    private let result = Mutex<Result<Value, Error>?>(nil)
+
+    func capture(_ operation: () throws -> Value) {
+        let outcome = Result(catching: operation)
+        result.withLock { $0 = outcome }
+    }
+
+    func get() throws -> Value {
+        guard let outcome = result.withLock({ $0 }) else { throw CloudDriveError.invalidCatalog }
+        return try outcome.get()
+    }
+}
+
 /// Copies SQLite through its online backup API so the cloud file is a complete,
 /// immutable snapshot of committed data, including pages in the local WAL.
 actor CloudLibraryCatalog {
@@ -129,12 +143,12 @@ actor CloudLibraryCatalog {
         defer { try? fm.removeItem(at: staged) }
         try Self.makeSnapshot(from: local.storeURL, to: staged, header: header)
 
-        let result = Mutex<Result<Void, Error>?>(nil)
+        let result = FileCoordinationResult<Void>()
         var coordinationError: NSError?
         NSFileCoordinator(filePresenter: nil).coordinate(
             writingItemAt: archive, options: .forReplacing, error: &coordinationError
         ) { destination in
-            let outcome: Result<Void, Error> = Result {
+            result.capture {
                 let pathGuard = LocalCatalogPathGuard(trustedRoot: package.packageURL)
                 let destinationExists = try pathGuard.regularFileExists(at: destination)
                 var state = previousState
@@ -172,11 +186,9 @@ actor CloudLibraryCatalog {
                     for version in conflicts { version.isResolved = true }
                 }
             }
-            result.withLock { $0 = outcome }
         }
         if let coordinationError { throw coordinationError }
-        guard let outcome = result.withLock({ $0 }) else { throw CloudDriveError.invalidCatalog }
-        try outcome.get()
+        try result.get()
     }
 
     private func restore(
@@ -187,12 +199,12 @@ actor CloudLibraryCatalog {
         try guardPath.ensureDirectoryChain(to: local.metadataDirectoryURL, fileManager: fm)
         let staged = local.metadataDirectoryURL.appending(path: "CloudRestore-\(UUID().uuidString).sqlite")
         defer { try? fm.removeItem(at: staged) }
-        let result = Mutex<Result<Header, Error>?>(nil)
+        let result = FileCoordinationResult<Header>()
         var coordinationError: NSError?
         NSFileCoordinator(filePresenter: nil).coordinate(
             readingItemAt: archive, options: [], error: &coordinationError
         ) { source in
-            let outcome: Result<Header, Error> = Result {
+            result.capture {
                 guard try LocalCatalogPathGuard(trustedRoot: package.packageURL).regularFileExists(at: source) else {
                     throw CloudDriveError.invalidCatalog
                 }
@@ -204,10 +216,9 @@ actor CloudLibraryCatalog {
                 guard header.libraryID == identity.id else { throw CloudDriveError.invalidCatalog }
                 return header
             }
-            result.withLock { $0 = outcome }
         }
         if let coordinationError { throw coordinationError }
-        guard let header = try result.withLock({ $0 })?.get() else { throw CloudDriveError.invalidCatalog }
+        let header = try result.get()
         let database = try DatabaseQueue(path: staged.path)
         try database.write { db in
             guard try String.fetchOne(db, sql: "PRAGMA quick_check") == "ok" else {
@@ -330,10 +341,10 @@ extension CloudLibraryCatalog {
         let localBackup = directory.appending(path: "Mac.sqlite")
         try copyDatabase(from: local.storeURL, to: localBackup)
         let selected = directory.appending(path: "iCloud.sqlite")
-        let outcome = Mutex<Result<Header, any Error>?>(nil)
+        let outcome = FileCoordinationResult<Header>()
         var coordinationError: NSError?
         NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: archive, options: [], error: &coordinationError) { url in
-            let result: Result<Header, any Error> = Result {
+            outcome.capture {
                 guard try LocalCatalogPathGuard(trustedRoot: package.packageURL).regularFileExists(at: url) else {
                     throw CloudDriveError.invalidCatalog
                 }
@@ -346,16 +357,15 @@ extension CloudLibraryCatalog {
                 }
                 return header
             }
-            outcome.withLock { $0 = result }
         }
         if let coordinationError { throw coordinationError }
-        guard let header = try outcome.withLock({ $0 })?.get() else { throw CloudDriveError.invalidCatalog }
+        let header = try outcome.get()
         let marker = CloudReplacement(header: header, path: package.packageURL.standardizedFileURL.path, directoryName: name)
         let replacementURL = local.rootURL.appending(path: "CloudReplacement.json")
-        let marked = Mutex<Result<Void, any Error>?>(nil)
+        let marked = FileCoordinationResult<Void>()
         var writeError: NSError?
         NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: archive, options: .forMerging, error: &writeError) { url in
-            let result: Result<Void, any Error> = Result {
+            marked.capture {
                 guard try LocalCatalogPathGuard(trustedRoot: package.packageURL).regularFileExists(at: url),
                       try readHeader(url) == header else { throw CloudDriveError.conflictingCatalog }
                 for (index, conflict) in (NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? []).enumerated() {
@@ -364,11 +374,9 @@ extension CloudLibraryCatalog {
                 }
                 try JSONEncoder().encode(marker).write(to: replacementURL, options: .atomic)
             }
-            marked.withLock { $0 = result }
         }
         if let writeError { throw writeError }
-        guard let result = marked.withLock({ $0 }) else { throw CloudDriveError.invalidCatalog }
-        try result.get()
+        try marked.get()
     }
 
     /// This runs during launch, before the catalog opens a connection for this library.

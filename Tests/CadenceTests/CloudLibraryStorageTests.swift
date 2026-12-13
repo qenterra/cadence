@@ -1,7 +1,7 @@
 @testable import Cadence
 import Foundation
 import GRDB
-import Synchronization
+import os
 import Testing
 
 struct CloudLibraryStorageTests {
@@ -41,8 +41,8 @@ struct CloudLibraryStorageTests {
     func waitsForAllUploads() async throws {
         let media = URL(filePath: "/media")
         let catalog = URL(filePath: "/catalog")
-        let tick = Mutex(0)
-        let responses = Mutex<[Int]>([])
+        let tick = OSAllocatedUnfairLock(initialState: 0)
+        let responses = OSAllocatedUnfairLock(initialState: [Int]())
         let access = CloudDriveAccess(
             status: { url, _ in
                 let uploaded = tick.withLock { $0 >= (url == catalog ? 2 : 1) }
@@ -73,8 +73,8 @@ struct CloudLibraryStorageTests {
 
     @Test("Playback requests an iCloud download exactly once")
     func waitsForMaterialization() async throws {
-        let checks = Mutex(0)
-        let requests = Mutex(0)
+        let checks = OSAllocatedUnfairLock(initialState: 0)
+        let requests = OSAllocatedUnfairLock(initialState: 0)
         let access = CloudDriveAccess(
             status: { _, _ in
                 let isDownloaded = checks.withLock { $0 >= 2 }

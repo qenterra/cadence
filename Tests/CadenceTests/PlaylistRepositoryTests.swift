@@ -1,7 +1,7 @@
 @testable import Cadence
 import Foundation
+import os
 import SwiftData
-import Synchronization
 import Testing
 
 struct PlaylistRepositoryTests {
@@ -13,7 +13,7 @@ struct PlaylistRepositoryTests {
         let playlist = try await repository.createPlaylist(name: "Same order")
         try await repository.addToPlaylist(playlistID: playlist.id, trackIDs: trackIDs)
 
-        let saves = Mutex(0)
+        let saves = OSAllocatedUnfairLock(initialState: 0)
         let observer = NotificationCenter.default.addObserver(
             forName: ModelContext.didSave, object: nil, queue: nil
         ) { notification in
