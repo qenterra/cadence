@@ -152,6 +152,8 @@ extension PlaybackTrack {
             artworkID: artworkID,
             replayGainTrackGain: replayGainTrackGain,
             replayGainTrackPeak: replayGainTrackPeak,
+            replayGainAlbumGain: replayGainAlbumGain,
+            replayGainAlbumPeak: replayGainAlbumPeak,
             year: year,
             discNumber: discNumber,
             trackNumber: trackNumber,

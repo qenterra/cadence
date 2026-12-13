@@ -187,8 +187,8 @@ bool cadence_probe_audio(const char *source, bool properties, bool cover, Cadenc
 bool cadence_render_caf(const char *source, const char *target, CadenceAudioCancel cancel);
 typedef struct CadencePCMStream CadencePCMStream;
 CadencePCMStream *cadence_pcm_stream_open(const char *source, double start_seconds);
-int32_t cadence_pcm_stream_read(CadencePCMStream *stream, float *output, size_t capacity,
-                                uint32_t *rate, size_t *channels);
+int32_t cadence_pcm_stream_read_planar(CadencePCMStream *stream, const void *output,
+                                        size_t capacity, uint32_t rate, size_t channels);
 void cadence_pcm_stream_cancel(CadencePCMStream *stream);
 void cadence_pcm_stream_close(CadencePCMStream *stream);
 

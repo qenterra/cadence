@@ -17,6 +17,8 @@ struct RustAudioTags: Decodable, Sendable {
     let lyrics: [String]
     let replayGain: String?
     let replayPeak: String?
+    let albumReplayGain: String?
+    let albumReplayPeak: String?
 
     static func read(url: URL, properties: Bool, cover: Bool) throws -> (tags: Self, artwork: Data?) {
         var result = CadenceAudioProbe()
@@ -49,6 +51,8 @@ struct RustAudioTags: Decodable, Sendable {
         var items: [SourceMetadataItem] = []
         if let replayGain { items.append(Self.sourceItem("REPLAYGAIN_TRACK_GAIN", value: replayGain)) }
         if let replayPeak { items.append(Self.sourceItem("REPLAYGAIN_TRACK_PEAK", value: replayPeak)) }
+        if let albumReplayGain { items.append(Self.sourceItem("REPLAYGAIN_ALBUM_GAIN", value: albumReplayGain)) }
+        if let albumReplayPeak { items.append(Self.sourceItem("REPLAYGAIN_ALBUM_PEAK", value: albumReplayPeak)) }
         return items
     }
 
@@ -77,6 +81,14 @@ extension SourceMetadataSnapshot {
 
     var replayGainTrackPeak: Double? {
         replayGainNumber(key: "REPLAYGAINTRACKPEAK").flatMap { $0 > 0 ? $0 : nil }
+    }
+
+    var replayGainAlbumGain: Double? {
+        replayGainNumber(key: "REPLAYGAINALBUMGAIN")
+    }
+
+    var replayGainAlbumPeak: Double? {
+        replayGainNumber(key: "REPLAYGAINALBUMPEAK").flatMap { $0 > 0 ? $0 : nil }
     }
 
     private func replayGainNumber(key: String) -> Double? {

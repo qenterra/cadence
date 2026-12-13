@@ -100,6 +100,7 @@ struct SettingsPlaybackView: View {
                     Text(mode.title).tag(mode)
                 }
             }
+            .help("Album normalization uses the album’s ReplayGain tags when available.")
 
             Picker("Crossfade", selection: crossfadeDurationBinding) {
                 ForEach(CrossfadeDuration.allCases) { duration in

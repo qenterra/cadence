@@ -34,6 +34,8 @@ struct AudioTags<'a> {
     lyrics: Vec<&'a str>,
     replay_gain: Option<&'a str>,
     replay_peak: Option<&'a str>,
+    album_replay_gain: Option<&'a str>,
+    album_replay_peak: Option<&'a str>,
 }
 
 #[repr(C)]
@@ -109,6 +111,8 @@ fn audio_probe(path: &Path, properties: bool, cover: bool) -> AudioResult<(Vec<u
             .unwrap_or_default(),
         replay_gain: tag.and_then(|value| value.get_string(ItemKey::ReplayGainTrackGain)),
         replay_peak: tag.and_then(|value| value.get_string(ItemKey::ReplayGainTrackPeak)),
+        album_replay_gain: tag.and_then(|value| value.get_string(ItemKey::ReplayGainAlbumGain)),
+        album_replay_peak: tag.and_then(|value| value.get_string(ItemKey::ReplayGainAlbumPeak)),
     };
     let artwork = tag
         .and_then(|value| {

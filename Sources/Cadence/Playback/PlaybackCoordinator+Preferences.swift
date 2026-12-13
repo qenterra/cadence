@@ -39,7 +39,9 @@ extension PlaybackCoordinator {
         return PlaybackNormalization.gain(
             mode: CadencePreferences.volumeNormalization(in: preferences),
             trackGainDecibels: track.replayGainTrackGain ?? measuredGain,
-            trackPeak: track.replayGainTrackPeak ?? measured?.truePeak
+            trackPeak: track.replayGainTrackPeak ?? measured?.truePeak,
+            albumGainDecibels: track.replayGainAlbumGain,
+            albumPeak: track.replayGainAlbumPeak
         )
     }
 

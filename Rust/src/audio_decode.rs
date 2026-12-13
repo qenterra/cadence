@@ -347,32 +347,42 @@ pub unsafe extern "C" fn cadence_pcm_stream_open(
 }
 
 /// # Safety
-/// The handle and output pointers must remain live. Calls on a handle must be serialized.
-/// A negative count signals an error; zero means end of stream.
+/// `output` must contain `channels` nonoverlapping writable planes of `capacity` samples.
+/// The handle must remain live and reads on it must be serialized.
+/// Returns the number of frames written, zero at EOF, or a negative error status.
 #[no_mangle]
-pub unsafe extern "C" fn cadence_pcm_stream_read(
+pub unsafe extern "C" fn cadence_pcm_stream_read_planar(
     stream: *mut CadencePCMStream,
-    output: *mut f32,
+    output: *const std::ffi::c_void,
     capacity: usize,
-    rate: *mut u32,
-    channels: *mut usize,
+    rate: u32,
+    channels: usize,
 ) -> i32 {
-    if stream.is_null() || output.is_null() || rate.is_null() || channels.is_null() {
+    if stream.is_null() || output.is_null() || !(1..=8).contains(&channels) {
         return -1;
     }
     let stream = unsafe { &*stream };
-    match stream.receiver.recv() {
-        Ok(Some(chunk)) if chunk.samples.len() <= capacity => {
-            unsafe {
-                output.copy_from_nonoverlapping(chunk.samples.as_ptr(), chunk.samples.len());
-                *rate = chunk.rate;
-                *channels = chunk.channels;
-            }
-            chunk.samples.len() as i32
-        }
-        Err(_) => 0,
-        _ => -1,
+    let chunk = match stream.receiver.recv() {
+        Ok(Some(chunk)) if chunk.rate == rate && chunk.channels == channels => chunk,
+        Err(_) => return 0,
+        _ => return -1,
+    };
+    let frames = chunk.samples.len() / channels;
+    if frames > capacity || !chunk.samples.len().is_multiple_of(channels) {
+        return -1;
     }
+    let planes = unsafe { std::slice::from_raw_parts(output.cast::<*mut f32>(), channels) };
+    if planes.iter().any(|plane| plane.is_null()) {
+        return -1;
+    }
+    for (channel, &plane) in planes.iter().enumerate() {
+        let target = unsafe { std::slice::from_raw_parts_mut(plane, frames) };
+        let source = chunk.samples.iter().skip(channel).step_by(channels);
+        for (frame, sample) in target.iter_mut().zip(source) {
+            *frame = *sample;
+        }
+    }
+    frames as i32
 }
 
 /// # Safety
@@ -392,6 +402,41 @@ pub unsafe extern "C" fn cadence_pcm_stream_cancel(stream: *mut CadencePCMStream
 pub unsafe extern "C" fn cadence_pcm_stream_close(stream: *mut CadencePCMStream) {
     if !stream.is_null() {
         drop(unsafe { Box::from_raw(stream) });
+    }
+}
+
+#[cfg(test)]
+mod streaming_tests {
+    use super::*;
+
+    #[test]
+    fn planar_stream_keeps_channel_order_and_reports_eof() {
+        let (sender, receiver) = std::sync::mpsc::sync_channel(1);
+        sender
+            .send(Some(StreamChunk {
+                rate: 44_100,
+                channels: 2,
+                samples: vec![0.1, 0.4, 0.2, 0.5, 0.3, 0.6],
+            }))
+            .unwrap();
+        drop(sender);
+        let mut stream = CadencePCMStream {
+            receiver,
+            cancelled: std::sync::Arc::default(),
+        };
+        let (mut left, mut right) = ([0.0_f32; 3], [0.0_f32; 3]);
+        let planes = [left.as_mut_ptr(), right.as_mut_ptr()];
+        let output = planes.as_ptr().cast();
+        assert_eq!(
+            unsafe { cadence_pcm_stream_read_planar(&mut stream, output, 3, 44_100, 2) },
+            3
+        );
+        assert_eq!(left, [0.1, 0.2, 0.3]);
+        assert_eq!(right, [0.4, 0.5, 0.6]);
+        assert_eq!(
+            unsafe { cadence_pcm_stream_read_planar(&mut stream, output, 3, 44_100, 2) },
+            0
+        );
     }
 }
 

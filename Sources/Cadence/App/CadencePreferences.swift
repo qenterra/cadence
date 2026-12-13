@@ -92,6 +92,7 @@ enum VolumeNormalizationMode: String, CaseIterable, Codable, Identifiable,
     Sendable {
     case off
     case track
+    case album
 
     var id: Self {
         self
@@ -101,6 +102,7 @@ enum VolumeNormalizationMode: String, CaseIterable, Codable, Identifiable,
         switch self {
         case .off: String(localized: "Off")
         case .track: String(localized: "Track normalization")
+        case .album: String(localized: "Album normalization")
         }
     }
 }

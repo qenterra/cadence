@@ -1,45 +1,59 @@
 import AVFAudio
 import Foundation
 
-private struct DecodedPCMChunk: Sendable {
-    let rate: UInt32
-    let channels: Int
-    let samples: [Float]
+/// A buffer is owned by the decoder until it is handed to the player. The
+/// player's data-consumed callback returns it before the decoder can reuse it.
+private struct PCMStreamBuffer: @unchecked Sendable {
+    let value: AVAudioPCMBuffer
 }
 
 private final class PCMStreamReader: @unchecked Sendable {
+    private static let frameCapacity: AVAudioFrameCount = 8192
     private let handle: OpaquePointer
+    private let format: AVAudioFormat
+    private let rate: UInt32
+    private let lock = NSLock()
+    private var availableBuffers: [PCMStreamBuffer] = []
 
-    init(url: URL, start: TimeInterval) throws {
-        guard let handle = url.withUnsafeFileSystemRepresentation({ cadence_pcm_stream_open($0, start) }) else {
+    init(url: URL, start: TimeInterval, format: AVAudioFormat) throws {
+        guard let rate = UInt32(exactly: format.sampleRate),
+              let handle = url.withUnsafeFileSystemRepresentation({ cadence_pcm_stream_open($0, start) }) else {
             throw CocoaError(.fileReadCorruptFile)
         }
         self.handle = handle
+        self.format = format
+        self.rate = rate
     }
 
     deinit { cadence_pcm_stream_close(handle) }
 
-    func next() async throws -> DecodedPCMChunk? {
+    func next() async throws -> PCMStreamBuffer? {
         try await withTaskCancellationHandler {
-            try await readChunk()
+            try await Task.detached { [self] in try read() }.value
         } onCancel: {
             cadence_pcm_stream_cancel(self.handle)
         }
     }
 
-    private func readChunk() async throws -> DecodedPCMChunk? {
-        try await Task.detached { [self] () throws -> DecodedPCMChunk? in
-            var values = [Float](repeating: 0, count: 8192 * 8)
-            var rate: UInt32 = 0
-            var channels = 0
-            let count = values.withUnsafeMutableBufferPointer {
-                cadence_pcm_stream_read(handle, $0.baseAddress, $0.count, &rate, &channels)
-            }
-            if count == 0 { return nil }
-            guard count > 0 else { throw CocoaError(.fileReadCorruptFile) }
-            values.removeLast(values.count - Int(count))
-            return DecodedPCMChunk(rate: rate, channels: channels, samples: values)
-        }.value
+    func recycle(_ buffer: PCMStreamBuffer) {
+        lock.withLock {
+            if availableBuffers.count < 4 { availableBuffers.append(buffer) }
+        }
+    }
+
+    private func read() throws -> PCMStreamBuffer? {
+        let reusable = lock.withLock { availableBuffers.popLast() }
+        guard let buffer = reusable?.value ?? AVAudioPCMBuffer(pcmFormat: format, frameCapacity: Self.frameCapacity),
+              let planes = buffer.floatChannelData, buffer.stride == 1 else {
+            throw CocoaError(.fileReadCorruptFile)
+        }
+        let frames = cadence_pcm_stream_read_planar(
+            handle, UnsafeRawPointer(planes), Int(buffer.frameCapacity), rate, Int(format.channelCount)
+        )
+        if frames == 0 { return nil }
+        guard frames > 0 else { throw CocoaError(.fileReadCorruptFile) }
+        buffer.frameLength = AVAudioFrameCount(frames)
+        return PCMStreamBuffer(value: buffer)
     }
 }
 
@@ -75,17 +89,18 @@ extension PCMPlaybackBackend {
             do {
                 let reader = try PCMStreamReader(
                     url: item.resolved.playbackURL,
-                    start: Double(item.startingFrame) / item.sampleRate
+                    start: Double(item.startingFrame) / item.sampleRate,
+                    format: item.format
                 )
                 var current = try await reader.next()
                 guard current != nil else { throw CocoaError(.fileReadCorruptFile) }
                 for await _ in slots {
                     try Task.checkCancellation()
-                    guard let self, scheduleGeneration == generation, let chunk = current else { return }
+                    guard let self, scheduleGeneration == generation, let currentBuffer = current else { return }
                     let next = try await reader.next()
                     try Task.checkCancellation()
                     guard scheduleGeneration == generation else { return }
-                    let buffer = try playbackBuffer(chunk, format: item.format)
+                    let buffer = currentBuffer.value
                     streamFrameCounts[ticket, default: 0] += AVAudioFramePosition(buffer.frameLength)
                     if next == nil {
                         streamReady.insert(ticket)
@@ -100,6 +115,7 @@ extension PCMPlaybackBackend {
                         return
                     }
                     playerNode.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataConsumed) { _ in
+                        reader.recycle(currentBuffer)
                         signal.yield(())
                     }
                     streamReady.insert(ticket)
@@ -130,24 +146,5 @@ extension PCMPlaybackBackend {
             schedule(next, generation: generation, segmentTicket: preparedSegmentTicket,
                      startingSampleTime: currentScheduledEndSample)
         }
-    }
-
-    private func playbackBuffer(_ packet: DecodedPCMChunk, format: AVAudioFormat) throws -> AVAudioPCMBuffer {
-        let count = packet.channels
-        guard count > 0, count == Int(format.channelCount), Double(packet.rate) == format.sampleRate,
-              packet.samples.count.isMultiple(of: count) else {
-            throw CocoaError(.fileReadCorruptFile)
-        }
-        let frames = packet.samples.count / count
-        guard let buffer = AVAudioPCMBuffer(pcmFormat: format, frameCapacity: AVAudioFrameCount(frames)),
-              let channels = buffer.floatChannelData else { throw CocoaError(.fileReadCorruptFile) }
-        buffer.frameLength = AVAudioFrameCount(frames)
-        for channel in 0 ..< count {
-            let target = channels[channel]
-            for frame in 0 ..< frames {
-                target[frame] = packet.samples[frame * count + channel]
-            }
-        }
-        return buffer
     }
 }

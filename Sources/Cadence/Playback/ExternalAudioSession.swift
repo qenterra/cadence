@@ -176,6 +176,8 @@ final class ExternalAudioSession {
             artworkID: artwork?.id,
             replayGainTrackGain: metadata.sourceMetadata?.replayGainTrackGain,
             replayGainTrackPeak: metadata.sourceMetadata?.replayGainTrackPeak,
+            replayGainAlbumGain: metadata.sourceMetadata?.replayGainAlbumGain,
+            replayGainAlbumPeak: metadata.sourceMetadata?.replayGainAlbumPeak,
             year: metadata.year,
             discNumber: metadata.discNumber,
             trackNumber: metadata.trackNumber
