@@ -201,6 +201,7 @@ private extension LibraryStore {
         if selectedPlaylistTracks.replaceMatchingTracks(from: replacements) {
             selectedPlaylistTracksContentClock.advance()
         }
+        selectedPlaylistWindow?.replace(Array(replacements.values))
         if catalogSearchResults.tracks.replaceMatchingTracks(from: replacements) {
             catalogSearchTracksContentClock.advance()
         }
@@ -243,6 +244,7 @@ private extension LibraryStore {
         ) {
             selectedPlaylistTracksContentClock.advance()
         }
+        selectedPlaylistWindow?.replace(projection)
         if catalogSearchResults.tracks.replaceElement(
             id: projection.id,
             with: projection

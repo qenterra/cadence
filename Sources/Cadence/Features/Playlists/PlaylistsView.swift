@@ -204,6 +204,12 @@ private extension PlaylistsView {
                 for: playlist.id
             )
             let tracks = trackSource?.tracks ?? []
+            let window = store.ownsSelectedPlaylistTracks(for: playlist.id) ? store.selectedPlaylistWindow : nil
+            let windowFailure: String? = if case let .failed(message) = window?.firstPageState {
+                message
+            } else {
+                nil
+            }
             VStack(spacing: 0) {
                 playlistHeader(playlist)
 
@@ -211,7 +217,7 @@ private extension PlaylistsView {
                    tracks.isEmpty {
                     ProgressView("Loading Playlist")
                         .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if let failure = store.selectedPlaylistTracksState.failure,
+                } else if let message = store.selectedPlaylistTracksState.failure?.message ?? windowFailure,
                           tracks.isEmpty {
                     ContentUnavailableView {
                         Label(
@@ -219,7 +225,7 @@ private extension PlaylistsView {
                             systemImage: "exclamationmark.triangle"
                         )
                     } description: {
-                        Text(failure.message)
+                        Text(message)
                     } actions: {
                         Button("Retry") {
                             Task {
@@ -228,7 +234,7 @@ private extension PlaylistsView {
                         }
                     }
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
-                } else if tracks.isEmpty {
+                } else if tracks.isEmpty, window == nil {
                     ContentUnavailableView {
                         Label("Empty Playlist", systemImage: "music.note.list")
                     } description: {
@@ -245,7 +251,7 @@ private extension PlaylistsView {
                     ProductionTrackList(
                         model: model,
                         tracks: trackSource.tracks,
-                        contentVersion: trackSource.contentVersion,
+                        contentVersion: window == nil ? trackSource.contentVersion : nil,
                         context: .playlist(playlist.id),
                         playlistID: playlist.id,
                         queueSource: .playlist(playlist.id),
@@ -256,6 +262,10 @@ private extension PlaylistsView {
                                     trackIDs: trackIDs
                                 )
                             }
+                        },
+                        virtualWindow: window,
+                        repositorySortAction: window == nil ? nil : { sort in
+                            await store.sortSelectedPlaylistWindow(id: playlist.id, sort: sort)
                         },
                         refreshAction: {
                             await store.refresh(.playlists)
@@ -300,19 +310,7 @@ private extension PlaylistsView {
         }
         .contentShape(Rectangle())
         .onTapGesture(count: 2) {
-            guard
-                let source = store.selectedPlaylistTrackSource(
-                    for: playlist.id
-                ),
-                let first = source.tracks.first
-            else {
-                return
-            }
-            model.playProductionTrack(
-                first,
-                within: source.tracks,
-                source: .playlist(playlist.id)
-            )
+            playPlaylist(playlist, shuffled: false)
         }
         .contextMenu {
             playlistActions(playlist)

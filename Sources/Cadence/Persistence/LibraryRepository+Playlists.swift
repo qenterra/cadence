@@ -208,6 +208,26 @@ extension LibraryRepository {
         )
     }
 
+    func orderedPlaylistTrackIDs(_ playlistID: UUID) throws -> [UUID] {
+        _ = try requiredPlaylistRecord(id: playlistID)
+        let predicate = #Predicate<PlaylistEntryRecord> { $0.playlistID == playlistID }
+        var descriptor = FetchDescriptor(
+            predicate: predicate, sortBy: [SortDescriptor(\.position), SortDescriptor(\.id)]
+        )
+        descriptor.propertiesToFetch = [\.trackID]
+        return try modelContext.fetch(descriptor).map(\.trackID)
+    }
+
+    func movePlaylistTracks(_ playlistID: UUID, moving: Set<UUID>, before anchor: UUID?) throws {
+        let order = try orderedPlaylistTrackIDs(playlistID)
+        let moved = order.filter(moving.contains)
+        guard !moved.isEmpty, anchor.map(moving.contains) != true else { return }
+        var remaining = order.filter { !moving.contains($0) }
+        let index = anchor.flatMap(remaining.firstIndex) ?? remaining.endIndex
+        remaining.insert(contentsOf: moved, at: index)
+        if remaining != order { try reorderPlaylist(playlistID: playlistID, orderedTrackIDs: remaining) }
+    }
+
     func createPlaylist(
         name requestedName: String
     ) throws -> LibraryPlaylistProjection {

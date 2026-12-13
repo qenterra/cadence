@@ -116,6 +116,7 @@ final class LibraryStore {
 
     private(set) var selectedPlaylistTracksOwnerID: UUID?
     var selectedPlaylistTracks: [LibraryTrackProjection] = []
+    var selectedPlaylistWindow: LibraryTrackWindow?
     var selectedPlaylistTracksState = LibraryContentLoadState.idle
     var tagRevision = 0
     var trashOperations: [LibraryTrashProjection] = []
@@ -763,6 +764,7 @@ extension LibraryStore {
     }
 
     func retireSelectedPlaylistTracksContent() {
+        selectedPlaylistWindow = nil
         replaceSelectedPlaylistTracksContent(with: [], ownerID: nil)
     }
 

@@ -284,6 +284,7 @@ final class CadenceAppModel {
     @ObservationIgnored let managedRecoveryCheckpoint:
         ManagedRecoveryCheckpoint
     let playbackCoordinator: PlaybackCoordinator?
+    @ObservationIgnored var productionPlaybackRequestID = UUID()
     let externalAudioSession: ExternalAudioSession?
     let libraryRelocator: LibraryRelocator
     let libraryResetter: ManagedLibraryResetter

@@ -6,6 +6,8 @@ import SwiftData
 actor LibraryRepository {
     static let maximumPageSize = 200
     var trackWindowOrders: [LibraryTrackQuery: TrackWindowOrder] = [:]
+    var playlistWindowMembership: (id: UUID, version: TrackTableContentVersion, ids: [UUID])?
+    var playlistWindowOrder: (id: UUID, version: TrackTableContentVersion, sort: LibraryTrackSort, ids: [UUID])?
 
     struct TrackWindowOrder {
         let version: TrackTableContentVersion

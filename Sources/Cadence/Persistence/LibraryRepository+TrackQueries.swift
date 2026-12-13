@@ -2,6 +2,38 @@ import Foundation
 import SwiftData
 
 extension LibraryRepository {
+    func playlistTracksWindow(
+        _ playlistID: UUID, sort: LibraryTrackSort, offset: Int, limit: Int, version: TrackTableContentVersion?
+    ) throws -> [LibraryTrackProjection] {
+        let offset = max(offset, 0)
+        let limit = min(max(limit, 1), Self.maximumPageSize)
+        if let version, let cached = playlistWindowOrder,
+           cached.id == playlistID, cached.version == version, cached.sort == sort {
+            return try trackProjections(inOrder: Array(cached.ids.dropFirst(offset).prefix(limit)))
+        }
+        let ids: [UUID]
+        if let version, let cached = playlistWindowMembership, cached.id == playlistID, cached.version == version {
+            ids = cached.ids
+        } else {
+            ids = try orderedPlaylistTrackIDs(playlistID)
+            if let version { playlistWindowMembership = (playlistID, version, ids) }
+        }
+        let predicate = #Predicate<TrackRecord> { ids.contains($0.id) }
+        var descriptor = FetchDescriptor(predicate: predicate)
+        if sort.field == .album || sort.field == .year {
+            let sorted = try relationshipSortedRecords(descriptor: descriptor, sort: sort)
+            if let version { playlistWindowOrder = (playlistID, version, sort, sorted.map(\.id)) }
+            return try trackProjections(Array(sorted.dropFirst(offset).prefix(limit)))
+        }
+        descriptor.sortBy = sort.field == .song
+            ? titleSortDescriptors(isAscending: sort.direction == .ascending)
+            : scalarSortDescriptors(sort)
+        descriptor.fetchOffset = offset
+        descriptor.fetchLimit = limit
+        descriptor.relationshipKeyPathsForPrefetching = [\.album, \.artist, \.lyrics]
+        return try trackProjections(modelContext.fetch(descriptor))
+    }
+
     func tracksWindow(
         query: LibraryTrackQuery,
         offset: Int,

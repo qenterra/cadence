@@ -41,9 +41,11 @@ extension TrackTableCore.Coordinator {
             return nil
         }
         let draggedIDs = draggedTrackIDs(for: [track.id])
-        let orderedIDs = queueIDProvider.orderedIDs.filter(
-            draggedIDs.contains
-        )
+        let orderedIDs = if parent.virtualWindow != nil {
+            draggedIDs.sorted { (index(of: $0) ?? Int.max) < (index(of: $1) ?? Int.max) }
+        } else {
+            queueIDProvider.orderedIDs.filter(draggedIDs.contains)
+        }
         guard !orderedIDs.isEmpty else {
             return nil
         }
@@ -67,6 +69,7 @@ extension TrackTableCore.Coordinator {
             operation == .above,
             row >= 0,
             row <= parent.totalCount,
+            parent.virtualWindow == nil || row == parent.totalCount || track(at: row) != nil,
             !dragPayloads(from: info).isEmpty
         else {
             return []
@@ -117,6 +120,14 @@ extension TrackTableCore.Coordinator {
         let movingIDs = draggedTrackIDs(for: sourceIDs)
         guard !movingIDs.isEmpty else {
             return false
+        }
+        if parent.virtualWindow != nil, let playlistID = parent.playlistID {
+            let anchor = track(at: row)?.id
+            guard row == parent.totalCount || anchor != nil,
+                  anchor.map(movingIDs.contains) != true else { return false }
+            let store = parent.model.librarySession.store
+            Task { await store.moveSelectedPlaylistTracks(id: playlistID, moving: movingIDs, before: anchor) }
+            return true
         }
         let reordered: [UUID]
         if let targetID = row < queueIDProvider.orderedIDs.count
