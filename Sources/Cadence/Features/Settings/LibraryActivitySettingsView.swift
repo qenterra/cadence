@@ -27,9 +27,10 @@ struct LibraryActivitySettingsView: View {
         }
         .task(id: model.librarySession.location?.packageURL) {
             while !Task.isCancelled {
-                await model.checkLibraryHealth()
                 if cloud { await measureCache(clean: true) }
-                do { try await Task.sleep(for: .seconds(30)) } catch { return }
+                await model.checkLibraryHealth()
+                let interval: Duration = snapshot.pending > 0 ? .seconds(30) : .seconds(120)
+                do { try await Task.sleep(for: interval) } catch { return }
             }
         }
         .onChange(of: cacheLimit) { Task { await measureCache(clean: true) } }
@@ -80,8 +81,8 @@ struct LibraryActivitySettingsView: View {
                 Task {
                     model.linkedLibrarySources.refresh()
                     if cloud, model.cloudLibrarySync.status == .synced { model.cloudLibrarySync.requestSync() }
-                    await model.checkLibraryHealth()
                     if cloud { await measureCache(clean: true) }
+                    await model.checkLibraryHealth()
                 }
             }
             .disabled(model.libraryHealth.running)
@@ -203,7 +204,8 @@ struct LibraryActivitySettingsView: View {
                 }
             }
             Text("""
-            Cadence clears temporary copies based on when they were last played. +            Offline downloads are kept separately. macOS manages its own iCloud Drive cache.
+            Cadence clears temporary copies based on when they were last played. \
+            Offline downloads are kept separately. macOS manages its own iCloud Drive cache.
             """)
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -211,6 +213,7 @@ struct LibraryActivitySettingsView: View {
                 Task {
                     _ = try? await CloudPlaybackCache.shared.clean(clearing: true)
                     await measureCache()
+                    await model.checkLibraryHealth()
                 }
             }
         }

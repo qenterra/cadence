@@ -136,8 +136,19 @@ actor LibraryRepository {
     }
 
     func existingTrackIDs(in ids: [UUID]) throws -> Set<UUID> {
+        let requested = Set(ids)
+        var catalog = FetchDescriptor<TrackRecord>()
+        catalog.propertiesToFetch = [\.id]
+        if requested.count >= 4096, try modelContext.fetchCount(catalog) / 2 <= requested.count {
+            var result: Set<UUID> = []
+            for record in try modelContext.fetch(catalog, batchSize: 1024) {
+                try Task.checkCancellation()
+                if requested.contains(record.id) { result.insert(record.id) }
+            }
+            return result
+        }
         var result: Set<UUID> = []
-        for chunk in Array(Set(ids)).chunked(maximumCount: 100) {
+        for chunk in Array(requested).chunked(maximumCount: 100) {
             try Task.checkCancellation()
             let predicate = #Predicate<TrackRecord> { chunk.contains($0.id) }
             var descriptor = FetchDescriptor(predicate: predicate)

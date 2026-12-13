@@ -44,7 +44,7 @@ extension PlaybackCoordinator {
     }
 
     func persistPlaybackSession() {
-        guard persistsPlaybackSession else {
+        guard persistsPlaybackSession, state.transport != .loading else {
             return
         }
         guard preferences.bool(
@@ -58,18 +58,18 @@ extension PlaybackCoordinator {
             return
         }
         playbackSessionStore.save(
-            PlaybackSessionSnapshot(
-                queue: queue,
-                repeatMode: repeatMode,
-                canonicalTrackIDs: canonicalOrder,
-                currentTime: state.currentTime
-            )
+            queue: queue,
+            canonicalTrackIDs: canonicalOrder,
+            canonicalOrderRevision: canonicalOrderRevision,
+            repeatMode: repeatMode,
+            currentTime: state.currentTrack?.id == queue.currentTrackID ? state.currentTime : 0
         )
     }
 
     @discardableResult
     func restorePersistedSession(
-        validTrackIDs: Set<UUID>
+        validTrackIDs: Set<UUID>,
+        snapshot loadedSnapshot: PlaybackSessionSnapshot? = nil
     ) async -> Bool {
         guard !sessionRestoreAttempted else {
             return state.currentTrack != nil
@@ -78,7 +78,7 @@ extension PlaybackCoordinator {
         guard preferences.bool(
                   forKey: CadencePreferences.Keys.restoresQueue
               ),
-              let snapshot = playbackSessionStore.load(),
+              let snapshot = loadedSnapshot ?? playbackSessionStore.load(),
               let restored = snapshot.restoredState(
                   validTrackIDs: validTrackIDs
               )

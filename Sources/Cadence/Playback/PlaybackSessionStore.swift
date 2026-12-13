@@ -74,26 +74,29 @@ struct PlaybackSessionSnapshot: Codable, Equatable, Sendable {
         else {
             return nil
         }
-        let order = unique(orderedTrackIDs.filter(validTrackIDs.contains))
-        guard order.contains(currentTrackID) else {
-            return nil
-        }
-        let canonical = unique(
-            canonicalTrackIDs.filter(validTrackIDs.contains)
+        let order = orderedTrackIDs.filter(validTrackIDs.contains)
+        guard order.contains(currentTrackID) else { return nil }
+        let queue = PlaybackQueueState(
+            source: source,
+            orderedTrackIDs: order,
+            startingAt: currentTrackID,
+            isShuffled: isShuffled
         )
-        let canonicalIDs = Set(canonical)
-        let canonicalWithMissing = canonical + order.filter {
-            !canonicalIDs.contains($0)
-        }
         return (
-            PlaybackQueueState(
-                source: source,
-                orderedTrackIDs: order,
-                startingAt: currentTrackID,
-                isShuffled: isShuffled
-            ),
-            canonicalWithMissing
+            queue,
+            unique(canonicalTrackIDs.filter(validTrackIDs.contains) + queue.orderedTrackIDs)
         )
+    }
+
+    fileprivate init(_ snapshot: Self, with checkpoint: PlaybackSessionCheckpoint) {
+        schemaVersion = snapshot.schemaVersion
+        source = snapshot.source
+        orderedTrackIDs = snapshot.orderedTrackIDs
+        currentTrackID = checkpoint.trackID
+        isShuffled = checkpoint.isShuffled
+        repeatMode = checkpoint.repeatMode
+        canonicalTrackIDs = snapshot.canonicalTrackIDs
+        currentTime = checkpoint.time
     }
 
     private func unique(_ ids: [UUID]) -> [UUID] {
@@ -102,38 +105,128 @@ struct PlaybackSessionSnapshot: Codable, Equatable, Sendable {
     }
 }
 
-struct PlaybackSessionStore {
-    private let defaults: UserDefaults
+private struct PlaybackSessionCheckpoint: Codable, Equatable {
+    let revision: UUID
+    let trackID: UUID
+    let isShuffled: Bool
+    let repeatMode: RepeatMode
+    let time: TimeInterval
+}
 
-    init(defaults: UserDefaults = .standard) {
-        self.defaults = defaults
+@MainActor
+final class PlaybackSessionStore {
+    private struct QueueFile: Codable {
+        let revision: UUID
+        let snapshot: PlaybackSessionSnapshot
     }
 
-    func save(_ snapshot: PlaybackSessionSnapshot) {
-        guard let data = try? JSONEncoder().encode(snapshot) else {
-            return
+    private struct Order: Equatable {
+        let playback: UUID
+        let canonical: UUID
+    }
+
+    private static let queueKey = "playback.session.queue.v2"
+    private static let progressKey = "playback.session.progress.v2"
+    private let defaults: UserDefaults
+    private let queueURL: URL?
+    private var savedOrder: Order?
+    private var revision = UUID()
+    private var lastCheckpoint: PlaybackSessionCheckpoint?
+    private var wasCleared = false
+
+    init(defaults: UserDefaults = .standard, queueURL: URL? = nil) {
+        self.defaults = defaults
+        self.queueURL = queueURL ?? (defaults === UserDefaults.standard ? Self.productionQueueURL() : nil)
+    }
+
+    func save(
+        queue: PlaybackQueueState,
+        canonicalTrackIDs: [UUID],
+        canonicalOrderRevision: UUID,
+        repeatMode: RepeatMode,
+        currentTime: TimeInterval
+    ) {
+        guard let trackID = queue.currentTrackID else { return }
+        let time = currentTime.isFinite ? max(currentTime, 0) : 0
+        let order = Order(playback: queue.orderRevision, canonical: canonicalOrderRevision)
+        wasCleared = false
+        if savedOrder != order {
+            let newRevision = UUID()
+            let snapshot = PlaybackSessionSnapshot(
+                queue: queue, repeatMode: repeatMode, canonicalTrackIDs: canonicalTrackIDs, currentTime: time
+            )
+            let file = QueueFile(revision: newRevision, snapshot: snapshot)
+            guard write(file, key: Self.queueKey, at: queueURL) else { return }
+            revision = newRevision
+            savedOrder = order
+            defaults.removeObject(forKey: CadencePreferences.Keys.playbackSession)
         }
-        defaults.set(data, forKey: CadencePreferences.Keys.playbackSession)
+        let checkpoint = PlaybackSessionCheckpoint(
+            revision: revision, trackID: trackID, isShuffled: queue.isShuffled,
+            repeatMode: repeatMode, time: time
+        )
+        if lastCheckpoint != checkpoint, write(checkpoint, key: Self.progressKey, at: nil) {
+            lastCheckpoint = checkpoint
+        }
     }
 
     func load() -> PlaybackSessionSnapshot? {
-        guard
-            let data = defaults.data(
-                forKey: CadencePreferences.Keys.playbackSession
-            ),
-            let snapshot = try? JSONDecoder().decode(
-                PlaybackSessionSnapshot.self,
-                from: data
-            ),
-            snapshot.schemaVersion == PlaybackSessionSnapshot.currentSchemaVersion
-        else {
+        let file = read(QueueFile.self, key: Self.queueKey, at: queueURL)
+        guard let snapshot = file?.snapshot ?? read(
+                  PlaybackSessionSnapshot.self, key: CadencePreferences.Keys.playbackSession, at: nil
+              ),
+              snapshot.schemaVersion == PlaybackSessionSnapshot.currentSchemaVersion else {
             clear()
             return nil
+        }
+        wasCleared = false
+        // A queue edit may reach disk before its matching progress update.
+        if let file, let checkpoint = read(PlaybackSessionCheckpoint.self, key: Self.progressKey, at: nil),
+           checkpoint.revision == file.revision, checkpoint.time.isFinite, checkpoint.time >= 0 {
+            return PlaybackSessionSnapshot(snapshot, with: checkpoint)
         }
         return snapshot
     }
 
     func clear() {
-        defaults.removeObject(forKey: CadencePreferences.Keys.playbackSession)
+        guard !wasCleared else { return }
+        wasCleared = true
+        savedOrder = nil
+        lastCheckpoint = nil
+        for key in [Self.queueKey, Self.progressKey, CadencePreferences.Keys.playbackSession] {
+            defaults.removeObject(forKey: key)
+        }
+        if let queueURL { try? FileManager.default.removeItem(at: queueURL) }
+    }
+
+    private static func productionQueueURL() -> URL? {
+        do {
+            let directory = try FileManager.default.url(
+                for: .applicationSupportDirectory, in: .userDomainMask, appropriateFor: nil, create: true
+            ).appending(path: "Cadence", directoryHint: .isDirectory)
+            try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+            return directory.appending(path: "PlaybackQueue.json", directoryHint: .notDirectory)
+        } catch {
+            return nil
+        }
+    }
+
+    private func read<Value: Decodable>(_ type: Value.Type, key: String, at url: URL?) -> Value? {
+        let data = if let url { try? Data(contentsOf: url) } else { defaults.data(forKey: key) }
+        return data.flatMap { try? JSONDecoder().decode(type, from: $0) }
+    }
+
+    private func write(_ value: some Encodable, key: String, at url: URL?) -> Bool {
+        do {
+            let data = try JSONEncoder().encode(value)
+            if let url {
+                try data.write(to: url, options: .atomic)
+            } else {
+                defaults.set(data, forKey: key)
+            }
+            return true
+        } catch {
+            return false
+        }
     }
 }

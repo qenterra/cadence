@@ -41,6 +41,29 @@ struct LibraryActivityTests {
         }
     }
 
+    @Test("Clearing temporary cache preserves active playback and nearby offline files")
+    func clearTemporaryCache() async throws {
+        let name = UUID().uuidString
+        let root = FileManager.default.temporaryDirectory.appending(path: name, directoryHint: .isDirectory)
+        let temporary = root.appending(path: "Cache", directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: temporary, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let source = root.appending(path: "Offline.flac")
+        let oldCopy = temporary.appending(path: "Unused.flac")
+        let content = Data(repeating: 1, count: 512)
+        try content.write(to: source)
+        try content.write(to: oldCopy)
+
+        let cache = CloudPlaybackCache(directory: temporary)
+        let cached = try await cache.prepare(source, hash: "test")
+        let active = try #require(cached)
+        #expect(try await cache.bytesOnDisk() == 1024)
+        #expect(try await cache.clean(clearing: true) == 512)
+        #expect(!FileManager.default.fileExists(atPath: oldCopy.path))
+        #expect(try Data(contentsOf: active.url) == content)
+        #expect(try Data(contentsOf: source) == content)
+    }
+
     @Test("M3U8 preserves Unicode names, order and portable track identifiers")
     func portablePlaylist() throws {
         let base = URL(filePath: "/Music")

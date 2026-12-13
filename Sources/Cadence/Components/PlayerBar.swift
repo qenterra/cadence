@@ -116,7 +116,7 @@ private extension PlayerBar {
             }
         )
         // The pinned shared player places its content 4 pt above the bar's midpoint.
-        .offset(y: PlayerBarLayoutMetrics.sharedContentOffset)
+        .offset(y: CGFloat(DesignProductMetrics.cadence.textStack))
         .background(playerChromeBackground)
         .clipped()
     }

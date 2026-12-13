@@ -42,11 +42,11 @@ final class CloudLibrarySync {
         dirtyMarker = marker
         status = .idle
         guard let package, let container else { return }
-        saveObserver = CloudCatalogSaveObserver(container: container) { [weak self] in
+        saveObserver = CloudCatalogSaveObserver(container: container) { [weak self] historyOnly in
             marker?.mark()
             Task { @MainActor in
                 guard let self, self.package?.packageURL == package.packageURL else { return }
-                libraryDidChange()
+                if !historyOnly { libraryDidChange() }
                 if self.status != .paused, self.status != .conflict { self.requestSync() }
             }
         }
@@ -116,11 +116,11 @@ final class CloudLibrarySync {
 private final class CloudCatalogSaveObserver {
     private let token: any NSObjectProtocol
 
-    init(container: ModelContainer, didSave: @escaping @Sendable () -> Void) {
+    init(container: ModelContainer, didSave: @escaping @Sendable (Bool) -> Void) {
         token = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: nil) {
             notification in
             guard let context = notification.object as? ModelContext, context.container === container else { return }
-            didSave()
+            didSave(CatalogSaveContext.changesOnlyListeningHistory)
         }
     }
 

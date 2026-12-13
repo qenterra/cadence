@@ -8,6 +8,7 @@ struct PlaybackQueueState: Equatable, Sendable {
     private(set) var orderedTrackIDs: [UUID]
     private(set) var currentIndex: Int
     private(set) var isShuffled: Bool
+    private(set) var orderRevision = UUID()
 
     init(
         source: PlaybackQueueSource,
@@ -94,16 +95,11 @@ struct PlaybackQueueState: Equatable, Sendable {
         return true
     }
 
-    mutating func replaceOrder(
-        _ trackIDs: [UUID],
-        currentTrackID: UUID
-    ) {
-        let unique = Self.uniqueTrackIDs(trackIDs)
-        guard let currentIndex = unique.firstIndex(of: currentTrackID) else {
-            return
-        }
-        orderedTrackIDs = unique
-        self.currentIndex = currentIndex
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.source == rhs.source
+            && lhs.currentIndex == rhs.currentIndex
+            && lhs.isShuffled == rhs.isShuffled
+            && (lhs.orderRevision == rhs.orderRevision || lhs.orderedTrackIDs == rhs.orderedTrackIDs)
     }
 
     mutating func setShuffled(
@@ -120,6 +116,7 @@ struct PlaybackQueueState: Equatable, Sendable {
             let history = previouslyPlayedTrackIDs
             let upcoming = upNextTrackIDs.shuffled(using: &generator)
             orderedTrackIDs = history + [currentTrackID] + upcoming
+            orderRevision = UUID()
             currentIndex = history.count
         } else {
             _ = replaceUpNextIfChanged(canonicalUpcoming(canonicalOrder))
@@ -210,6 +207,7 @@ struct PlaybackQueueState: Equatable, Sendable {
         }
         let history = previouslyPlayedTrackIDs
         orderedTrackIDs = history + [currentTrackID] + replacement
+        orderRevision = UUID()
         currentIndex = history.count
         return true
     }

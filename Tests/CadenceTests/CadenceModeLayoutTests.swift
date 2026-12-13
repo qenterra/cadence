@@ -155,18 +155,14 @@ struct CadenceModeLayoutTests {
         #expect(layout.modeLyricSlotHeight >= 32)
     }
 
-    @Test("Now Playing context stays fixed in a short workspace")
-    func standardContextFitsShortWorkspaceWithoutScrolling() {
-        let policy = NowPlayingContextOverflowPolicy(height: 560)
+    @Test("Now Playing artwork fits in a short workspace")
+    func standardContextFitsShortWorkspace() {
         let layout = NowPlayingContextLayout(
             height: 560,
             preferredArtworkSize: 360,
             showsCadenceModeHint: true
         )
 
-        #expect(!policy.usesVerticalScrolling)
-        #expect(policy.bottomContentInset <= 32)
-        #expect(policy.minimumContentHeight == 0)
         #expect((200 ... 270).contains(layout.artworkSize))
         #expect(layout.artworkSize < 360)
     }

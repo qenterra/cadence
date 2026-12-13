@@ -2,6 +2,10 @@ import Foundation
 import QenTerraFoundation
 import SwiftData
 
+enum CatalogSaveContext {
+    @TaskLocal static var changesOnlyListeningHistory = false
+}
+
 enum CatalogRenameError: Error, Equatable, LocalizedError, Sendable {
     case emptyName
     case itemUnavailable
@@ -42,8 +46,11 @@ extension LibraryRepository {
         guard let track = try trackRecord(id: trackID) else {
             return nil
         }
+        let historyOnly = !modelContext.hasChanges
         track.lastPlayedAt = date
-        try modelContext.save()
+        try CatalogSaveContext.$changesOnlyListeningHistory.withValue(historyOnly) {
+            try modelContext.save()
+        }
         return try trackProjection(track)
     }
 

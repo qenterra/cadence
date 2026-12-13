@@ -272,6 +272,53 @@ struct PlaybackCustomizationTests {
         #expect(restoredBackend.loadRequests.first?.autoplay == false)
     }
 
+    @Test("Legacy queues restore and checkpoints leave the queue file intact")
+    func legacyQueueAndPositionCheckpoints() throws {
+        let (defaults, suite) = try isolatedDefaults()
+        let directory = FileManager.default.temporaryDirectory.appending(path: suite, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let queueURL = directory.appending(path: "Queue.json")
+        let ids = (0 ..< 1000).map { _ in UUID() }
+        var queue = PlaybackQueueState(source: .allTracks, orderedTrackIDs: ids, startingAt: ids[0])
+        let legacy = PlaybackSessionSnapshot(queue: queue, repeatMode: .all, canonicalTrackIDs: ids, currentTime: 9)
+        try defaults.set(JSONEncoder().encode(legacy), forKey: CadencePreferences.Keys.playbackSession)
+
+        let store = PlaybackSessionStore(defaults: defaults, queueURL: queueURL)
+        #expect(store.load() == legacy)
+        let orderRevision = UUID()
+        store.save(
+            queue: queue, canonicalTrackIDs: ids, canonicalOrderRevision: orderRevision,
+            repeatMode: .all, currentTime: 12
+        )
+        let original = try Data(contentsOf: queueURL)
+        let next = queue.move(by: 1, wrapping: false)
+        #expect(next == ids[1])
+        store.save(
+            queue: queue, canonicalTrackIDs: ids, canonicalOrderRevision: orderRevision,
+            repeatMode: .one, currentTime: 20
+        )
+        #expect(try Data(contentsOf: queueURL) == original)
+
+        let restored = PlaybackSessionStore(defaults: defaults, queueURL: queueURL)
+        #expect(restored.load()?.currentTrackID == ids[1])
+        #expect(restored.load()?.currentTime == 20)
+        #expect(restored.load()?.repeatMode == .one)
+        #expect(defaults.data(forKey: CadencePreferences.Keys.playbackSession) == nil)
+        let cleared = queue.clearUpNext()
+        #expect(cleared)
+        store.save(
+            queue: queue, canonicalTrackIDs: ids, canonicalOrderRevision: orderRevision,
+            repeatMode: .one, currentTime: 21
+        )
+        #expect(restored.load()?.orderedTrackIDs == Array(ids.prefix(2)))
+        store.clear()
+        #expect(restored.load() == nil)
+    }
+
     @Test("Playback resumes after a failed output route recovers when enabled")
     func automaticRouteRecovery() async throws {
         let (defaults, suite) = try isolatedDefaults()

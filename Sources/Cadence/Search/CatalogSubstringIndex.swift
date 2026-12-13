@@ -21,6 +21,7 @@ private final class CatalogIndexInvalidation: @unchecked Sendable {
         observer = NotificationCenter.default.addObserver(
             forName: ModelContext.didSave, object: nil, queue: nil
         ) { [weak self] notification in
+            guard !CatalogSaveContext.changesOnlyListeningHistory else { return }
             if let context = notification.object as? ModelContext, context.container !== container { return }
             guard let self else { return }
             lock.withLock { self.revision &+= 1 }
@@ -39,7 +40,7 @@ actor CatalogSubstringIndex {
     private let invalidation: CatalogIndexInvalidation
     private let container: ModelContainer
     private var ready: (generation: UInt64, database: DatabaseQueue)?
-    private var building = false
+    private var building: (generation: UInt64, task: Task<Void, Never>)?
     private var canUseIndex = true
 
     init(container: ModelContainer) {
@@ -49,10 +50,24 @@ actor CatalogSubstringIndex {
 
     func prepare() async {
         let generation = invalidation.current
-        guard canUseIndex, ready?.generation != generation, !building else { return }
-        building = true
+        guard canUseIndex, ready?.generation != generation else { return }
+        if let building, building.generation == generation {
+            await building.task.value
+            return
+        }
+        building?.task.cancel()
+        let task = Task<Void, Never>(priority: .utility) { [weak self] in
+            guard let self else { return }
+            await rebuild(generation: generation)
+        }
+        building = (generation, task)
+        await task.value
+        if building?.generation == generation { building = nil }
+    }
+
+    private func rebuild(generation: UInt64) async {
+        guard !Task.isCancelled, generation == invalidation.current else { return }
         ready = nil
-        defer { building = false }
         do {
             let database = try DatabaseQueue()
             do {
@@ -67,6 +82,7 @@ actor CatalogSubstringIndex {
             } catch is CancellationError {
                 return
             } catch {
+                guard !Task.isCancelled, generation == invalidation.current else { return }
                 canUseIndex = false
                 return
             }
@@ -151,10 +167,18 @@ extension LibraryRepository {
     func catalogIndexEntries(group: CatalogSearchGroup) throws -> [CatalogIndexEntry] {
         switch group {
         case .tracks:
-            let credits = try modelContext.fetch(FetchDescriptor<TrackArtistCreditRecord>())
-            let byTrack = Dictionary(grouping: credits, by: \.trackID)
-            return try modelContext.fetch(FetchDescriptor<TrackRecord>()).map { track in
-                let names = byTrack[track.id, default: []].map(\.displayArtistName).joined(separator: " ")
+            var credits = FetchDescriptor<TrackArtistCreditRecord>()
+            credits.propertiesToFetch = [\.trackID, \.displayArtistName]
+            var byTrack: [UUID: [String]] = [:]
+            for (offset, credit) in try modelContext.fetch(credits, batchSize: 1024).enumerated() {
+                if offset.isMultiple(of: 512) { try Task.checkCancellation() }
+                byTrack[credit.trackID, default: []].append(credit.displayArtistName)
+            }
+            var tracks = FetchDescriptor<TrackRecord>()
+            tracks.relationshipKeyPathsForPrefetching = [\.artist, \.album]
+            return try modelContext.fetch(tracks, batchSize: 1024).enumerated().map { offset, track in
+                if offset.isMultiple(of: 512) { try Task.checkCancellation() }
+                let names = byTrack[track.id, default: []].joined(separator: " ")
                 let document = [track.normalizedTitle, track.artist?.normalizedName ?? "",
                                 track.album?.normalizedTitle ?? "", names, track.originalFilename]
                     .joined(separator: " ")

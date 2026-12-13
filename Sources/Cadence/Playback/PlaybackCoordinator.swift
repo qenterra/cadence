@@ -54,7 +54,11 @@ final class PlaybackCoordinator {
     let persistsPlaybackSession: Bool
     var resolvedTracks: [UUID: ResolvedPlaybackTrack] = [:]
     var failedTrackIDs: Set<UUID> = []
-    var canonicalOrder: [UUID] = []
+    @ObservationIgnored var canonicalOrder: [UUID] = [] {
+        didSet { canonicalOrderRevision = UUID() }
+    }
+
+    @ObservationIgnored private(set) var canonicalOrderRevision = UUID()
     @ObservationIgnored var onAudibleTrack: ((UUID) -> Void)?
     @ObservationIgnored var historyBaseline: (id: UUID, time: TimeInterval)?
     @ObservationIgnored var historyRecordedTrackID: UUID?

@@ -1,12 +1,6 @@
 import Foundation
 import QenTerraFoundation
 
-struct ProductionSmartCollectionIndex: Sendable {
-    let tracks: [LibraryTrackProjection]
-    let effectiveTagIDsByTrackID: [UUID: Set<UUID>]
-    let tagsByID: [UUID: LibraryTagProjection]
-}
-
 struct ProductionSmartCollectionCandidate: Sendable {
     let id: UUID
     let artist: String
@@ -42,31 +36,6 @@ struct ProductionSmartCollectionRuleData: Sendable {
 }
 
 struct ProductionSmartCollectionEvaluator: Sendable {
-    func evaluate(
-        root: SmartCollectionRuleGroup,
-        index: ProductionSmartCollectionIndex
-    ) -> [LibraryTrackProjection] {
-        let candidates = index.tracks.map { track in
-            ProductionSmartCollectionCandidate(
-                id: track.id,
-                artist: track.artist,
-                album: track.album,
-                year: track.year,
-                codec: track.codec,
-                isFavorite: track.isFavorite,
-                effectiveTagIDs: index.effectiveTagIDsByTrackID[track.id] ?? []
-            )
-        }
-        let matchingIDs = Set(
-            evaluateIDs(
-                root: root,
-                candidates: candidates,
-                tagsByID: index.tagsByID
-            )
-        )
-        return index.tracks.filter { matchingIDs.contains($0.id) }
-    }
-
     func evaluateIDs(
         root: SmartCollectionRuleGroup,
         candidates: [ProductionSmartCollectionCandidate],

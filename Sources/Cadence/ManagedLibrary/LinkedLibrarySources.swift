@@ -47,6 +47,13 @@ final class LinkedLibrarySources {
     @ObservationIgnored private var repository: LibraryRepository?
     @ObservationIgnored private var worker: Task<Void, Never>?
     @ObservationIgnored private var scanned: (@MainActor @Sendable (Bool) async -> Void)?
+    @ObservationIgnored private var lastScan: ScanState?
+
+    private struct ScanState: Equatable {
+        let roots: [UUID: URL]
+        let paths: Set<String>
+        let failedRoots: Set<UUID>
+    }
 
     func configure(
         identity: LibraryIdentity, repository: LibraryRepository, scanned: @escaping @MainActor @Sendable (Bool) async -> Void
@@ -79,6 +86,7 @@ final class LinkedLibrarySources {
         isScanning = false
         identity = nil
         settingsURL = nil
+        lastScan = nil
     }
 
     func connect(_ url: URL, replacing sourceID: UUID? = nil) throws {
@@ -166,6 +174,8 @@ final class LinkedLibrarySources {
         isScanning = true
         defer { if !Task.isCancelled, self.identity == identity { isScanning = false } }
         var changed = false
+        var paths: Set<String> = []
+        var failedRoots: Set<UUID> = []
         do {
             let entries = try await repository.libraryMediaEntries(linkedOnly: true)
             let sourceIDs = Set(entries.compactMap { LinkedMediaPath($0.path)?.sourceID })
@@ -181,6 +191,7 @@ final class LinkedLibrarySources {
                     let result = try await LinkedFolderScanner.shared.scan(folder, root: url)
                     try Task.checkCancellation()
                     guard self.identity == identity else { return }
+                    paths.formUnion(result.paths)
                     if !result.entries.isEmpty {
                         let count = try await repository.commitLinkedMusic(
                             result.entries, sourceName: folder.name, presentPaths: result.paths
@@ -196,13 +207,20 @@ final class LinkedLibrarySources {
                 } catch is CancellationError {
                     return
                 } catch {
+                    guard !Task.isCancelled, self.identity == identity else { return }
+                    failedRoots.insert(folder.id)
                     errors[folder.id] = error.localizedDescription
                 }
             }
             if folders.map(\.id).contains(where: { !knownIDs.contains($0) }) || changedFolderState {
                 try save()
             }
-            if !Task.isCancelled, self.identity == identity { await scanned?(changed) }
+            guard !Task.isCancelled, self.identity == identity else { return }
+            let state = ScanState(roots: roots, paths: paths, failedRoots: failedRoots)
+            if changed || lastScan != state {
+                lastScan = state
+                await scanned?(changed)
+            }
         } catch {
             if !Task.isCancelled, self.identity == identity {
                 for id in roots.keys { errors[id] = error.localizedDescription }
