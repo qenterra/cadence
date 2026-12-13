@@ -233,9 +233,10 @@ struct PCMPlaybackBackendTests {
         )
         try await backend.seek(to: track.track.duration)
         let item = try #require(backend.currentItem)
+        let file = try #require(item.file)
 
         #expect(item.frameCount == 1)
-        #expect(item.startingFrame == item.file.length - 1)
+        #expect(item.startingFrame == file.length - 1)
     }
 
     @Test("Load, seek, and stop clear PCM bass state")
