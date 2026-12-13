@@ -2585,7 +2585,11 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
                                     "flac",
                                     "m4a",
                                     "mp3",
+                                    "oga",
+                                    "ogg",
+                                    "opus",
                                     "wav",
+                                    "wv",
                                 ],
                             }
                         ],

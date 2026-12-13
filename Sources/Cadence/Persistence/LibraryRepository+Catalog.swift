@@ -277,6 +277,20 @@ extension LibraryRepository {
             tagCursor: tags.nextCursor
         )
     }
+
+    func trackRecord(id: UUID) throws -> TrackRecord? {
+        let predicate = #Predicate<TrackRecord> { $0.id == id }
+        var descriptor = FetchDescriptor(predicate: predicate)
+        descriptor.fetchLimit = 1
+        return try modelContext.fetch(descriptor).first
+    }
+
+    func albumRecord(id: UUID) throws -> AlbumRecord? {
+        let predicate = #Predicate<AlbumRecord> { $0.id == id }
+        var descriptor = FetchDescriptor(predicate: predicate)
+        descriptor.fetchLimit = 1
+        return try modelContext.fetch(descriptor).first
+    }
 }
 
 private extension LibraryRepository {
@@ -307,20 +321,6 @@ private extension LibraryRepository {
             return FetchDescriptor(predicate: predicate, sortBy: sort)
         }
         return FetchDescriptor(sortBy: sort)
-    }
-
-    func trackRecord(id: UUID) throws -> TrackRecord? {
-        let predicate = #Predicate<TrackRecord> { $0.id == id }
-        var descriptor = FetchDescriptor(predicate: predicate)
-        descriptor.fetchLimit = 1
-        return try modelContext.fetch(descriptor).first
-    }
-
-    func albumRecord(id: UUID) throws -> AlbumRecord? {
-        let predicate = #Predicate<AlbumRecord> { $0.id == id }
-        var descriptor = FetchDescriptor(predicate: predicate)
-        descriptor.fetchLimit = 1
-        return try modelContext.fetch(descriptor).first
     }
 
     func validatedCatalogName(_ value: String) throws -> String {
