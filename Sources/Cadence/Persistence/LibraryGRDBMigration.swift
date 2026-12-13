@@ -95,7 +95,9 @@ enum LibraryGRDBMigration {
         _: T.Type, context: ModelContext, mapping: [PersistentIdentifier: PersistentIdentifier],
         encoder: JSONEncoder, into db: Database
     ) throws {
-        for model in try context.fetch(FetchDescriptor<T>(), batchSize: 256) {
+        var descriptor = FetchDescriptor<T>()
+        descriptor.includePendingChanges = false
+        for model in try context.fetch(descriptor, batchSize: 256) {
             try Task.checkCancellation()
             guard let id = mapping[model.persistentModelID] else { throw LibraryGRDBError.incompleteMigration }
             var related: [PersistentIdentifier: any BackingData] = [:]

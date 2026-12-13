@@ -1062,6 +1062,7 @@ private extension LocalLibraryCatalogMigration {
             try persist(manifest, localCatalog: localCatalog, fileManager: fileManager)
             manifest.stagedSnapshot = try consolidateSQLiteStore(
                 at: stagedStore,
+                closeWALMode: true,
                 fileManager: fileManager
             )
             manifest.phase = .validated
@@ -1446,6 +1447,7 @@ private extension LocalLibraryCatalogMigration {
 
     func consolidateSQLiteStore(
         at storeURL: URL,
+        closeWALMode: Bool = false,
         fileManager: FileManager
     ) throws -> LocalCatalogMigrationManifest.Snapshot {
         guard fileManager.fileExists(atPath: storeURL.path) else {
@@ -1467,8 +1469,12 @@ private extension LocalLibraryCatalogMigration {
                     quickCheck ?? "no quick_check result"
                 )
             }
-            _ = try database.writeWithoutTransaction { database in
-                try database.checkpoint(.truncate)
+            try database.writeWithoutTransaction { database in
+                _ = try database.checkpoint(.truncate)
+                // A staged file must remain readable when promoted without its sidecars.
+                if closeWALMode, try String.fetchOne(database, sql: "PRAGMA journal_mode = DELETE") != "delete" {
+                    throw LocalCatalogMigrationError.invalidSQLite("Could not close the staged catalog WAL.")
+                }
             }
             try database.close()
         } catch {
