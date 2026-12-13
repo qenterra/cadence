@@ -10,6 +10,7 @@ struct SettingsPresentationTests {
                 "General",
                 "Playback",
                 "Library",
+                "Library Activity",
                 "Interface",
                 "Shortcuts",
                 "Updates",

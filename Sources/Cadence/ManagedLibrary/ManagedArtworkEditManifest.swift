@@ -40,10 +40,7 @@ struct ManagedArtworkDescriptor: Codable, Equatable, Sendable {
     }
 
     func validated() throws -> ManagedArtworkDescriptor {
-        guard pixelWidth > 0, pixelHeight > 0, revision >= 0 else {
-            throw ManagedArtworkEditManifestError.invalidArtwork
-        }
-        guard cropScale >= 1, cropScale <= 4 else {
+        guard pixelWidth > 0, pixelHeight > 0, revision >= 0, cropScale >= 1, cropScale <= 4 else {
             throw ManagedArtworkEditManifestError.invalidArtwork
         }
         try validate(hash: contentHash)

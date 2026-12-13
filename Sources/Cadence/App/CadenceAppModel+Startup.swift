@@ -60,17 +60,18 @@ extension CadenceAppModel {
             return
         }
 
-        if librarySession.store.tracks.isEmpty {
-            await librarySession.store.loadInitialLibrary()
+        if !librarySession.store.hasPublishedInitialCatalog {
+            await librarySession.store.loadLibraryForLaunch(destination: selectedDestination)
         }
         guard librarySession.store.availability == .ready else {
             return
         }
 
+        await restorePlaybackSessionIfNeeded()
         await loadPersistedSmartCollections()
         await librarySession.store.loadPlaylists()
-        await restorePlaybackSessionIfNeeded()
         await runConfiguredLibraryMaintenance()
+        librarySession.store.warmAcousticFingerprintCatalog()
     }
 
     func runConfiguredLibraryMaintenance(

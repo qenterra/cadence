@@ -40,6 +40,33 @@ struct LibraryCatalogSearchPublicationTests {
         #expect(store.catalogSearchResults == authoritativeResults)
     }
 
+    @Test("Catalog FTS matches native results and invalidates after a save")
+    func catalogIndexFollowsTrackRenames() async throws {
+        let fixture = try LibraryEpochFixture(title: "Signal Field")
+        let repository = fixture.repository
+        let store = LibraryStore()
+        try await store.attach(repository: repository)
+        let index = try #require(store.catalogSubstringIndex)
+        let expected = try await repository.catalogSearch(query: "gna")
+        async let warmup: Void = index.prepare()
+        async let search = index.search(repository: repository, query: "gna")
+        let (_, indexed) = try await (warmup, search)
+        #expect(indexed == expected)
+        let track = try #require(expected.tracks.first)
+        #expect(try await index.search(repository: repository, query: "si") == nil)
+
+        let date = Date(timeIntervalSince1970: 1000)
+        _ = try await repository.recordRecentlyPlayed(trackID: track.id, at: date)
+        let afterPlay = try await index.search(repository: repository, query: "gna")
+        #expect(afterPlay?.tracks.first?.lastPlayedAt == date)
+
+        _ = try await repository.renameTrack(id: track.id, title: "Different Title")
+        let filenameMatches = try await index.search(repository: repository, query: "gna")
+        #expect(filenameMatches?.tracks.map(\.title) == ["Different Title"])
+        let newResults = try await index.search(repository: repository, query: "different")
+        #expect(newResults?.tracks.map(\.id) == [track.id])
+    }
+
     @Test("A stale catalog-search result cannot replace reattached results")
     func staleSearchResultCannotAffectReattachedLibrary() async throws {
         let libraryA = try LibraryEpochFixture(title: "Library A")

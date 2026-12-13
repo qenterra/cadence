@@ -63,12 +63,6 @@ struct ManagedAudioMetadataEditor {
             throw ManagedAudioMetadataEditError.invalidField("year")
         }
 
-        let original = try Data(contentsOf: url, options: .mappedIfSafe)
-        let rewritten = try AudioMetadataContainerEditor.rewrite(
-            original,
-            fileExtension: url.pathExtension,
-            edit: edit
-        )
         let temporaryBasename = url.deletingPathExtension().lastPathComponent
         let temporaryFilename = ".\(temporaryBasename).cadence-tags-\(UUID().uuidString).\(url.pathExtension)"
         let temporaryURL = url.deletingLastPathComponent().appending(
@@ -77,17 +71,29 @@ struct ManagedAudioMetadataEditor {
         )
         defer { try? fileManager.removeItem(at: temporaryURL) }
 
-        try rewritten.write(to: temporaryURL, options: .atomic)
-        let onDisk = try Data(contentsOf: temporaryURL, options: .mappedIfSafe)
-        let verified = try AudioMetadataContainerEditor.rewrite(
-            onDisk,
-            fileExtension: url.pathExtension,
-            edit: edit
-        )
-        guard onDisk == rewritten, verified == rewritten else {
-            throw ManagedAudioMetadataEditError.verificationFailed(
-                url.lastPathComponent
+        let fields = [edit.title, edit.artist, edit.album]
+        if url.pathExtension.lowercased() == "flac",
+           fields.allSatisfy({ !$0.utf8.contains(0) }) {
+            try writeFLAC(edit, from: url, to: temporaryURL)
+        } else {
+            let original = try Data(contentsOf: url, options: .mappedIfSafe)
+            let rewritten = try AudioMetadataContainerEditor.rewrite(
+                original,
+                fileExtension: url.pathExtension,
+                edit: edit
             )
+            try rewritten.write(to: temporaryURL, options: .atomic)
+            let onDisk = try Data(contentsOf: temporaryURL, options: .mappedIfSafe)
+            let verified = try AudioMetadataContainerEditor.rewrite(
+                onDisk,
+                fileExtension: url.pathExtension,
+                edit: edit
+            )
+            guard onDisk == rewritten, verified == rewritten else {
+                throw ManagedAudioMetadataEditError.verificationFailed(
+                    url.lastPathComponent
+                )
+            }
         }
 
         _ = try fileManager.replaceItemAt(
@@ -96,6 +102,32 @@ struct ManagedAudioMetadataEditor {
             backupItemName: nil,
             options: []
         )
+    }
+
+    private func writeFLAC(
+        _ edit: ManagedAudioMetadataEdit,
+        from source: URL,
+        to destination: URL
+    ) throws {
+        let result = source.withUnsafeFileSystemRepresentation { sourcePath -> UInt8 in
+            destination.withUnsafeFileSystemRepresentation { destinationPath in
+                guard let sourcePath, let destinationPath else { return 2 }
+                return cadence_rewrite_flac(
+                    sourcePath,
+                    destinationPath,
+                    edit.title,
+                    edit.artist,
+                    edit.album,
+                    Int32(edit.year ?? -1)
+                )
+            }
+        }
+        switch result {
+        case 0: return
+        case 1: throw ManagedAudioMetadataEditError.malformedContainer("FLAC")
+        case 3: throw ManagedAudioMetadataEditError.verificationFailed(source.lastPathComponent)
+        default: throw CocoaError(.fileWriteUnknown)
+        }
     }
 }
 

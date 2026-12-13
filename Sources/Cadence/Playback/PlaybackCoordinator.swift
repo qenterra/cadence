@@ -54,7 +54,17 @@ final class PlaybackCoordinator {
     let persistsPlaybackSession: Bool
     var resolvedTracks: [UUID: ResolvedPlaybackTrack] = [:]
     var failedTrackIDs: Set<UUID> = []
-    var canonicalOrder: [UUID] = []
+    @ObservationIgnored var canonicalOrder: [UUID] = [] {
+        didSet { canonicalOrderRevision = UUID() }
+    }
+
+    @ObservationIgnored private(set) var canonicalOrderRevision = UUID()
+    @ObservationIgnored var onAudibleTrack: ((UUID) -> Void)?
+    @ObservationIgnored var historyBaseline: (id: UUID, time: TimeInterval)?
+    @ObservationIgnored var historyRecordedTrackID: UUID?
+    @ObservationIgnored var sleepTask: Task<Void, Never>?
+    var sleepDeadline: Date?
+    var sleepAtTrackEnd: UUID?
     var loadGeneration = 0
     var routeGeneration = 0
     var pendingOutputRoute: AudioRouteSnapshot?
@@ -88,12 +98,21 @@ final class PlaybackCoordinator {
     @ObservationIgnored
     var bassEnvelope: PlaybackBassEnvelope?
     @ObservationIgnored
+    var bassPreview: PlaybackBassPreview?
+    @ObservationIgnored
+    var bassPartialEnvelope: PlaybackBassPreview?
+    @ObservationIgnored
     var bassEnvelopeTrackID: UUID?
     @ObservationIgnored
     var bassPresentationIsActive = false
     @ObservationIgnored
     var bassEnvelopeCache = PlaybackBassEnvelopeCache(capacity: 8)
+    var currentAudioAnalysis: AudioFeatureAnalysis?
+    @ObservationIgnored var audioAnalysisTrackID: UUID?
+    @ObservationIgnored var audioAnalysisWorker: Task<AudioFeatureAnalysis?, Never>?
+    @ObservationIgnored var audioAnalysisPartialBass: PlaybackBassEnvelope?
     let bassEnvelopeLoader: PlaybackBassEnvelopeLoading
+    let usesProgressiveBassAnalysis: Bool
     var repeatMode: RepeatMode = .off
     private(set) var volume: Float = 0.72
 
@@ -106,8 +125,7 @@ final class PlaybackCoordinator {
         notificationController: CadenceNotificationController? = nil,
         preferences: UserDefaults = .standard,
         persistsPlaybackSession: Bool = true,
-        bassEnvelopeLoader: @escaping PlaybackBassEnvelopeLoading =
-            defaultPlaybackBassEnvelopeLoader
+        bassEnvelopeLoader: PlaybackBassEnvelopeLoading? = nil
     ) {
         self.resolver = resolver
         self.backends = Dictionary(
@@ -119,9 +137,11 @@ final class PlaybackCoordinator {
         self.preferences = preferences
         playbackSessionStore = PlaybackSessionStore(defaults: preferences)
         self.persistsPlaybackSession = persistsPlaybackSession
-        self.bassEnvelopeLoader = bassEnvelopeLoader
+        self.bassEnvelopeLoader = bassEnvelopeLoader ?? defaultPlaybackBassEnvelopeLoader
+        usesProgressiveBassAnalysis = bassEnvelopeLoader == nil
 
         CadencePreferences.registerDefaults(in: preferences)
+        refreshEqualizer()
 
         for backend in backends {
             backend.onEvent = { [weak self] event in
@@ -263,7 +283,7 @@ final class PlaybackCoordinator {
     func previous() async {
         if CadencePreferences.previousTrackBehavior(in: preferences)
             == .restartCurrent,
-            presentationTime() > 3 {
+           presentationTime() > 3 {
             await seek(to: 0)
         } else {
             await move(by: -1, reason: .manual)
@@ -271,20 +291,12 @@ final class PlaybackCoordinator {
     }
 
     func setShuffleEnabled(_ enabled: Bool) {
-        guard var queue = state.queue,
-              let currentTrackID = queue.currentTrackID
-        else {
+        guard var queue = state.queue, queue.isShuffled != enabled else {
             return
         }
-
-        if enabled {
-            var generator = SystemRandomNumberGenerator()
-            queue.setShuffled(true, using: &generator)
-        } else {
-            queue.replaceOrder(canonicalOrder, currentTrackID: currentTrackID)
-            var generator = SystemRandomNumberGenerator()
-            queue.setShuffled(false, using: &generator)
-        }
+        var generator = SystemRandomNumberGenerator()
+        queue.setShuffled(enabled, canonicalOrder: canonicalOrder, using: &generator)
+        if !enabled { canonicalOrder = queue.orderedTrackIDs }
         state.queue = queue
         publishState()
         Task {
@@ -301,12 +313,15 @@ final class PlaybackCoordinator {
     }
 
     func stop(resetQueue: Bool = true) {
+        historyBaseline = nil
+        historyRecordedTrackID = nil
         routeRecoveryShouldResume = false
         advancePlaybackIntent(
             currentItemID: nil,
             transport: .idle
         )
         invalidateBassState()
+        invalidateAudioFeatureAnalysis()
         backends.values.forEach { $0.stop() }
         loadGeneration += 1
         routeGeneration += 1
@@ -333,6 +348,7 @@ final class PlaybackCoordinator {
     }
 
     func shutdown() {
+        invalidateAudioFeatureAnalysis()
         state.currentTime = presentationTime()
         persistPlaybackSession()
         audioRouteProvider.stopMonitoring()

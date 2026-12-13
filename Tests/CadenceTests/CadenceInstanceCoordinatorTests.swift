@@ -76,7 +76,6 @@ struct CadenceInstanceCoordinatorTests {
 
         #expect(messaging.sentBatches == [[file]])
         #expect(activator.activationCount == 1)
-        #expect(!CadenceMainScenePolicy.allowsMultipleWindows)
     }
 
     @Test("Remote batches are delivered to the owning process")

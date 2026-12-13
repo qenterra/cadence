@@ -1,10 +1,10 @@
 # Privacy
 
-Last updated: September 20, 2026
+Last updated: December 12, 2026
 
-Cadence is a local macOS music player and library manager. It does not include
-an account system, analytics, advertising, telemetry, or crash-reporting
-service.
+Cadence is a macOS music player and library manager with optional iCloud Drive
+storage. It does not include an account system, analytics, advertising,
+telemetry, or a crash-reporting service.
 
 ## Data Cadence handles
 
@@ -19,12 +19,18 @@ The managed folder can contain audio, artwork, lyrics, import manifests, a
 stable library identity, and recoverable Trash data. The SwiftData catalog and
 derived lyrics-search index stay in Cadence's sandboxed Application Support
 directory on this Mac. Cadence also stores interface and playback preferences
-through macOS preferences.
+through macOS preferences. When you select iCloud Drive in Library settings,
+macOS syncs managed files and a catalog snapshot through your Apple Account.
+The snapshot contains playlists and metadata from your library. The selected
+iCloud library also contains a device activity record with a Cadence-generated
+identifier, device name, track counts, and the last check time. macOS shares
+this record through the selected library folder. Files you
+choose to keep offline also have a local copy in Application Support.
 
 ## Data not sent to QenTerra
 
 Cadence does not transmit your managed library or listening data to Nikita
-Melnychenko (QenTerra), iCloud, or an analytics service.
+Melnychenko (QenTerra) or an analytics service.
 The app opens a URL in your default browser only after you select a GitHub,
 Wiki, or license link in Settings.
 When automatic update checks are enabled, Sparkle reads the public Cadence
@@ -50,8 +56,9 @@ You can:
 
 - delete or restore managed items from Cadence Trash;
 - empty Cadence Trash;
-- use **Delete Entire Library** to remove both the managed folder and its local
-  Application Support catalog;
+- use **Delete Library** in local storage mode to remove the managed folder
+  and its Application Support catalog;
+- switch library storage between this Mac and iCloud Drive;
 - reset Cadence preferences through macOS or by removing the app's preference
   data; and
 - disable automatic update checks or automatic downloads in Settings.

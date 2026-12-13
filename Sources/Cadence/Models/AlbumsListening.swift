@@ -99,60 +99,6 @@ struct AlbumTrackTagItem: Identifiable, Hashable, Sendable {
     }
 }
 
-struct AlbumsLayoutMetrics: Hashable, Sendable {
-    static let horizontalPadding: CGFloat = 28
-    static let tileSpacing: CGFloat = 24
-    static let minimumTileWidth = CatalogCardLayoutMetrics.cardWidth
-
-    let columnCount: Int
-    let tileWidth: CGFloat
-
-    init(totalWidth: CGFloat) {
-        let contentWidth = max(
-            totalWidth - Self.horizontalPadding * 2,
-            Self.minimumTileWidth
-        )
-        let fittedColumns = Int(
-            (contentWidth + Self.tileSpacing)
-                / (Self.minimumTileWidth + Self.tileSpacing)
-        )
-        columnCount = max(fittedColumns, 1)
-        tileWidth = CatalogCardLayoutMetrics.cardWidth
-    }
-
-    var shelfCapacity: Int {
-        columnCount
-    }
-}
-
-struct AlbumDetailLayoutMetrics: Hashable, Sendable {
-    let artworkSize: CGFloat
-
-    init(totalWidth: CGFloat) {
-        artworkSize = min(max(totalWidth * 0.17, 180), 220)
-    }
-}
-
-struct AlbumTrackTableColumnWidths: Hashable, Sendable {
-    let index: CGFloat
-    let title: CGFloat
-    let format: CGFloat
-    let duration: CGFloat
-    let actions: CGFloat
-
-    init(totalWidth: CGFloat) {
-        index = 48
-        format = 92
-        duration = 72
-        actions = 44
-        title = max(totalWidth - index - format - duration - actions, 180)
-    }
-
-    var total: CGFloat {
-        index + title + format + duration + actions
-    }
-}
-
 enum AlbumListeningProjection {
     static func sortedAlbums(
         _ albums: [AlbumPreview],

@@ -732,8 +732,7 @@ struct VirtualTrackMutationFixture {
         trackID = track.id
         image = try #require(
             Data(
-                base64Encoded:
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAA"
+                base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAA"
                     + "C0lEQVR42mP8/x8AAusB9WlRkwAAAABJRU5ErkJggg=="
             )
         )

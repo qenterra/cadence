@@ -119,10 +119,7 @@ extension ManagedLyricsService {
         _ recovery: ManagedLyricsRecoveryResult,
         after error: any Error
     ) -> any Error {
-        guard recovery != .empty else {
-            return error
-        }
-        guard !(error is any ManagedLyricsRecoveryCarryingError) else {
+        guard recovery != .empty, !(error is any ManagedLyricsRecoveryCarryingError) else {
             return error
         }
         return ManagedLyricsSaveFailure(
@@ -137,10 +134,7 @@ extension ManagedArtworkService {
         _ recovery: ManagedArtworkRecoveryResult,
         after error: any Error
     ) -> any Error {
-        guard recovery != .empty else {
-            return error
-        }
-        guard !(error is any ManagedArtworkRecoveryCarryingError) else {
+        guard recovery != .empty, !(error is any ManagedArtworkRecoveryCarryingError) else {
             return error
         }
         return ManagedArtworkMutationFailure(

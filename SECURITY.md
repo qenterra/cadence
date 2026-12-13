@@ -2,7 +2,7 @@
 
 ## Supported version
 
-Cadence `1.0.1` is the current public release. Security fixes target the
+Cadence `1.0.3` is the current public release. Security fixes target the
 current `main` branch. The release is ad-hoc signed and not notarized.
 
 ## Report a vulnerability
@@ -37,7 +37,7 @@ Cadence:
 - does not include an analytics SDK or embedded web view.
 
 Do not weaken sandbox entitlements, path containment, duplicate validation,
-managed-file rollback, or SwiftData migration checks to work around a local
+managed-file rollback, or catalog migration checks to work around a local
 problem.
 
 ## Secrets and private data

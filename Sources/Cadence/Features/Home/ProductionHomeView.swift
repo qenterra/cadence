@@ -136,6 +136,8 @@ struct ProductionHomeView: View {
                 ) {
                     model.requestNavigationDestination(.importMusic)
                 }
+                Button("Connect Existing Library…") { model.connectExistingLibrary() }
+                    .padding(.bottom, CadenceLayout.pageInset)
             }
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .background(CadenceTheme.contentBackground)
@@ -167,7 +169,7 @@ struct ProductionHomeView: View {
 
     @ViewBuilder
     var recentlyPlayed: some View {
-        let tracks = HomeListeningSelection.recentItems(
+        let tracks = HomeListeningSelection.items(
             store.recentlyPlayedTracks,
             limit: 6
         )
@@ -206,7 +208,7 @@ struct ProductionHomeView: View {
     }
 
     private var hasRecentItems: Bool {
-        !HomeListeningSelection.recentItems(
+        !HomeListeningSelection.items(
             store.recentlyPlayedTracks,
             limit: 1
         ).isEmpty

@@ -43,8 +43,82 @@ struct LocalLibraryStorageTests {
         let context = ModelContext(reopened)
         let tags = try context.fetch(FetchDescriptor<TagRecord>())
         #expect(tags.map(\.displayPath) == ["Local / Canonical"])
+        #expect(try LibraryGRDBDatabase.usesGRDB(at: localCatalog.storeURL))
         #expect(FileManager.default.fileExists(atPath: localCatalog.storeURL.path))
         #expect(!FileManager.default.fileExists(atPath: package.metadataStoreURL.path))
         withExtendedLifetime(source) {}
+    }
+
+    @MainActor
+    @Test("GRDB migration preserves track and playlist identities, relationships, and subsequent writes")
+    func migratesLibraryAndReopensSnapshot() throws {
+        let directory = FileManager.default.temporaryDirectory.appending(
+            path: "Cadence-GRDB-\(UUID().uuidString)", directoryHint: .isDirectory
+        )
+        defer { try? FileManager.default.removeItem(at: directory) }
+        let support = directory.appending(path: "Application Support", directoryHint: .isDirectory)
+        let location = ManagedLibraryLocation(musicDirectory: directory.appending(path: "Music"))
+        let package = ManagedLibraryPackage(location: location)
+        try package.bootstrapForConfirmedImport()
+        let identity = LibraryIdentity()
+        try package.writeIdentity(identity)
+        let local = LocalLibraryCatalogLocation(applicationSupportDirectory: support, identity: identity)
+
+        let old = try LibraryContainerFactory.persistent(package: package)
+        let original = ModelContext(old)
+        let artist = ArtistRecord(name: "Artist")
+        let album = AlbumRecord(title: "Album", artist: artist, year: 2000)
+        let session = ImportSessionRecord(sourceDisplayName: "Import", state: .complete)
+        let track = TrackRecord(
+            originalFilename: "Track.flac", title: "Track", duration: 180, codec: "FLAC", container: "FLAC",
+            sampleRate: 44100, channelCount: 2, contentHash: String(repeating: "a", count: 64),
+            relativeMediaPath: "Media/Track.flac", importSessionID: session.id, artist: artist, album: album,
+            lastPlayedAt: Date(timeIntervalSinceReferenceDate: 25), isFavorite: true
+        )
+        let lyric = LyricRecord(
+            relativePath: "Lyrics/Track.lrc", contentHash: "lyrics", timingStatus: .synchronized, track: track
+        )
+        track.lyrics = lyric
+        let playlist = PlaylistRecord(name: "Playlist")
+        let entry = PlaylistEntryRecord(playlistID: playlist.id, trackID: track.id, position: 0)
+        let tag = TagRecord(displayPath: "Genre / Ambient")
+        let assignment = TagAssignmentRecord(targetKind: .track, targetID: track.id, tagID: tag.id)
+        original.insert(track)
+        original.insert(session)
+        original.insert(playlist)
+        original.insert(entry)
+        original.insert(tag)
+        original.insert(assignment)
+        try original.save()
+
+        let migrated = try LibraryContainerFactory.persistentLocal(
+            package: package, applicationSupportDirectory: support
+        )
+        let context = ModelContext(migrated)
+        let artistID = artist.id
+        let query = FetchDescriptor<TrackRecord>(predicate: #Predicate { $0.artist?.id == artistID })
+        let restored = try #require(context.fetch(query).first)
+        #expect(restored.id == track.id)
+        #expect(restored.album?.id == album.id)
+        #expect(restored.lyrics?.id == lyric.id)
+        #expect(restored.lastPlayedAt == track.lastPlayedAt)
+        #expect(restored.isFavorite)
+        #expect(try context.fetch(FetchDescriptor<TagAssignmentRecord>()).first?.tagID == tag.id)
+        let restoredEntry = try #require(context.fetch(FetchDescriptor<PlaylistEntryRecord>()).first)
+        #expect(restoredEntry.id == entry.id)
+        #expect(restoredEntry.playlistID == playlist.id)
+        #expect(restoredEntry.trackID == track.id)
+        restored.rename(to: "Updated")
+        try context.save()
+
+        let snapshot = directory.appending(path: "Backup.sqlite")
+        try CloudLibraryCatalog.copyDatabase(from: local.storeURL, to: snapshot)
+        let reopened = try LibraryGRDBMigration.container(at: snapshot)
+        let restoredContext = ModelContext(reopened)
+        let copied = try #require(restoredContext.fetch(query).first)
+        #expect(copied.id == track.id)
+        #expect(copied.title == "Updated")
+        #expect(copied.lyrics?.track?.id == track.id)
+        #expect(try restoredContext.fetch(FetchDescriptor<PlaylistRecord>()).first?.id == playlist.id)
     }
 }

@@ -85,6 +85,8 @@ struct ExternalAudioAppModelTests {
             ],
             managedTracks: [managed]
         )
+        let repository = try LibraryRepository(modelContainer: LibraryContainerFactory.inMemory())
+        try await harness.model.librarySession.store.attach(repository: repository)
         await harness.model.openExternalAudio(urls: files.urls)
         let externalID = try #require(
             harness.coordinator.state.currentTrack?.id

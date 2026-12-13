@@ -9,7 +9,7 @@ struct TrashFileClient: Sendable {
     let removeItem: @Sendable (URL) throws -> Void
 
     static let live = TrashFileClient(
-        fileExists: { FileManager.default.fileExists(atPath: $0.path) },
+        fileExists: CloudDriveAccess.exists,
         createDirectory: {
             try FileManager.default.createDirectory(
                 at: $0,

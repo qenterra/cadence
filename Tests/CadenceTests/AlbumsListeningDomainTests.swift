@@ -130,31 +130,6 @@ struct AlbumsListeningDomainTests {
             )
         )
     }
-
-    @Test("Album metrics keep compact cards fixed while supported widths add columns")
-    func layoutMetrics() {
-        let minimum = AlbumsLayoutMetrics(totalWidth: 1005)
-        let standard = AlbumsLayoutMetrics(totalWidth: 1440)
-        let wide = AlbumsLayoutMetrics(totalWidth: 1900)
-
-        #expect(minimum.columnCount == 5)
-        #expect(standard.columnCount == 7)
-        #expect(wide.columnCount > standard.columnCount)
-        #expect(minimum.tileWidth == 164)
-        #expect(standard.tileWidth == 164)
-        #expect(wide.tileWidth == 164)
-        #expect(minimum.shelfCapacity == minimum.columnCount)
-    }
-
-    @Test("Detail and table metrics protect artwork and title")
-    func detailMetrics() {
-        #expect(AlbumDetailLayoutMetrics(totalWidth: 1005).artworkSize == 180)
-        #expect(AlbumDetailLayoutMetrics(totalWidth: 1440).artworkSize == 220)
-
-        let columns = AlbumTrackTableColumnWidths(totalWidth: 900)
-        #expect(columns.title >= 180)
-        #expect(abs(columns.total - 900) < 0.001)
-    }
 }
 
 private extension AlbumsListeningDomainTests {

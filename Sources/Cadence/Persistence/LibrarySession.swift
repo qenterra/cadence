@@ -86,7 +86,8 @@ final class LibrarySession {
     static func startup(
         location: ManagedLibraryLocation,
         fileManager: FileManager = .default,
-        locationController: LibraryLocationController? = nil
+        locationController: LibraryLocationController? = nil,
+        opensCatalogInBackground: Bool = false
     ) -> LibrarySession {
         do {
             try location.migrateLegacyPackageIfNeeded(
@@ -102,6 +103,12 @@ final class LibrarySession {
             )
         }
         let package = ManagedLibraryPackage(location: location)
+        if location.usesCloudDrive, locationController != nil {
+            return LibrarySession(
+                location: location, store: LibraryStore(), availability: .recovering,
+                locationController: locationController
+            )
+        }
         switch inspectExistingPackage(package, fileManager: fileManager) {
         case .absent:
             return LibrarySession(
@@ -119,6 +126,12 @@ final class LibrarySession {
                 locationController: locationController
             )
         case .valid:
+            if opensCatalogInBackground {
+                return LibrarySession(
+                    location: location, store: LibraryStore(), availability: .recovering,
+                    locationController: locationController
+                )
+            }
             return openExistingPackage(
                 package,
                 at: location,
@@ -183,10 +196,15 @@ final class LibrarySession {
 
     func finishActivationLocked(
         transition: LibrarySessionTransitionToken,
-        snapshotLoader: InitialLibrarySnapshotLoader? = nil
+        snapshotLoader: InitialLibrarySnapshotLoader? = nil,
+        startupDestination: NavigationDestination? = nil
     ) async throws {
         let context = store.captureLibraryContext()
-        await store.loadInitialLibrary(snapshotLoader: snapshotLoader)
+        if let startupDestination, snapshotLoader == nil {
+            await store.loadLibraryForLaunch(destination: startupDestination)
+        } else {
+            await store.loadInitialLibrary(snapshotLoader: snapshotLoader)
+        }
         try requireCurrentTransition(transition, context: context)
         switch store.availability {
         case .ready:

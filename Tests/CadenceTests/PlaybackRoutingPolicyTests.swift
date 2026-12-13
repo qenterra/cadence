@@ -13,7 +13,7 @@ struct PlaybackRoutingPolicyTests {
     }
 
     @Test(
-        "Routing preserves native spatial paths and uses PCM for stereo lossless",
+        "Routing preserves native spatial paths and applies PCM processing to supported stereo files",
         arguments: [
             RoutingCase(
                 codec: "FLAC",
@@ -45,6 +45,30 @@ struct PlaybackRoutingPolicyTests {
                 channels: 2,
                 spatial: .stereo,
                 transport: .builtIn,
+                expected: .pcm
+            ),
+            RoutingCase(
+                codec: ".mp3",
+                container: "mp3",
+                channels: 2,
+                spatial: .stereo,
+                transport: .wired,
+                expected: .pcm
+            ),
+            RoutingCase(
+                codec: "Opus",
+                container: "ogg",
+                channels: 2,
+                spatial: .stereo,
+                transport: .bluetooth,
+                expected: .pcm
+            ),
+            RoutingCase(
+                codec: "WavPack",
+                container: "wv",
+                channels: 6,
+                spatial: .multichannel,
+                transport: .wired,
                 expected: .native
             ),
         ]

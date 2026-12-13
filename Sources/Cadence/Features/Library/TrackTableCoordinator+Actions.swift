@@ -41,9 +41,11 @@ extension TrackTableCore.Coordinator {
             return nil
         }
         let draggedIDs = draggedTrackIDs(for: [track.id])
-        let orderedIDs = queueIDProvider.orderedIDs.filter(
-            draggedIDs.contains
-        )
+        let orderedIDs = if parent.virtualWindow != nil {
+            draggedIDs.sorted { (index(of: $0) ?? Int.max) < (index(of: $1) ?? Int.max) }
+        } else {
+            queueIDProvider.orderedIDs.filter(draggedIDs.contains)
+        }
         guard !orderedIDs.isEmpty else {
             return nil
         }
@@ -67,6 +69,7 @@ extension TrackTableCore.Coordinator {
             operation == .above,
             row >= 0,
             row <= parent.totalCount,
+            parent.virtualWindow == nil || row == parent.totalCount || track(at: row) != nil,
             !dragPayloads(from: info).isEmpty
         else {
             return []
@@ -117,6 +120,14 @@ extension TrackTableCore.Coordinator {
         let movingIDs = draggedTrackIDs(for: sourceIDs)
         guard !movingIDs.isEmpty else {
             return false
+        }
+        if parent.virtualWindow != nil, let playlistID = parent.playlistID {
+            let anchor = track(at: row)?.id
+            guard row == parent.totalCount || anchor != nil,
+                  anchor.map(movingIDs.contains) != true else { return false }
+            let store = parent.model.librarySession.store
+            Task { await store.moveSelectedPlaylistTracks(id: playlistID, moving: movingIDs, before: anchor) }
+            return true
         }
         let reordered: [UUID]
         if let targetID = row < queueIDProvider.orderedIDs.count
@@ -365,12 +376,7 @@ extension TrackTableCore.Coordinator {
             return .unavailable
         }
         return .virtual(
-            TrackTableVirtualIdentity(
-                windowID: ObjectIdentifier(window),
-                query: window.query,
-                totalCount: window.totalCount,
-                contentVersion: window.contentVersion
-            ),
+            TrackTableVirtualIdentity(window: window),
             revision: window.revision
         )
     }
@@ -416,12 +422,9 @@ extension TrackTableCore.Coordinator {
     }
 
     func request(page: Int) {
-        guard let window = parent.virtualWindow else {
-            return
-        }
-        guard
-            window.needsLoad(page: page),
-            pendingPages[page] == nil
+        guard let window = parent.virtualWindow,
+              window.needsLoad(page: page),
+              pendingPages[page] == nil
         else {
             return
         }
@@ -726,6 +729,18 @@ extension TrackTableCore.Coordinator {
         menu.addItem(.separator())
 
         if actionTrackIDs.count == 1 {
+            let offline = parent.model.cloudOfflineLibrary
+            let selection = CloudOfflineSelection.track(trackID)
+            if offline.cacheDirectory != nil {
+                let pinned = offline.selections.contains(selection)
+                appendMenuItem(
+                    to: menu,
+                    title: pinned ? String(localized: "Remove Offline Download") : String(localized: "Keep on This Mac"),
+                    symbol: pinned ? "arrow.down.circle.fill" : "arrow.down.circle"
+                ) { [weak offline] in
+                    offline?.toggle(selection)
+                }
+            }
             appendMenuItem(
                 to: menu,
                 title: track.isFavorite
@@ -901,12 +916,7 @@ extension TrackTableCore.Coordinator {
         guard let window = parent.virtualWindow else {
             preconditionFailure("A track table must have one row source")
         }
-        let identity = TrackTableVirtualIdentity(
-            windowID: ObjectIdentifier(window),
-            query: window.query,
-            totalCount: window.totalCount,
-            contentVersion: window.contentVersion
-        )
+        let identity = TrackTableVirtualIdentity(window: window)
         if let renderedState,
            case let .virtual(
                renderedIdentity,
@@ -1022,12 +1032,7 @@ extension TrackTableCore.Coordinator {
                 revision,
                 stamps
             ) = renderedState.source,
-            identity == TrackTableVirtualIdentity(
-                windowID: ObjectIdentifier(window),
-                query: window.query,
-                totalCount: window.totalCount,
-                contentVersion: window.contentVersion
-            ),
+            identity == TrackTableVirtualIdentity(window: window),
             stamps[row] != stamp
         else {
             return

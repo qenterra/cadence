@@ -10,6 +10,7 @@ extension LibraryStore {
         _ group: CatalogSearchGroup
     ) async {
         guard
+            !isCatalogSearching,
             !loadingCatalogSearchGroups.contains(group),
             let cursor = catalogSearchCursor(for: group)
         else {
@@ -19,7 +20,7 @@ extension LibraryStore {
         let query = catalogSearchQuery
         loadingCatalogSearchGroups.insert(group)
         defer {
-            loadingCatalogSearchGroups.remove(group)
+            if generation == catalogSearchGeneration { loadingCatalogSearchGroups.remove(group) }
         }
         do {
             let repository = try requireRepository()
@@ -57,6 +58,33 @@ extension LibraryStore {
         cursor: LibraryPageCursor,
         generation: Int
     ) async throws {
+        if let page = try await catalogSubstringIndex?.search(
+            repository: repository,
+            query: query,
+            limit: LibraryRepository.maximumPageSize,
+            group: group,
+            after: cursor
+        ) {
+            guard isCurrentCatalogSearch(query, generation: generation) else { return }
+            switch group {
+            case .tracks:
+                catalogSearchResults.tracks.append(contentsOf: page.tracks)
+                catalogSearchResults.trackCursor = page.trackCursor
+                if !page.tracks.isEmpty { catalogSearchTracksContentClock.advance() }
+            case .albums:
+                catalogSearchResults.albums.append(contentsOf: page.albums)
+                catalogSearchResults.albumCursor = page.albumCursor
+            case .artists:
+                catalogSearchResults.artists.append(contentsOf: page.artists)
+                catalogSearchResults.artistCursor = page.artistCursor
+            case .tags:
+                catalogSearchResults.tags.append(contentsOf: page.tags)
+                catalogSearchResults.tagCursor = page.tagCursor
+            case .lyrics:
+                break
+            }
+            return
+        }
         switch group {
         case .artists:
             let page = try await repository.artistsPage(

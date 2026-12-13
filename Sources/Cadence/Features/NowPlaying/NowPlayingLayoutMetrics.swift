@@ -37,14 +37,6 @@ struct NowPlayingLayoutMetrics: Hashable, Sendable {
     }
 }
 
-struct NowPlayingContextOverflowPolicy: Hashable, Sendable {
-    let usesVerticalScrolling = false
-    let bottomContentInset: CGFloat = 28
-    let minimumContentHeight: CGFloat = 0
-
-    init(height _: CGFloat) {}
-}
-
 struct NowPlayingContextLayout: Hashable, Sendable {
     static let minimumArtworkSize = CGFloat(180)
     static let horizontalInset = CGFloat(36)

@@ -36,7 +36,7 @@ final class NativePlaybackBackend: NSObject, PlaybackBackend,
     func load(
         _ request: PlaybackBackendLoadRequest
     ) async throws {
-        let asset = AVURLAsset(url: request.current.mediaURL)
+        let asset = AVURLAsset(url: request.current.playbackURL)
         guard try await asset.load(.isPlayable) else {
             throw PlaybackFailure(
                 trackID: request.current.track.id,

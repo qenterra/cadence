@@ -81,8 +81,7 @@ struct ProductionTrackTable: View {
                     refreshAction: refreshAction,
                     scrollOwnership: scrollOwnership,
                     currentTrackID: model.currentProductionTrackID,
-                    isCurrentTrackPlaying:
-                    model.isCurrentProductionTrackPlaying,
+                    isCurrentTrackPlaying: model.isCurrentProductionTrackPlaying,
                     showsArtwork: showsArtwork,
                     density: density,
                     textSize: textSize,

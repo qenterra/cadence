@@ -24,6 +24,7 @@ struct ManagedLibrarySettingsCard: View {
             title: "Storage",
             symbol: "externaldrive"
         ) {
+            storageMode
             libraryDetails
             libraryActions
             deletionAction
@@ -45,11 +46,11 @@ struct ManagedLibrarySettingsCard: View {
             Button("Cancel", role: .cancel) {}
         } message: {
             Text(
-                "Playback will stop and the Cadence folder will move to Trash. You can recover it there."
+                "Playback will stop. The library folder and a copy of its catalog will be moved to Trash together."
             )
         }
         .alert(
-            "Library deleted",
+            "Library Reset",
             isPresented: Binding(
                 get: { model.libraryResetNotice != nil },
                 set: {
@@ -67,6 +68,31 @@ struct ManagedLibrarySettingsCard: View {
                 model.libraryResetNotice
                     ?? "Your previous library is in Trash."
             )
+        }
+    }
+
+    private var usesCloudDrive: Bool {
+        model.librarySession.location?.usesCloudDrive == true
+    }
+
+    private var storageMode: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Picker("Library Storage", selection: Binding(
+                get: { usesCloudDrive },
+                set: { cloud in
+                    if cloud != usesCloudDrive { model.chooseLibraryLocation(cloud: cloud) }
+                }
+            )) {
+                Text("On This Mac").tag(false)
+                Text("iCloud Drive").tag(true)
+            }
+            .pickerStyle(.segmented)
+            .disabled(model.isMovingLibrary || model.isResumingCloudImport || model.importPreviewStage == .importing)
+            Text(usesCloudDrive
+                ? String(localized: "Media and playlists are saved in Cadence Library. Music downloads when you play it.")
+                : String(localized: "Media and playlists are stored on this Mac. Changing storage moves the managed library."))
+                .font(.caption)
+                .foregroundStyle(.secondary)
         }
     }
 
@@ -100,36 +126,41 @@ struct ManagedLibrarySettingsCard: View {
             Button("Move Library…", systemImage: "externaldrive.badge.plus") {
                 model.chooseLibraryLocation()
             }
-            .disabled(model.isMovingLibrary)
+            .disabled(model.isMovingLibrary || model.isResumingCloudImport || model.importPreviewStage == .importing)
             Button("Show in Finder", systemImage: "folder") {
                 guard let packageURL = model.librarySession.location?.packageURL else {
                     return
                 }
-                NSWorkspace.shared.activateFileViewerSelecting([packageURL])
+                let revealURL = usesCloudDrive ? packageURL.deletingLastPathComponent() : packageURL
+                NSWorkspace.shared.activateFileViewerSelecting([revealURL])
             }
             .disabled(model.librarySession.location == nil)
         }
     }
 
+    @ViewBuilder
     private var deletionAction: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Button(
-                "Delete Library…",
-                systemImage: "trash.slash",
-                role: .destructive
-            ) {
-                isDeleteConfirmationPresented = true
-            }
-            .cadenceActionTint(.destructive)
-            .disabled(
-                model.librarySession.location == nil
-                    || model.isMovingLibrary
-                    || model.isResettingLibrary
-            )
+        if !usesCloudDrive {
+            VStack(alignment: .leading, spacing: 6) {
+                Button(
+                    "Delete Library…",
+                    systemImage: "trash.slash",
+                    role: .destructive
+                ) {
+                    isDeleteConfirmationPresented = true
+                }
+                .cadenceActionTint(.destructive)
+                .disabled(
+                    model.librarySession.location == nil
+                        || model.isMovingLibrary
+                        || model.isResettingLibrary
+                        || model.importPreviewStage == .importing
+                )
 
-            Text("Moves the Cadence folder to Trash without touching the files you originally imported.")
-                .font(.caption)
-                .foregroundStyle(.secondary)
+                Text("Moves the Cadence folder to Trash without touching the files you originally imported.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
         }
     }
 

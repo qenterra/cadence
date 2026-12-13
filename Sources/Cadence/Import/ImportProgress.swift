@@ -6,6 +6,7 @@ enum ImportProgressPhase: String, Equatable, Sendable {
     case copying
     case verifying
     case saving
+    case uploading
 
     var title: String {
         switch self {
@@ -19,6 +20,8 @@ enum ImportProgressPhase: String, Equatable, Sendable {
             String(localized: "Verifying Copies")
         case .saving:
             String(localized: "Saving Library")
+        case .uploading:
+            String(localized: "Uploading to iCloud Drive")
         }
     }
 }

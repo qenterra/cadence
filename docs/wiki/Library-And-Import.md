@@ -32,8 +32,11 @@ Managed paths must remain inside the selected library folder.
 
 ## Duplicates and sidecars
 
-Exact content-hash duplicates are excluded automatically. Possible duplicates
-based on metadata remain in Review for your decision. Cadence proposes an LRC
+Exact content-hash duplicates are excluded automatically. Metadata matches and
+acoustic fingerprint matches remain in Review for your decision. Fingerprints
+help find the same recording across encodings and are computed in the background
+for existing managed tracks. Subsequent scans reuse the metadata and fingerprints
+of unchanged files. Cadence proposes an LRC
 link when the audio and sidecar share a normalized basename in the same folder;
 ambiguous matches require review. Linked sidecars are copied with their track.
 

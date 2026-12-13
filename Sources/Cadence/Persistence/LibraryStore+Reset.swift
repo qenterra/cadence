@@ -2,6 +2,16 @@ import Foundation
 
 extension LibraryStore {
     func resetLibrary(availability: LibraryAvailability) {
+        resetResidentTrackCatalog()
+        catalogSearchTypingTask?.cancel()
+        catalogSearchTypingTask = nil
+        catalogIndexWarmup?.cancel()
+        catalogIndexWarmup = nil
+        fingerprintBackfill?.cancel()
+        fingerprintBackfill = nil
+        hasPublishedInitialCatalog = false
+        favoriteTrackPageGeneration &+= 1
+        isReplacingFavoriteTrackPage = false
         artworkPublication = nil
         resetCatalogContent()
         resetSmartCollections()

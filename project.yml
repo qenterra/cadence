@@ -36,6 +36,12 @@ targets:
     sources:
       - path: Sources/Cadence
       - path: icon/Cadence.icon
+    preBuildScripts:
+      - name: Build Rust core
+        script: bash "$SRCROOT/scripts/build_rust.sh"
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(DERIVED_FILE_DIR)/libcadence_core.a
     dependencies:
       - package: QenTerraDesignSystem
         product: QenTerraFoundation
@@ -61,7 +67,11 @@ targets:
               - flac
               - m4a
               - mp3
+              - oga
+              - ogg
+              - opus
               - wav
+              - wv
             CFBundleTypeName: Supported Audio
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
@@ -89,6 +99,10 @@ targets:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.qenterra.cadence
         PRODUCT_NAME: Cadence
+        ARCHS: arm64
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+        SWIFT_OBJC_BRIDGING_HEADER: Rust/CadenceCore.h
+        OTHER_LDFLAGS: '$(inherited) "$(DERIVED_FILE_DIR)/libcadence_core.a"'
         INFOPLIST_KEY_CFBundleDisplayName: Cadence
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.music
         CODE_SIGN_STYLE: Automatic
@@ -117,6 +131,7 @@ targets:
       - package: QenTerraDesignSystem
         product: QenTerraAudioAnalysis
       - target: Cadence
+      - package: GRDB
       - package: QenTerraDesignSystem
         product: QenTerraDesignTokens
       - package: QenTerraDesignSystem

@@ -59,10 +59,7 @@ struct CadenceModeInputState: Sendable {
         at time: TimeInterval,
         canActivate: Bool
     ) -> CadenceModeInputAction {
-        guard heldLanes.insert(lane).inserted else {
-            return .none
-        }
-        guard modeState.isActive || canActivate else {
+        guard heldLanes.insert(lane).inserted, modeState.isActive || canActivate else {
             return .none
         }
 
@@ -78,10 +75,7 @@ struct CadenceModeInputState: Sendable {
         at time: TimeInterval,
         canActivate: Bool
     ) -> CadenceModeInputAction {
-        guard canActivate, !modeState.isActive else {
-            return .none
-        }
-        guard modeState.activate(at: time) == .activated else {
+        guard canActivate, !modeState.isActive, modeState.activate(at: time) == .activated else {
             return .none
         }
         return .requestPresentation

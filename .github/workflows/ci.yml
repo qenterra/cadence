@@ -1,32 +1,57 @@
-name: Hosted partial checks
+name: Cadence checks
 
 on:
   pull_request:
   push:
     branches:
       - main
+      - rust
 
 permissions:
   contents: read
 
 jobs:
   verify:
-    name: Lint and release contracts — Xcode 27 gate unavailable
+    name: Hosted partial checks — lint and release contracts
     runs-on: macos-26
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
           persist-credentials: false
       - name: Install developer tools
-        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen swiftformat swiftlint xcbeautify python@3.14
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen swiftformat swiftlint xcbeautify python@3.14 rust
       - name: Prepare deterministic release image tools
         run: bash scripts/prepare_python_tools.sh
       - name: Show Xcode version
         run: xcodebuild -version
-      - name: Run partial hosted checks (no Xcode build/test gate)
+      - name: Run lint and release contract checks
         env:
-          # GitHub's macOS 26 image currently ships Xcode 26.6. Cadence requires
-          # Xcode 27, so the complete build and test gate remains local until
-          # the hosted image provides a compatible toolchain.
+          # Native tests run independently on the Xcode 27 image.
           CADENCE_SKIP_XCODEBUILD: "1"
         run: bash scripts/verify.sh
+
+  native-tests:
+    name: Build and test with Xcode 27
+    runs-on: xcode-27
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - name: Install build tools
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen xcbeautify rust
+      - name: Show Xcode version
+        run: xcodebuild -version
+      - name: Generate the Xcode project
+        run: xcodegen generate --spec project.yml
+      - name: Run native app tests
+        shell: bash
+        run: |
+          xcodebuild -project Cadence.xcodeproj \
+            -scheme Cadence \
+            -configuration Debug \
+            -derivedDataPath .build/DerivedData \
+            -destination 'platform=macOS' \
+            -jobs 2 \
+            -parallel-testing-enabled NO \
+            test | xcbeautify

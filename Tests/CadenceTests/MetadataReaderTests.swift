@@ -160,8 +160,7 @@ struct MetadataReaderTests {
     func flacEmbeddedArtwork() async throws {
         let png = try #require(
             Data(
-                base64Encoded:
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAA"
+                base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAA"
                     + "C0lEQVR42mP8/x8AAusB9WlRkwAAAABJRU5ErkJggg=="
             )
         )
@@ -303,6 +302,18 @@ struct TrackContentRatingTests {
         )
 
         #expect(!TrackContentRating.isExplicit(sourceMetadata: metadata))
+    }
+
+    @Test("Content rating reads both stored derived flags and older snapshots")
+    func storedAndLegacyRatings() throws {
+        let explicit = item(identifier: nil, rawKey: "rtng", canonicalKey: "rating", numberValue: 1)
+        let current = try SourceMetadataSnapshot(items: [explicit]).encodedForStorage()
+        let legacy = Data(#"{"items":[{"rawKey":"rtng","canonicalKey":"rating","numberValue":1}],"version":1}"#.utf8)
+
+        #expect(String(decoding: current, as: UTF8.self).hasPrefix(#"{"contentRatingIsExplicit":true,"#))
+        #expect(TrackContentRating.isExplicit(sourceMetadata: current))
+        #expect(TrackContentRating.isExplicit(sourceMetadata: legacy))
+        #expect(!TrackContentRating.isExplicit(sourceMetadata: Data("broken".utf8)))
     }
 
     private func encodedSnapshot(_ item: SourceMetadataItem) throws -> Data {

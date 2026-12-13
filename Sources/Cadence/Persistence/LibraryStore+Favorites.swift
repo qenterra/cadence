@@ -132,18 +132,60 @@ extension LibraryStore {
 
 extension LibraryStore {
     func publishTrackProjection(_ projection: LibraryTrackProjection) {
-        publishTrackProjection(
-            projection,
-            updatesResidentFavorite: true
-        )
+        publishTrackProjection(projection, updatesResidentFavorite: true)
+    }
+
+    func reloadFavoriteTrackFirstPage(
+        repository: LibraryRepository,
+        context: LibraryStoreContext,
+        generation: UInt64
+    ) async {
+        isReplacingFavoriteTrackPage = true
+        defer {
+            if generation == favoriteTrackPageGeneration { isReplacingFavoriteTrackPage = false }
+        }
+        do {
+            let page = try await repository.favoriteTracksPage()
+            guard generation == favoriteTrackPageGeneration, isCurrentLibraryContext(context) else { return }
+            replaceFavoriteTracksContent(with: page.items)
+            favoriteTrackCursor = page.nextCursor
+        } catch {
+            guard generation == favoriteTrackPageGeneration, isCurrentLibraryContext(context) else { return }
+            recordOperationFailure(.favoriteCatalog, error: error)
+        }
+    }
+
+    func publishRenamedTrackProjection(_ projection: LibraryTrackProjection, wasFavorite: Bool) {
+        cacheResidentTrackOverrides([projection])
+        if let window = allTracksWindow, window.query.sort.field != .song, window.query.search.isEmpty {
+            window.replace(projection)
+        }
+        if let window = favoriteTracksWindow, !wasFavorite || window.query.sort.field != .song {
+            window.replace(projection)
+        }
+        publishTrackProjection(projection, updatesResidentFavorite: true, updatesWindows: false)
+    }
+
+    func publishTrackProjections(_ projections: [LibraryTrackProjection]) {
+        guard !projections.isEmpty else { return }
+        cacheResidentTrackOverrides(projections)
+        allTracksWindow?.replace(projections)
+        favoriteTracksWindow?.replace(projections)
+        publishTrackProjectionBatch(Dictionary(uniqueKeysWithValues: projections.map { ($0.id, $0) }))
     }
 }
 
 private extension LibraryStore {
     func publishTrackProjection(
         _ projection: LibraryTrackProjection,
-        updatesResidentFavorite: Bool
+        updatesResidentFavorite: Bool,
+        updatesWindows: Bool = true
     ) {
+        if updatesWindows {
+            cacheResidentTrackOverrides([projection])
+            allTracksWindow?.replace(projection)
+            favoriteTracksWindow?.replace(projection)
+        }
         publishTrackProjectionInResidentSources(projection)
         publishTrackProjectionInPlaybackQueue(projection)
         publishTrackProjectionInSmartCollections(projection)
@@ -152,20 +194,44 @@ private extension LibraryStore {
         }
     }
 
+    func publishTrackProjectionBatch(_ replacements: [UUID: LibraryTrackProjection]) {
+        if tracks.replaceMatchingTracks(from: replacements) { tracksContentClock.advance() }
+        if favoriteTracks.replaceMatchingTracks(from: replacements) { favoriteTracksContentClock.advance() }
+        if browserTracks.replaceMatchingTracks(from: replacements) { browserTracksContentClock.advance() }
+        if selectedPlaylistTracks.replaceMatchingTracks(from: replacements) {
+            selectedPlaylistTracksContentClock.advance()
+        }
+        selectedPlaylistWindow?.replace(Array(replacements.values))
+        if catalogSearchResults.tracks.replaceMatchingTracks(from: replacements) {
+            catalogSearchTracksContentClock.advance()
+        }
+        recentlyPlayedTracks.replaceMatchingTracks(from: replacements)
+
+        let queue = playbackQueueTracks.map { item in
+            guard let projection = replacements[item.id] else { return item }
+            return PlaybackQueueTrackProjection(id: item.id, state: .available(projection))
+        }
+        if queue != playbackQueueTracks { playbackQueueTracks = queue }
+        for key in Array(smartCollectionResults.keys) {
+            guard var result = smartCollectionResults[key],
+                  result.tracks.replaceMatchingTracks(from: replacements) else {
+                continue
+            }
+            result.contentVersion = result.contentVersion.advanced()
+            smartCollectionResults[key] = result
+        }
+    }
+
+    func cacheResidentTrackOverrides(_ projections: [LibraryTrackProjection]) {
+        guard residentTrackCatalogTask != nil else { return }
+        for projection in projections {
+            residentTrackCatalogOverrides[projection.id] = projection
+        }
+    }
+
     func publishTrackProjectionInResidentSources(
         _ projection: LibraryTrackProjection
     ) {
-        if let window = allTracksWindow,
-           window.contentVersion == allTracksWindowContentVersion,
-           let index = window.index(ofTrackID: projection.id),
-           window.track(at: index) != projection {
-            window.replace(projection)
-        }
-        if let window = favoriteTracksWindow,
-           let index = window.index(ofTrackID: projection.id),
-           window.track(at: index) != projection {
-            window.replace(projection)
-        }
         if tracks.replaceElement(id: projection.id, with: projection) {
             tracksContentClock.advance()
         }
@@ -178,6 +244,7 @@ private extension LibraryStore {
         ) {
             selectedPlaylistTracksContentClock.advance()
         }
+        selectedPlaylistWindow?.replace(projection)
         if catalogSearchResults.tracks.replaceElement(
             id: projection.id,
             with: projection
@@ -252,30 +319,22 @@ private extension LibraryStore {
             return
         }
 
+        favoriteTracksWindowContentVersion = favoriteTracksWindowContentVersion.advanced()
+        favoriteTrackPageGeneration &+= 1
+        let generation = favoriteTrackPageGeneration
+        isLoadingNextFavoriteTracks = false
+
         if projection.isFavorite {
             favoriteTrackIDs.insert(projection.id)
         } else {
             favoriteTrackIDs.remove(projection.id)
         }
 
-        guard favoriteTrackCursor != nil else {
+        guard favoriteTrackCursor != nil || isReplacingFavoriteTrackPage else {
             updateCompleteFavoriteTrackSnapshot(with: projection)
             return
         }
-
-        do {
-            let page = try await repository.favoriteTracksPage()
-            guard isCurrentLibraryContext(context) else {
-                return
-            }
-            replaceFavoriteTracksContent(with: page.items)
-            favoriteTrackCursor = page.nextCursor
-        } catch {
-            guard isCurrentLibraryContext(context) else {
-                return
-            }
-            recordOperationFailure(.favoriteCatalog, error: error)
-        }
+        await reloadFavoriteTrackFirstPage(repository: repository, context: context, generation: generation)
     }
 
     func updateCompleteFavoriteTrackSnapshot(
@@ -304,10 +363,7 @@ private extension LibraryStore {
 private extension Array where Element: Identifiable & Equatable, Element.ID == UUID {
     @discardableResult
     mutating func replaceElement(id: UUID, with replacement: Element) -> Bool {
-        guard let index = firstIndex(where: { $0.id == id }) else {
-            return false
-        }
-        guard self[index] != replacement else {
+        guard let index = firstIndex(where: { $0.id == id }), self[index] != replacement else {
             return false
         }
         self[index] = replacement
@@ -327,5 +383,18 @@ private extension Array where Element: Identifiable & Equatable, Element.ID == U
         }
         sort(by: areInIncreasingOrder)
         return self != before
+    }
+}
+
+private extension [LibraryTrackProjection] {
+    @discardableResult
+    mutating func replaceMatchingTracks(from replacements: [UUID: Element]) -> Bool {
+        var changed = false
+        for index in indices {
+            guard let replacement = replacements[self[index].id], replacement != self[index] else { continue }
+            self[index] = replacement
+            changed = true
+        }
+        return changed
     }
 }

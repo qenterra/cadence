@@ -1,19 +1,6 @@
 import QenTerraMediaComponents
 import SwiftUI
 
-enum HomeTilePresentation: Equatable, Sendable {
-    case artworkCard
-
-    static func resolve(hasArtwork _: Bool) -> Self {
-        .artworkCard
-    }
-}
-
-enum HomeLayoutMetrics {
-    static let titleLineLimit = 2
-    static let subtitleLineLimit = 1
-}
-
 enum HomeMediaTileAccessory {
     static func symbol(for kind: CatalogActivationKind) -> String? {
         kind == .track ? nil : "chevron.right"
@@ -38,26 +25,6 @@ enum HomeListeningSelection {
         return Array(
             items.lazy.filter { !excludingIDs.contains($0.id) }.prefix(limit)
         )
-    }
-
-    static func recentItems<Item: Identifiable>(
-        _ items: [Item],
-        limit: Int
-    ) -> [Item] {
-        guard limit > 0 else {
-            return []
-        }
-        return Array(items.prefix(limit))
-    }
-
-    static func favoriteItems<Item: Identifiable>(
-        _ items: [Item],
-        limit: Int
-    ) -> [Item] {
-        guard limit > 0 else {
-            return []
-        }
-        return Array(items.prefix(limit))
     }
 }
 

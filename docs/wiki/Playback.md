@@ -46,8 +46,8 @@ External-file queues are temporary and are not restored after relaunch.
 
 Cadence selects one of two paths for each track and output route:
 
-- **PCM** uses `AVAudioEngine` for supported mono or stereo AIFF, ALAC, FLAC,
-  LPCM, PCM, and WAV audio.
+- **PCM** uses `AVAudioEngine` for supported mono or stereo AAC, AIFF, ALAC,
+  FLAC, MP3, Ogg Vorbis, Ogg Opus, and WAV, and lossless mono or stereo WavPack.
 - **Native** uses `AVPlayer` for AirPlay, multichannel or Dolby Atmos audio, and
   compatible files that do not qualify for the PCM path.
 
@@ -55,6 +55,10 @@ Now Playing can show the source codec, container, bit depth, sample rate,
 channel count, spatial format, selected backend, renderer format, and output
 route. Cadence reports the source and route capabilities; it does not describe
 spatialized stereo as a native Dolby Atmos mix.
+
+Audio Details shows the waveform and measured loudness and true peak when the
+background analysis is ready. Decoded Vorbis, Opus, and WavPack use a local
+PCM cache for playback and seeking.
 
 Route changes re-evaluate the path. If an output disappears, Cadence can resume
 after the route recovers when **Resume After Output Reconnects** is enabled.
@@ -65,9 +69,9 @@ state, queue position, and available artwork to the system Now Playing session.
 
 ## Normalization and transitions
 
-Volume normalization is either off or **Track ReplayGain**. Cadence applies a
-track gain only when the file provides it and limits the gain by the recorded
-peak when available.
+Volume normalization is either off or **Track normalization**. Cadence uses
+embedded ReplayGain when available. It can otherwise measure integrated
+loudness and target −18 LUFS. A measured or embedded peak limits added gain.
 
 Crossfade is off by default and can be set to 2, 4, 6, 8, or 12 seconds. It
 applies only during normal advancement to a compatible next track on the same
@@ -89,7 +93,7 @@ Playback settings provide:
 - previous-button behavior;
 - 5, 10, 15, or 30 second seek steps;
 - 2, 5, or 10 percent volume steps;
-- Track ReplayGain normalization;
+- track normalization;
 - crossfade duration;
 - resume after output reconnection;
 - display-sleep prevention while playing;
@@ -106,7 +110,7 @@ seconds without input; **Stay in Cadence Mode** disables that timeout.
 
 ## External files
 
-Opening registered AAC, AIFF, FLAC, M4A, MP3, or WAV files from Finder creates
+Opening supported audio files from Finder creates
 an ordered temporary queue containing only the files that were opened. Cadence
 does not scan neighboring files or write those tracks to the managed library.
 **Add to Library…** sends only the selected external file through the normal

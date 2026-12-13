@@ -1526,7 +1526,7 @@ class ReleaseProvenanceScriptContractTests(unittest.TestCase):
         )
         verify = (ROOT / "scripts" / "verify.sh").read_text(encoding="utf-8")
 
-        self.assertIn("Pillow==12.3.0", requirements)
+        self.assertIn("Pillow==13.0.0", requirements)
         self.assertIn("-m venv", setup)
         self.assertIn("requirements-dev.txt", setup)
         self.assertIn(".build/python-tools/bin/python", verify)
@@ -1570,14 +1570,16 @@ class ReleaseProvenanceScriptContractTests(unittest.TestCase):
         self.assertLess(script.index("archive-check"), script.index("notarytool submit"))
         self.assertLess(script.index("archive-check"), script.index("appcast_staging"))
 
-    def test_hosted_ci_names_partial_gate_and_never_requests_attestation(self) -> None:
+    def test_hosted_ci_runs_native_tests_without_requesting_attestation(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
             encoding="utf-8"
         )
 
         self.assertIn("partial", workflow.lower())
-        self.assertIn("Xcode 27 gate unavailable", workflow)
         self.assertIn('CADENCE_SKIP_XCODEBUILD: "1"', workflow)
+        self.assertIn("runs-on: xcode-27", workflow)
+        self.assertIn("xcodebuild -project Cadence.xcodeproj", workflow)
+        self.assertIn("test | xcbeautify", workflow)
         self.assertNotIn("--release-attestation", workflow)
 
     def test_project_declares_signed_provenance_keys_with_unattested_defaults(self) -> None:
@@ -2583,7 +2585,11 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
                                     "flac",
                                     "m4a",
                                     "mp3",
+                                    "oga",
+                                    "ogg",
+                                    "opus",
                                     "wav",
+                                    "wv",
                                 ],
                             }
                         ],
@@ -2599,6 +2605,7 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
             )
             image_python.chmod(0o755)
         for command in (
+            "cargo",
             "xcodegen",
             "xcodebuild",
             "codesign",

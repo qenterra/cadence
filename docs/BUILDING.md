@@ -96,10 +96,9 @@ archive, change `appcast.xml`, or constitute a verified public release.
 The 1.0.3 public distribution and the separate Developer ID/notarization
 workflow are documented in [Software updates](UPDATES.md).
 
-GitHub Actions runs project generation, SwiftFormat, and SwiftLint. The hosted
-macOS image currently provides Xcode 26.6, which cannot build this Xcode 27
-project. Run the complete gate locally until the hosted image includes a
-compatible toolchain.
+GitHub Actions runs the hosted lint and release contract checks and a separate
+native build and test job on the Xcode 27 runner. To record a release
+attestation, run `bash scripts/verify.sh --release-attestation` locally.
 
 ## Local-only paths
 

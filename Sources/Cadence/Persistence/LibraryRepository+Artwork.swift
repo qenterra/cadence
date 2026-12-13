@@ -13,8 +13,7 @@ extension LibraryRepository {
         return try modelContext.fetch(descriptor).first.map {
             ManagedArtworkProjection(
                 id: $0.id,
-                relativePath:
-                $0.relativeThumbnailPath ?? $0.relativeOriginalPath,
+                relativePath: $0.relativeThumbnailPath ?? $0.relativeOriginalPath,
                 revision: $0.revision,
                 scale: $0.cropScale,
                 normalizedOffsetX: $0.normalizedOffsetX,
