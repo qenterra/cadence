@@ -69,6 +69,7 @@ actor CloudLibraryCatalog {
         if CloudDriveAccess.exists(archive) {
             try await access.materialize(archive)
         }
+        try Task.checkCancellation()
         try writeArchive(archive, package: package, local: local, identity: identity)
         return archive
     }
@@ -287,6 +288,7 @@ extension CloudLibraryCatalog {
         guard try await downloadedIdentity(package) == identity else { throw CloudDriveError.invalidCatalog }
         let archive = try archiveURL(for: package)
         if CloudDriveAccess.exists(archive) { try await access.materialize(archive) }
+        try Task.checkCancellation()
         let local = try localCatalog(for: identity)
         try writeArchive(archive, package: package, local: local, identity: identity, resolvingConflict: true)
         try await access.waitForUploads([archive])
