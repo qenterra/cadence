@@ -18,19 +18,20 @@ extension PlaybackCoordinator {
         audioAnalysisTrackID = track.id
         let (updates, continuation) = AsyncStream<PlaybackBassEnvelope>.makeStream(bufferingPolicy: .bufferingNewest(1))
         let needsBass = activeBackend?.bassLevelProvider == nil
+        let playbackURL = resolved.playbackURL
         let worker = Task.detached(priority: .utility) {
             defer { continuation.finish() }
-            guard let stamp = try? AudioFileStamp(url: resolved.mediaURL), !Task.isCancelled else {
+            guard let stamp = try? AudioFileStamp(url: playbackURL), !Task.isCancelled else {
                 return nil as AudioFeatureAnalysis?
             }
             let key = track.contentHash ?? stamp.key
             let cache = AudioFeatureCache.shared
             if let cached = await cache.analysis(for: key) { return cached }
             guard let measured = try? AudioFeatureAnalyzer.analyze(
-                url: resolved.playbackURL,
+                url: playbackURL,
                 duration: track.duration,
                 onBass: needsBass ? { _ = continuation.yield($0) } : nil
-            ), !Task.isCancelled, (try? AudioFileStamp(url: resolved.mediaURL)) == stamp else { return nil }
+            ), !Task.isCancelled, (try? AudioFileStamp(url: playbackURL)) == stamp else { return nil }
             await cache.save(measured, for: key)
             if let hash = track.contentHash {
                 await cache.save(measured.acousticFingerprint(duration: track.duration), for: hash)
