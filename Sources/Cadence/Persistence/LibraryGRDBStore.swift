@@ -88,7 +88,11 @@ final class LibraryGRDBStore: DataStore, Sendable {
         }
         try storage.writer.write { db in
             let encoder = Self.encoder()
-            let delete = try db.cachedStatement(sql: "DELETE FROM cadence_records WHERE entity = ? AND identifier = ?")
+            let key = LibraryGRDBQuery.identifierKey("identifier")
+            let parameter = LibraryGRDBQuery.identifierKey("?")
+            let delete = try db.cachedStatement(
+                sql: "DELETE FROM cadence_records WHERE entity = ? AND \(key) = \(parameter)"
+            )
             for deleted in request.deleted {
                 let key = deleted.persistentIdentifier
                 try delete.execute(arguments: [key.entityName, encoder.encode(key)])
@@ -199,8 +203,10 @@ final class LibraryGRDBStore: DataStore, Sendable {
             for start in stride(from: 0, to: identifiers.count, by: 500) {
                 try Task.checkCancellation()
                 let chunk = identifiers[start ..< min(start + 500, identifiers.count)]
-                let placeholders = Array(repeating: "?", count: chunk.count).joined(separator: ", ")
-                let query = "SELECT payload FROM cadence_records WHERE entity = ? AND identifier IN (\(placeholders))"
+                let parameter = LibraryGRDBQuery.identifierKey("?")
+                let placeholders = Array(repeating: parameter, count: chunk.count).joined(separator: ", ")
+                let key = LibraryGRDBQuery.identifierKey("identifier")
+                let query = "SELECT payload FROM cadence_records WHERE entity = ? AND \(key) IN (\(placeholders))"
                 let bindings = StatementArguments([entity]) + StatementArguments(chunk)
                 let cursor = try String.fetchCursor(db, sql: query, arguments: bindings)
                 while let payload = try cursor.next() {

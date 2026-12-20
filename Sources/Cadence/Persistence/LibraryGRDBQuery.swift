@@ -7,6 +7,13 @@ import GRDB
 /// Translates the catalog's scalar predicates to SQLite. SwiftData can still
 /// evaluate expressions involving the model graph using the saved snapshots.
 struct LibraryGRDBQuery {
+    /// SwiftData drops the redundant type hint when a persistent identifier decodes.
+    /// Our store generates only UUID primary keys. Preserve the store, entity and
+    /// full primary key; ignore only the optional serialization hint.
+    static func identifierKey(_ sqlExpression: String) -> String {
+        "json_remove(CAST(\(sqlExpression) AS TEXT), '$.implementation.typedPrimaryKey')"
+    }
+
     enum TranslationError: Error {
         case unsupportedExpression
     }
@@ -130,9 +137,11 @@ extension PredicateExpressions.OptionalFlatMap: LibrarySQLExpression {
         }
         let foreignKey = try LibraryGRDBQuery(fields: query.fields, tableAlias: "cadence_records").expression(wrapped)
         let attribute = try LibraryGRDBQuery(fields: query.fields, tableAlias: "related").expression(transform)
+        let storedKey = LibraryGRDBQuery.identifierKey("related.identifier")
+        let referenceKey = LibraryGRDBQuery.identifierKey(foreignKey.sql)
         let sql = """
         (SELECT \(attribute.sql) FROM cadence_records AS related
-         WHERE related.entity = ? AND related.identifier = CAST(\(foreignKey.sql) AS BLOB))
+         WHERE related.entity = ? AND \(storedKey) = \(referenceKey))
         """
         return .init(sql: sql, arguments: attribute.arguments + [entity] + foreignKey.arguments)
     }

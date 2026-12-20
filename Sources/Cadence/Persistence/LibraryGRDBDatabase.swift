@@ -25,6 +25,11 @@ struct LibraryGRDBDatabase: Sendable {
                 WHERE entity = 'TrackRecord';
             """)
         }
+        migrator.registerMigration("catalog-stable-store-identifiers") { db in
+            let key = LibraryGRDBQuery.identifierKey("identifier")
+            // Add an index only: existing identifier blobs, relationships and catalog IDs remain untouched.
+            try db.execute(sql: "CREATE UNIQUE INDEX cadence_store_identity ON cadence_records (entity, \(key))")
+        }
         try migrator.migrate(writer)
         identifier = try writer.read { db in
             guard let row = try Row.fetchOne(db, sql: "SELECT * FROM cadence_catalog"),
@@ -93,9 +98,10 @@ struct LibraryGRDBDatabase: Sendable {
         let payload: String
 
         func write(in db: Database) throws {
+            let key = LibraryGRDBQuery.identifierKey("identifier")
             let statement = try db.cachedStatement(sql: """
             INSERT INTO cadence_records (entity, identifier, payload) VALUES (?, ?, ?)
-            ON CONFLICT (entity, identifier) DO UPDATE SET payload = excluded.payload
+            ON CONFLICT (entity, \(key)) DO UPDATE SET payload = excluded.payload
             WHERE cadence_records.payload IS NOT excluded.payload
             """)
             try statement.execute(arguments: [entity, identifier, payload])
