@@ -242,12 +242,7 @@ extension LibraryRepository {
         let name = try validatedPlaylistName(requestedName)
         let record = PlaylistRecord(name: name)
         modelContext.insert(record)
-        do {
-            try modelContext.save()
-        } catch {
-            modelContext.rollback()
-            throw error
-        }
+        try savePlaylistMutation()
         return LibraryPlaylistProjection(
             id: record.id,
             name: record.name,
@@ -286,7 +281,7 @@ extension LibraryRepository {
         playlist.userDescription = CatalogDescriptionPolicy.normalized(
             userDescription
         )
-        try modelContext.save()
+        try savePlaylistMutation()
     }
 
     func deletePlaylist(
@@ -301,7 +296,7 @@ extension LibraryRepository {
             modelContext.delete(entry)
         }
         modelContext.delete(playlist)
-        try modelContext.save()
+        try savePlaylistMutation()
     }
 
     func addToPlaylist(
@@ -336,7 +331,7 @@ extension LibraryRepository {
             position += 1
         }
         playlist.modifiedAt = .now
-        try modelContext.save()
+        try savePlaylistMutation()
     }
 
     func removeFromPlaylist(
@@ -385,7 +380,7 @@ extension LibraryRepository {
             }
         }
         if modelContext.hasChanges {
-            try modelContext.save()
+            try savePlaylistMutation()
         }
     }
 
@@ -474,7 +469,16 @@ private extension LibraryRepository {
             entry.position = position
         }
         if modelContext.hasChanges {
+            try savePlaylistMutation()
+        }
+    }
+
+    func savePlaylistMutation() throws {
+        do {
             try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
         }
     }
 
