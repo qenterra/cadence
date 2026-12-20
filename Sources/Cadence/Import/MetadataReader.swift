@@ -9,7 +9,7 @@ private struct AudioDisplayMetadata {
 }
 
 struct MetadataReader: Sendable {
-    private struct AudioProperties {
+    fileprivate struct AudioProperties {
         let codec: String
         let sampleRate: Double
         let channelCount: Int
