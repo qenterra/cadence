@@ -37,3 +37,15 @@ enum LibraryTrashMembership {
         return itemComponents.prefix(rootComponents.count).elementsEqual(rootComponents)
     }
 }
+
+enum LibraryMoveSelectionError: LocalizedError {
+    case trashDestination
+    case disconnectedSource
+
+    var errorDescription: String? {
+        switch self {
+        case .trashDestination: String(localized: "Choose a library folder outside the Trash.")
+        case .disconnectedSource: String(localized: "Reconnect the original library before moving it.")
+        }
+    }
+}

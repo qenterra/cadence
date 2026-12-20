@@ -19,7 +19,8 @@ extension CadenceAppModel {
     }
 
     func chooseLibraryLocation(cloud: Bool? = nil) {
-        guard importPreviewStage != .importing, !isResumingCloudImport else { return }
+        guard importPreviewStage != .importing, !isResumingCloudImport,
+              let controller = librarySession.locationController else { return }
         let panel = NSOpenPanel()
         panel.title = librarySession.location.map { _ in
             "Move Cadence Library"
@@ -44,6 +45,7 @@ extension CadenceAppModel {
                 }
             }
             do {
+                try controller.validateSelectedLibraryFolder(selected)
                 let isCloud = CloudDriveAccess.contains(selected)
                 if cloud == true, !isCloud {
                     throw CloudDriveError.chooseCloudFolder
@@ -89,7 +91,9 @@ extension CadenceAppModel {
     }
 
     private func reconnectSelectedLibrary(_ selected: URL, controller: LibraryLocationController) async throws {
+        try controller.validateSelectedLibraryFolder(selected)
         let parent = try CloudDriveAccess.contains(selected) ? cloudLibraryFolder(in: selected) : selected
+        try controller.validateSelectedLibraryFolder(parent)
         let location = ManagedLibraryLocation(musicDirectory: parent)
         let package = ManagedLibraryPackage(location: location)
         if location.usesCloudDrive {
@@ -134,30 +138,8 @@ extension CadenceAppModel {
             pendingConflictParent: nil,
             isMoving: true
         )
-        let sourceAccess = controller.retainActiveAccess()
-        defer {
-            if let sourceAccess {
-                controller.releaseRetainedAccess(sourceAccess)
-            }
-        }
-        shutdownPlayback()
-
         do {
-            if try await importRecovery?.hasPendingCloudImport() == true {
-                throw CloudDriveError.pendingImport
-            }
-            if !source.usesCloudDrive, !FileManager.default.fileExists(atPath: source.packageURL.path) {
-                try await activateEmptyLibrary(
-                    at: destinationParent,
-                    controller: controller
-                )
-            } else {
-                try await relocateExistingLibrary(
-                    from: source,
-                    to: destinationParent,
-                    controller: controller
-                )
-            }
+            try await moveAvailableLibrary(from: source, to: destinationParent, controller: controller)
         } catch {
             recordLibraryRelocationFailure(error)
         }
@@ -186,6 +168,7 @@ extension CadenceAppModel {
         libraryRelocationState.isMoving = true
         defer { libraryRelocationState.isMoving = false }
         do {
+            try controller.validateSelectedLibraryFolder(parent)
             let location = ManagedLibraryLocation(musicDirectory: parent)
             let package = ManagedLibraryPackage(location: location)
             let identity = try await CloudLibraryCatalog.shared.downloadedIdentity(package)
@@ -265,6 +248,40 @@ private extension CadenceAppModel {
             }
         }
         return folder
+    }
+
+    func moveAvailableLibrary(
+        from source: ManagedLibraryLocation,
+        to destinationParent: URL,
+        controller: LibraryLocationController
+    ) async throws {
+        let sourceAccess = controller.retainActiveAccess()
+        defer {
+            if let sourceAccess {
+                controller.releaseRetainedAccess(sourceAccess)
+            }
+        }
+        try controller.validateSelectedLibraryFolder(destinationParent)
+        if try await importRecovery?.hasPendingCloudImport() == true {
+            throw CloudDriveError.pendingImport
+        }
+        if !source.usesCloudDrive, !FileManager.default.fileExists(atPath: source.packageURL.path) {
+            guard librarySession.availability == .empty, try controller.activeIdentity() == nil else {
+                throw LibraryMoveSelectionError.disconnectedSource
+            }
+            shutdownPlayback()
+            try await activateEmptyLibrary(
+                at: destinationParent,
+                controller: controller
+            )
+        } else {
+            shutdownPlayback()
+            try await relocateExistingLibrary(
+                from: source,
+                to: destinationParent,
+                controller: controller
+            )
+        }
     }
 
     func relocateExistingLibrary(

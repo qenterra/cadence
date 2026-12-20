@@ -1,6 +1,26 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Choose a library folder outside the Trash." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите папку для медиатеки вне Корзины."
+          }
+        }
+      }
+    },
+    "Reconnect the original library before moving it." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы переместить медиатеку, сначала подключите её снова."
+          }
+        }
+      }
+    },
     "%lld saved" : {
       "localizations" : {
         "ru" : {

@@ -336,7 +336,9 @@ final class LibraryLocationController {
         guard pendingActivation?.token == activation.token else { return }
         replacePendingActivation(with: nil)
     }
+}
 
+extension LibraryLocationController {
     private func replacePendingActivation(with activation: PreparedLibraryLocationActivation?) {
         if let pendingActivation, pendingActivation.usesSecurityScope {
             bookmarkResolver.stopAccessing(pendingActivation.parentURL)
@@ -349,6 +351,12 @@ final class LibraryLocationController {
             bookmarkResolver.stopAccessing(accessedParentURL)
         }
         accessedParentURL = parentURL
+    }
+
+    func validateSelectedLibraryFolder(_ parent: URL) throws {
+        if locationIsInTrash(ManagedLibraryLocation(musicDirectory: parent)) {
+            throw LibraryMoveSelectionError.trashDestination
+        }
     }
 
     private func locationIsInTrash(_ location: ManagedLibraryLocation) -> Bool {
