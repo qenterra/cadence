@@ -58,7 +58,9 @@ struct HomeHorizontalShelf<Content: View>: View {
                 } action: { _, updated in
                     let nextFocus = updated.preservingFocus(focusedEdge)
                     directions = updated
-                    if focusedEdge != nextFocus { focusedEdge = nextFocus }
+                    if focusedEdge != nextFocus {
+                        focusedEdge = nextFocus
+                    }
                 }
 
                 if directions.canScrollBack || directions.canScrollForward {
