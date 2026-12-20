@@ -17,31 +17,26 @@ the safest playback fixture.
 
 ## Development setup
 
-```sh
-git clone https://github.com/QenTerra/cadence.git
-cd cadence
-brew bundle
-./scripts/configure_git_lfs.sh
-xcodegen generate --spec project.yml
-open Cadence.xcodeproj
-```
+Follow the [build guide](docs/BUILDING.md) for supported tools, Xcode setup,
+and project generation. Complete [the development tool setup](docs/BUILDING.md#install-development-tools)
+before running checks on a fresh checkout.
 
 Edit `project.yml` instead of hand-editing project configuration. Regenerate
 `Cadence.xcodeproj` after project changes.
 
 ## Required checks
 
+The full local gate requires the Python image tools. From the repository root:
+
 ```sh
+./scripts/prepare_python_tools.sh
 bash scripts/verify.sh
 git diff --check
 ```
 
-The script generates the project, checks SwiftFormat and SwiftLint, builds the
-app, and runs the test target.
-
-GitHub Actions runs the project-generation, SwiftFormat, and SwiftLint portion.
-Its hosted macOS image currently provides Xcode 26.6; contributors must run the
-complete build and test gate locally with Xcode 27.
+The [verification guide](docs/BUILDING.md#verify) explains what the local
+gate covers. Hosted GitHub Actions checks are partial and do not replace
+the complete local build and test gate.
 
 Playback glitches, AirPlay, Bluetooth route changes, spatial audio, gapless
 transitions, media keys, reduced motion, VoiceOver, and large real libraries

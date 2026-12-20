@@ -61,15 +61,24 @@ Select the `Cadence` scheme and run on **My Mac**.
 
 ## Verify
 
+Run `./scripts/prepare_python_tools.sh` from [the tool setup above](#install-development-tools)
+on a fresh checkout. The full gate uses that Python environment for installer
+image validation.
+
 ```sh
 bash scripts/verify.sh
 git diff --check
 ```
 
 The script regenerates the project, checks formatting and linting, builds the
-app, runs unit and integration tests, and
-rejects `Localizable.xcstrings` when it no longer matches compiler-extracted
-SwiftUI and Foundation strings.
+app, runs unit and integration tests, and checks that `Localizable.xcstrings`
+matches compiler-extracted SwiftUI and Foundation strings. It also checks
+component ownership against the Design System registry revision in
+`Package.resolved`. To prepare that registry for a standalone ownership check,
+run `python3 scripts/verify_ui_component_ownership.py --prepare-registry`.
+
+Hosted GitHub Actions checks cover project generation, formatting, and
+linting. They do not replace the complete local gate with Xcode 27.
 
 To regenerate the public screenshots from the isolated production-backed test
 fixture:
