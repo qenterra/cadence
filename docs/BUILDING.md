@@ -11,6 +11,7 @@ instructions. This page covers building and verifying the source.
 - Xcode 27 or later with a compatible macOS SDK
 - Homebrew
 - Git
+- Rust 1.97.1 or later (installed by `brew bundle`)
 
 ## Clone
 
@@ -41,7 +42,7 @@ brew bundle
 ./scripts/prepare_python_tools.sh
 ```
 
-This installs XcodeGen, SwiftFormat, SwiftLint, xcbeautify, and Git LFS. The
+This installs XcodeGen, SwiftFormat, SwiftLint, xcbeautify, Git LFS, and Rust. The
 configuration step records Git LFS's absolute executable path so GUI-Xcode can
 check out package revisions even though it does not inherit Homebrew's shell
 `PATH`. All Cadence UI
@@ -57,29 +58,43 @@ xcodegen generate --spec project.yml
 open Cadence.xcodeproj
 ```
 
-Select the `Cadence` scheme and run on **My Mac**.
+Select the `Cadence` scheme and run on **My Mac**. Xcode builds the arm64
+Rust archive through the build-only `CadenceRustCore` target using
+`Rust/Cargo.lock`; no separate manual archive step is required.
 
 ## Verify
+
+Run `./scripts/prepare_python_tools.sh` from [the tool setup above](#install-development-tools)
+on a fresh checkout. The full gate uses that Python environment for installer
+image validation.
 
 ```sh
 bash scripts/verify.sh
 git diff --check
 ```
 
-The script regenerates the project, checks formatting and linting, builds the
-app, runs unit and integration tests, and
-rejects `Localizable.xcstrings` when it no longer matches compiler-extracted
-SwiftUI and Foundation strings.
+The script regenerates the project, runs locked Rust tests, checks formatting
+and linting, builds the app, runs the native tests, and checks that `Localizable.xcstrings`
+matches compiler-extracted SwiftUI and Foundation strings. It also checks
+component ownership against the Design System registry revision in
+`Package.resolved`. To prepare that registry for a standalone ownership check,
+run `python3 scripts/verify_ui_component_ownership.py --prepare-registry`.
+
+Hosted GitHub Actions checks cover project generation, locked Rust tests,
+SwiftFormat 0.63.0, linting, and release contracts. Use the same SwiftFormat
+version for local verification. Hosted checks do not replace the complete local
+gate with Xcode 27.
 
 To run native tests without opening the real application, use the test-only
 scheme through the guarded launcher:
 
 ```sh
-python3 scripts/check_test_isolation.py --developer-dir "$DEVELOPER_DIR" --all-tests
+python3 scripts/check_test_isolation.py --developer-dir "$DEVELOPER_DIR" --all-tests --locale en-US
 ```
 
 Run from the graphical macOS session with an active 2× screen for the existing
-Retina references. The launcher uses English for this process only. It verifies
+Retina references. `--locale en-US` applies English only to the test process.
+It verifies
 that only the sandboxed test app can run, checks a synthetic file outside its
 container before tests start, and reports changed preference fields by category
 only. It never writes to the production preference domain or promotes screenshots.
