@@ -5,6 +5,22 @@ import SwiftUI
 import Testing
 
 struct SemanticLayoutTests {
+    @Test("Horizontal search results reserve artwork and menu space before sizing labels")
+    func searchResultRowsReserveRoomForTheirLabels() {
+        let minimums: [(CatalogCardSize, CGFloat)] = [
+            (.small, 246), (.automatic, 274), (.medium, 294), (.large, 334),
+        ]
+        for (size, expectedMinimum) in minimums {
+            let item = SearchResultRowLayout.layoutColumns(spacing: 12, size: size).first
+            guard let item, case let .adaptive(minimum, maximum) = item.size else {
+                Issue.record("Search should keep an adaptive row grid")
+                continue
+            }
+            #expect(minimum == expectedMinimum)
+            #expect(maximum > minimum)
+        }
+    }
+
     @Test("Empty playlists keep playback controls disabled")
     func emptyPlaylistPlaybackControlsStayDisabled() {
         #expect(

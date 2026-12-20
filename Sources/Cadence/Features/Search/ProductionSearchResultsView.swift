@@ -316,7 +316,7 @@ private extension ProductionSearchResultsView {
                     .font(.title2.bold())
                 Text(resultCount(count, group: group))
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 if expandedGroup == nil,
                    store.catalogSearchResults.hasMore(group) {
@@ -348,7 +348,7 @@ private extension ProductionSearchResultsView {
         @ViewBuilder content: () -> some View
     ) -> some View {
         LazyVGrid(
-            columns: CatalogCardLayoutMetrics.layoutColumns(
+            columns: SearchResultRowLayout.layoutColumns(
                 spacing: 12,
                 size: catalogCardSize
             ),
@@ -357,93 +357,6 @@ private extension ProductionSearchResultsView {
         ) {
             content()
         }
-    }
-
-    private func resultButton(
-        title: String,
-        subtitle: String,
-        symbol: String,
-        isSelected: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 34, height: 34)
-                    .background(CadenceTheme.subduedFill)
-                    .clipShape(RoundedRectangle(cornerRadius: CadenceTheme.radiusControl))
-
-                resultLabels(title: title, subtitle: subtitle)
-                Spacer()
-            }
-            .padding(12)
-            .background {
-                BrowserRowSurface(
-                    isSelected: isSelected,
-                    isHovered: false,
-                    isFocused: false
-                )
-            }
-            .clipShape(RoundedRectangle(cornerRadius: CadenceTheme.radiusGroup))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func mediaResultRow(
-        _ result: ProductionSearchMediaResult,
-        isSelected: Bool,
-        action: @escaping () -> Void,
-        @ViewBuilder actions: () -> some View
-    ) -> some View {
-        HStack(spacing: 0) {
-            Button(action: action) {
-                HStack(spacing: 12) {
-                    ProductionArtworkView(
-                        model: model,
-                        artworkID: result.artworkID,
-                        title: result.title,
-                        placeholder: result.placeholder,
-                        cornerRadius: result.placeholder == .artist ? 20 : 8
-                    )
-                    .frame(width: 40, height: 40)
-                    .clipShape(
-                        result.placeholder == .artist
-                            ? AnyShape(Circle())
-                            : AnyShape(RoundedRectangle(cornerRadius: CadenceTheme.radiusControl))
-                    )
-
-                    resultLabels(
-                        title: result.title,
-                        subtitle: result.subtitle
-                    )
-                    Spacer(minLength: 8)
-                }
-                .padding(.leading, 12)
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Menu(content: actions) {
-                Image(systemName: "ellipsis")
-                    .frame(width: 30, height: 30)
-            }
-            .menuIndicator(.hidden)
-            .menuStyle(.borderlessButton)
-            .padding(.trailing, 8)
-            .help("More Actions")
-        }
-        .background {
-            BrowserRowSurface(
-                isSelected: isSelected,
-                isHovered: false,
-                isFocused: false
-            )
-        }
-        .clipShape(RoundedRectangle(cornerRadius: CadenceTheme.radiusGroup))
     }
 
     private func isCatalogResultSelected(
