@@ -239,7 +239,9 @@ final class LibraryLocationController {
     }
 
     func validateActiveIdentity(_ identity: LibraryIdentity, cloudToken: UUID? = nil) throws {
-        if let cloudToken, cloudBookmarkCheck?.token != cloudToken { throw CancellationError() }
+        if let cloudToken, cloudBookmarkCheck?.token != cloudToken {
+            throw CancellationError()
+        }
         do {
             let record = try store.load()
             if let expected = record?.identity, expected != identity {
@@ -247,7 +249,9 @@ final class LibraryLocationController {
             }
             guard cloudToken != nil, let check = cloudBookmarkCheck else { return }
             guard record == check.record else { throw CancellationError() }
-            if check.resolved.isStale { try refreshBookmark(check.resolved, for: check.record) }
+            if check.resolved.isStale {
+                try refreshBookmark(check.resolved, for: check.record)
+            }
             cloudBookmarkCheck = nil
         } catch {
             rejectCloudIdentityValidation(cloudToken)

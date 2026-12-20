@@ -219,7 +219,10 @@ private struct LocationScenarioFixture {
     let original = LibraryLocationRecord(bookmarkData: Data("original".utf8), identity: LibraryIdentity())
     let store: LocationScenarioStore
 
-    var parent: URL { root.appending(path: "Original", directoryHint: .isDirectory) }
+    var parent: URL {
+        root.appending(path: "Original", directoryHint: .isDirectory)
+    }
+
     var package: ManagedLibraryPackage {
         ManagedLibraryPackage(location: ManagedLibraryLocation(musicDirectory: parent))
     }
@@ -248,13 +251,19 @@ private final class LocationScenarioStore: LibraryLocationStoring {
     var writeError: POSIXError?
     private(set) var saveAttempts = 0
 
-    init(record: LibraryLocationRecord) { self.record = record }
+    init(record: LibraryLocationRecord) {
+        self.record = record
+    }
 
-    func load() throws -> LibraryLocationRecord? { record }
+    func load() throws -> LibraryLocationRecord? {
+        record
+    }
 
     func save(_ value: LibraryLocationRecord?) throws {
         saveAttempts += 1
-        if let writeError { throw writeError }
+        if let writeError {
+            throw writeError
+        }
         record = value
     }
 }
@@ -274,10 +283,14 @@ private final class LocationScenarioResolver: LibraryBookmarkResolving {
         self.cannotResolve = cannotResolve
     }
 
-    func makeBookmark(for _: URL) throws -> Data { Data("refreshed".utf8) }
+    func makeBookmark(for _: URL) throws -> Data {
+        Data("refreshed".utf8)
+    }
 
     func resolve(_: Data) throws -> ResolvedLibraryBookmark {
-        if cannotResolve { throw CocoaError(.fileNoSuchFile) }
+        if cannotResolve {
+            throw CocoaError(.fileNoSuchFile)
+        }
         return ResolvedLibraryBookmark(parentURL: parent, isStale: stale)
     }
 

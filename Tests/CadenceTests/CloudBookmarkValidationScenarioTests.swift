@@ -127,7 +127,9 @@ private struct CloudBookmarkScenario {
         #expect(store.writes == 0)
     }
 
-    func remove() { try? FileManager.default.removeItem(at: root) }
+    func remove() {
+        try? FileManager.default.removeItem(at: root)
+    }
 }
 
 @MainActor
@@ -135,8 +137,14 @@ private final class CloudBookmarkScenarioStore: LibraryLocationStoring {
     private(set) var saved: LibraryLocationRecord?
     private(set) var writes = 0
 
-    init(saved: LibraryLocationRecord) { self.saved = saved }
-    func load() throws -> LibraryLocationRecord? { saved }
+    init(saved: LibraryLocationRecord) {
+        self.saved = saved
+    }
+
+    func load() throws -> LibraryLocationRecord? {
+        saved
+    }
+
     func save(_ activation: LibraryLocationRecord?) throws {
         saved = activation
         writes += 1
@@ -148,9 +156,18 @@ private final class CloudBookmarkScenarioResolver: LibraryBookmarkResolving {
     private let parent: URL
     private(set) var leases: [URL: Int] = [:]
 
-    init(parent: URL) { self.parent = parent }
-    func makeBookmark(for _: URL) throws -> Data { Data("refreshed".utf8) }
-    func resolve(_: Data) throws -> ResolvedLibraryBookmark { .init(parentURL: parent, isStale: true) }
+    init(parent: URL) {
+        self.parent = parent
+    }
+
+    func makeBookmark(for _: URL) throws -> Data {
+        Data("refreshed".utf8)
+    }
+
+    func resolve(_: Data) throws -> ResolvedLibraryBookmark {
+        .init(parentURL: parent, isStale: true)
+    }
+
     func startAccessing(_ url: URL) -> Bool {
         leases[url, default: 0] += 1
         return true

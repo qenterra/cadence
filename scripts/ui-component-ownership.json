@@ -5836,7 +5836,7 @@
       "path": "Features/NowPlaying/ProductionPlaybackQueuePanel+Support.swift",
       "symbol": "ProductionQueueRowDropModifier",
       "kind": "ViewModifier",
-      "line": 14,
+      "line": 25,
       "classification": "product-only-behaviour",
       "resolution": "cadence-owned",
       "ownershipReason": "ProductionQueueRowDropModifier retains Cadence-owned activeDropTarget, content, isUpNext, item, reorder and framework lifecycle or input handling; it does not define a reusable package surface.",
@@ -7729,6 +7729,10 @@
           },
           {
             "symbol": "cadenceModeShowsTrackInformation",
+            "role": "data"
+          },
+          {
+            "symbol": "colorScheme",
             "role": "data"
           },
           {

@@ -231,8 +231,13 @@ struct ImportReviewRows: RandomAccessCollection {
     let positions: [Int]
     let offsetsByID: [ImportCandidatePreview.ID: Int]
 
-    var startIndex: Int { positions.startIndex }
-    var endIndex: Int { positions.endIndex }
+    var startIndex: Int {
+        positions.startIndex
+    }
+
+    var endIndex: Int {
+        positions.endIndex
+    }
 
     subscript(position: Int) -> ImportCandidatePreview {
         candidates[positions[position]]
