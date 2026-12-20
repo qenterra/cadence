@@ -75,6 +75,7 @@
 		08A7F1C47D57707A494B70A1 /* CadenceModeGradientTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8088C1C2E7C479DE47A4EDE6 /* CadenceModeGradientTests.swift */; };
 		08D1B285E976E5D94CC9209F /* ProductionTagEditorInspector.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27447A1524F5ADB6D6B4DC50 /* ProductionTagEditorInspector.swift */; };
 		08D4DCCC035531DE10D2A0A3 /* LibrarySession+TransitionLease.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28BA9C19D9A25EE89AD3A738 /* LibrarySession+TransitionLease.swift */; };
+		08EE1981C32E236F07C7C29F /* LibraryBookmarkResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9AAE8EA957EA150CDAA122 /* LibraryBookmarkResolver.swift */; };
 		0906F97F7A100A6657035290 /* CloudOfflineLibrary.swift in Sources */ = {isa = PBXBuildFile; fileRef = 78D947B4591E92E9960FDC56 /* CloudOfflineLibrary.swift */; };
 		09196D0F7AEE99EF5CF0AD78 /* PlaybackQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 96CF44BDF94FD7D7EA5AACB2 /* PlaybackQueue.swift */; };
 		091C7BBFDA505B1F75471147 /* ImportMusicDropOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21EA280F7503B09B4EA5639 /* ImportMusicDropOverlay.swift */; };
@@ -219,6 +220,7 @@
 		1E3D1E53482BA534450B3D82 /* PlaylistRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9246DB5F38BE309BD09C534D /* PlaylistRecord.swift */; };
 		1E630F6049B78A1357DDD31C /* LibraryRepository+PlaybackQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = D3DFFBA8F87D9381BA6B0770 /* LibraryRepository+PlaybackQueue.swift */; };
 		1E7B6516B6319DBC96F88008 /* DocumentationScreenshotPreferences.swift in Sources */ = {isa = PBXBuildFile; fileRef = 65D1923A1BB49B4B0F5A4031 /* DocumentationScreenshotPreferences.swift */; };
+		1F36E303B25B503CBC400EEC /* CatalogCountCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59D147471446C342ED474AE8 /* CatalogCountCaption.swift */; };
 		1F91C2A4C08FCE901BD35B66 /* CadenceNotificationController.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6A73C49AAF9D02AB7027492 /* CadenceNotificationController.swift */; };
 		1FB4659D8582D98273BE5B3E /* LibraryAudioFingerprints.swift in Sources */ = {isa = PBXBuildFile; fileRef = 987C3E9859C7BB9B2CB469A2 /* LibraryAudioFingerprints.swift */; };
 		20042193B031A1F76BE9E161 /* ManagedLibraryImporterTestSupport.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2E04F3C7F1B3055CD7B298C1 /* ManagedLibraryImporterTestSupport.swift */; };
@@ -287,6 +289,7 @@
 		289DE611D8087D771168FA60 /* LibraryGRDBFields.swift in Sources */ = {isa = PBXBuildFile; fileRef = 34C255946D9034D2340A2A93 /* LibraryGRDBFields.swift */; };
 		28B23380FFB188E69A56E2F8 /* LibraryRepository+MetadataRepair.swift in Sources */ = {isa = PBXBuildFile; fileRef = D74F1EE9BBC843894AE7F472 /* LibraryRepository+MetadataRepair.swift */; };
 		28CB38A61CB259374BEA240A /* TrackRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = A2DCA68F713467DE711319EA /* TrackRecord.swift */; };
+		28CE9F9E745B40AE7EE11AD1 /* LibraryBookmarkResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9AAE8EA957EA150CDAA122 /* LibraryBookmarkResolver.swift */; };
 		28D4376021F148D6A75748BD /* AddToPlaylistMenuItems.swift in Sources */ = {isa = PBXBuildFile; fileRef = F3A29513DADB14DE69F1E6D2 /* AddToPlaylistMenuItems.swift */; };
 		2930E1F2DF318EC95608DF3C /* CloudDriveAccess.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7EA310F8414955EBD55751F3 /* CloudDriveAccess.swift */; };
 		29336DC43AAF373963137958 /* ProductionTrashView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 497380A627E8553218AC86ED /* ProductionTrashView.swift */; };
@@ -582,6 +585,7 @@
 		541B6AFE011AE3902A6D9120 /* CadenceModeHint.swift in Sources */ = {isa = PBXBuildFile; fileRef = 398C249E69B16B81B02D087F /* CadenceModeHint.swift */; };
 		5436D9449E12845DF8CD3BAA /* ImportSource.swift in Sources */ = {isa = PBXBuildFile; fileRef = A01029DC4D6199E424B002B5 /* ImportSource.swift */; };
 		54662B9C93C74225087AF66C /* ProductionPlaybackQueuePanel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 734B10E1689744454CF913A9 /* ProductionPlaybackQueuePanel.swift */; };
+		546A5BB90EA3443A77A36137 /* CatalogCountCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59D147471446C342ED474AE8 /* CatalogCountCaption.swift */; };
 		546C9AFF37458AE9AE7DA9B7 /* LibraryRepository+TrashRestoreDetails.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3C43A76901DCBF9A6553F2FE /* LibraryRepository+TrashRestoreDetails.swift */; };
 		54A9BAEC8ADB3FF5A8ABFAED /* CadenceInstanceMessageAuthenticator.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAE157B0C8C22C2480183EC9 /* CadenceInstanceMessageAuthenticator.swift */; };
 		54C210C15A97CAA1C16AD50A /* LibraryStore+Trash.swift in Sources */ = {isa = PBXBuildFile; fileRef = 97BEC4D29DE1EBB05138B46D /* LibraryStore+Trash.swift */; };
@@ -593,6 +597,7 @@
 		557A2FF058055B1518602D65 /* ImportMusicDropOverlay.swift in Sources */ = {isa = PBXBuildFile; fileRef = C21EA280F7503B09B4EA5639 /* ImportMusicDropOverlay.swift */; };
 		557B54B17E0F002D7BE71A46 /* LyricsEditorHeader.swift in Sources */ = {isa = PBXBuildFile; fileRef = B3F9724813B31B2AE0BD947A /* LyricsEditorHeader.swift */; };
 		558B829887BE7FB831D4C303 /* CatalogSubstringIndex.swift in Sources */ = {isa = PBXBuildFile; fileRef = 46C332BFCCCA9A34E54ADA3F /* CatalogSubstringIndex.swift */; };
+		558BCBDE8DEC43C31993445B /* LibraryBookmarkResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4B9AAE8EA957EA150CDAA122 /* LibraryBookmarkResolver.swift */; };
 		558FC252F50288A0966A96FE /* ArtistDetailReadiness.swift in Sources */ = {isa = PBXBuildFile; fileRef = 975C67A3CB2FE46915A7847A /* ArtistDetailReadiness.swift */; };
 		55CA79E9EF066C1429D86302 /* LibraryRepository+TrashRestore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 639070A2ECE8CC6368E3420E /* LibraryRepository+TrashRestore.swift */; };
 		55CCEB3E7931A4F17935F67E /* QenTerraDesignTokens in Frameworks */ = {isa = PBXBuildFile; productRef = 7C61D15EC6C0FB556478E8A1 /* QenTerraDesignTokens */; };
@@ -1149,9 +1154,11 @@
 		AFCB1B46B8850047A10FE507 /* LibraryStoreEpochPublicationTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 28B73AD5578A0049B59E1BCC /* LibraryStoreEpochPublicationTests.swift */; };
 		AFDB999630E658080CFA380B /* LibraryStore+Browser.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC8B97CD951441B3D4A85D00 /* LibraryStore+Browser.swift */; };
 		AFF567C9CDF04DA39BB4F8B7 /* QenTerraDesignTokens in Frameworks */ = {isa = PBXBuildFile; productRef = 0E3B402F8DD8B0E65AF6FC81 /* QenTerraDesignTokens */; };
+		B04D9D9CA91B5B7D5DE83112 /* CatalogCountCaption.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59D147471446C342ED474AE8 /* CatalogCountCaption.swift */; };
 		B08B75EBE066DF60B81C3D94 /* CadenceAppModel+Albums.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01AFC742ED2745F39B26D9EE /* CadenceAppModel+Albums.swift */; };
 		B0E0A8E89D7E3128B08C328C /* ImportCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5E14B2BBE62A12DF31ED083E /* ImportCoordinator.swift */; };
 		B0FF278E1DBF82DEF5067B2B /* SmartCollectionDraft.swift in Sources */ = {isa = PBXBuildFile; fileRef = D8B065AD78184CD8994D3EAC /* SmartCollectionDraft.swift */; };
+		B12CAA1C910A1D6D907D91DE /* CatalogCountCaptionTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DC44A1810E3F6023EC7C36E1 /* CatalogCountCaptionTests.swift */; };
 		B12FA69BAEDD45ABAC5B70E1 /* CloudLibraryCatalog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDD68FB8F8AE5AE4906C07BE /* CloudLibraryCatalog.swift */; };
 		B137027B9E57B1E9C6DD5175 /* CollectionListWidthPreference.swift in Sources */ = {isa = PBXBuildFile; fileRef = 75FA09476F6940CD8E770BC3 /* CollectionListWidthPreference.swift */; };
 		B16F57E4DDA4CF8CC40C5981 /* LibraryGRDBStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AEF8D9CF3A832E08966D4F /* LibraryGRDBStore.swift */; };
@@ -1889,6 +1896,7 @@
 		49A3857F66C0BF1B038CE574 /* LibraryBrowserColumnPresentation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryBrowserColumnPresentation.swift; sourceTree = "<group>"; };
 		4A44E6D2C6A9BE2F2A494C42 /* CadenceAppModel+TagNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CadenceAppModel+TagNavigation.swift"; sourceTree = "<group>"; };
 		4B714C02D3E940DD3413F0DD /* SettingsEqualizerView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsEqualizerView.swift; sourceTree = "<group>"; };
+		4B9AAE8EA957EA150CDAA122 /* LibraryBookmarkResolver.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryBookmarkResolver.swift; sourceTree = "<group>"; };
 		4C6C541CF4ECEF148AFE1316 /* LibraryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryStoreTests.swift; sourceTree = "<group>"; };
 		4CC0F20BD47F6D448B2B6FFB /* LibraryRelocator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryRelocator.swift; sourceTree = "<group>"; };
 		4D3B16AE33C334038441D572 /* TrackTableLayout.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TrackTableLayout.swift; sourceTree = "<group>"; };
@@ -1931,6 +1939,7 @@
 		57E5A5C7312783973E7E4899 /* LibraryHealth.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryHealth.swift; sourceTree = "<group>"; };
 		595F8CA2FD358E241833C34C /* ArtistCreditParser.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtistCreditParser.swift; sourceTree = "<group>"; };
 		599B08829C9539285ED5CB80 /* CadenceAppModel+LyricsEditing.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CadenceAppModel+LyricsEditing.swift"; sourceTree = "<group>"; };
+		59D147471446C342ED474AE8 /* CatalogCountCaption.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCountCaption.swift; sourceTree = "<group>"; };
 		5A087FE8766BA3CC1C780A25 /* ManagedLyricsServiceTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ManagedLyricsServiceTests.swift; sourceTree = "<group>"; };
 		5A68CFC36618924A1CD6AF9F /* PlaybackCoordinator+MetadataPublication.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "PlaybackCoordinator+MetadataPublication.swift"; sourceTree = "<group>"; };
 		5A6F1844BAA3BF69A830F810 /* CadencePreferenceDescriptors.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadencePreferenceDescriptors.swift; sourceTree = "<group>"; };
@@ -2275,6 +2284,7 @@
 		DB739AB0D973E1C97B848F6A /* CadenceSeparator.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceSeparator.swift; sourceTree = "<group>"; };
 		DBB416EC8C7F4C8B966F8112 /* CadenceAppModel+Trash.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CadenceAppModel+Trash.swift"; sourceTree = "<group>"; };
 		DC150B0E03611038EEA4B3A0 /* ContextualNavigation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ContextualNavigation.swift; sourceTree = "<group>"; };
+		DC44A1810E3F6023EC7C36E1 /* CatalogCountCaptionTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CatalogCountCaptionTests.swift; sourceTree = "<group>"; };
 		DC8844F690D651FA2F80D1DA /* CadenceDebug.entitlements */ = {isa = PBXFileReference; lastKnownFileType = text.plist.entitlements; path = CadenceDebug.entitlements; sourceTree = "<group>"; };
 		DCC3191D3576942E8B1D3CE1 /* PlaybackRoutingPolicyTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackRoutingPolicyTests.swift; sourceTree = "<group>"; };
 		DCCE81C7A6A96C376FF5CFD2 /* Lyrics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Lyrics.swift; sourceTree = "<group>"; };
@@ -2537,6 +2547,7 @@
 				78D947B4591E92E9960FDC56 /* CloudOfflineLibrary.swift */,
 				3CE097903261932F0BCBFE17 /* CloudPlaybackCache.swift */,
 				76D8EB99DDBAF63723585A69 /* LibraryBackupExporter.swift */,
+				4B9AAE8EA957EA150CDAA122 /* LibraryBookmarkResolver.swift */,
 				9C23BADB770AEACBCD261C0E /* LibraryFolderIconController.swift */,
 				57E5A5C7312783973E7E4899 /* LibraryHealth.swift */,
 				8710736DB9D21340E91F3264 /* LibraryLocationController.swift */,
@@ -2737,6 +2748,7 @@
 				4ED38C298578ABF6664914D6 /* CadenceThemeTests.swift */,
 				8DE21485FBFDDAC9AA3E2FDB /* CadenceTrackTableAdapterTests.swift */,
 				B710F31FE1B41FF299FC3616 /* CatalogActivationSelectionTests.swift */,
+				DC44A1810E3F6023EC7C36E1 /* CatalogCountCaptionTests.swift */,
 				7E72095FB1AA56EAEB5B815A /* CatalogPagingTests.swift */,
 				D7FA937C4DA17A2C45FD8B2B /* CloudBookmarkValidationScenarioTests.swift */,
 				55BC74711694BFA25BEE5B27 /* CloudLibraryStorageTests.swift */,
@@ -3409,6 +3421,7 @@
 			isa = PBXGroup;
 			children = (
 				5BAF753DE01549CF81A447BE /* AppConfiguration.swift */,
+				59D147471446C342ED474AE8 /* CatalogCountCaption.swift */,
 			);
 			path = Foundation;
 			sourceTree = "<group>";
@@ -3784,6 +3797,7 @@
 				48113814D4AF1A815CEB759F /* CadenceTheme.swift in Sources */,
 				BF4459C1C0E359ADD5EF4075 /* CadenceTrackTableAdapter.swift in Sources */,
 				C33C6D4AB1DF3DAAAACC4372 /* CadenceUpdateController.swift in Sources */,
+				546A5BB90EA3443A77A36137 /* CatalogCountCaption.swift in Sources */,
 				F64D540FBF05F576D955751D /* CatalogEntityEditorSheet.swift in Sources */,
 				E8EE242089DC92BCFBD1E23D /* CatalogSelection.swift in Sources */,
 				7DFC1E1149687B20D5CB109A /* CatalogSortMenu.swift in Sources */,
@@ -3834,6 +3848,7 @@
 				D78FCF90B4C4DF0D5F6FCC97 /* LibraryActivitySettingsView.swift in Sources */,
 				1FB4659D8582D98273BE5B3E /* LibraryAudioFingerprints.swift in Sources */,
 				4A3545BBD9C6EA4DFC946925 /* LibraryBackupExporter.swift in Sources */,
+				08EE1981C32E236F07C7C29F /* LibraryBookmarkResolver.swift in Sources */,
 				ED42C96194228CD850506265 /* LibraryBrowserColumnPresentation.swift in Sources */,
 				A9F730A28C8FBA3DB68F7622 /* LibraryContainerFactory.swift in Sources */,
 				CCD5E8248928C04ECB72AD6E /* LibraryFavoritesView.swift in Sources */,
@@ -4247,6 +4262,7 @@
 				4F664B21F66D2B4453DBFAAD /* CadenceTheme.swift in Sources */,
 				6A13B72DD8E2EDEE14F64D24 /* CadenceTrackTableAdapter.swift in Sources */,
 				8431E59887A0D8D9B8296032 /* CadenceUpdateController.swift in Sources */,
+				1F36E303B25B503CBC400EEC /* CatalogCountCaption.swift in Sources */,
 				3B9E6C739FC8D1B5E606F7A2 /* CatalogEntityEditorSheet.swift in Sources */,
 				49274F053519130AEC63062D /* CatalogSelection.swift in Sources */,
 				58ABBB83E2AB9A13980AFB9E /* CatalogSortMenu.swift in Sources */,
@@ -4297,6 +4313,7 @@
 				12606B92589B6AAF2CE837BE /* LibraryActivitySettingsView.swift in Sources */,
 				EFF4F77B99DFB664C8A402BD /* LibraryAudioFingerprints.swift in Sources */,
 				9A423474448B8FDE15409BA6 /* LibraryBackupExporter.swift in Sources */,
+				558BCBDE8DEC43C31993445B /* LibraryBookmarkResolver.swift in Sources */,
 				64C05B46C1589D4F67F246A8 /* LibraryBrowserColumnPresentation.swift in Sources */,
 				E7C88E5D49DF6C0751720A15 /* LibraryContainerFactory.swift in Sources */,
 				239A3AD2AC0A67EA22B7B858 /* LibraryFavoritesView.swift in Sources */,
@@ -4710,6 +4727,7 @@
 				F5647D5891A080277CE6103D /* CadenceTheme.swift in Sources */,
 				83C7A59D8E7A7AD49467B75F /* CadenceTrackTableAdapter.swift in Sources */,
 				01DCCCF05069AE664C1BB8D6 /* CadenceUpdateController.swift in Sources */,
+				B04D9D9CA91B5B7D5DE83112 /* CatalogCountCaption.swift in Sources */,
 				E44A03C435B96A4D320FB8E6 /* CatalogEntityEditorSheet.swift in Sources */,
 				4C879AFD87FE8FB580645F29 /* CatalogSelection.swift in Sources */,
 				67CBA1C3573771770D3F5023 /* CatalogSortMenu.swift in Sources */,
@@ -4760,6 +4778,7 @@
 				BD18DBD03F317293F43F4156 /* LibraryActivitySettingsView.swift in Sources */,
 				31D8752A3BA8D9AEE8E9C9B6 /* LibraryAudioFingerprints.swift in Sources */,
 				2E50C962CAA87F89936F85CB /* LibraryBackupExporter.swift in Sources */,
+				28CE9F9E745B40AE7EE11AD1 /* LibraryBookmarkResolver.swift in Sources */,
 				612FB0674AFFFED21E9D1C40 /* LibraryBrowserColumnPresentation.swift in Sources */,
 				C6B9BC987AE7520C14954637 /* LibraryContainerFactory.swift in Sources */,
 				B323DEE704F2A809F91449AC /* LibraryFavoritesView.swift in Sources */,
@@ -5115,6 +5134,7 @@
 				AEFEA94134899B9CAFED44BB /* CadenceThemeTests.swift in Sources */,
 				730F1FF6A26B85480221215D /* CadenceTrackTableAdapterTests.swift in Sources */,
 				6AC8E50750D68B7477848D44 /* CatalogActivationSelectionTests.swift in Sources */,
+				B12CAA1C910A1D6D907D91DE /* CatalogCountCaptionTests.swift in Sources */,
 				D0441297A1540D4CF2FA6FE3 /* CatalogPagingTests.swift in Sources */,
 				D62D482B57AECF9F621A5E09 /* CloudBookmarkValidationScenarioTests.swift in Sources */,
 				7459BF73B0EEFFABF5E3A181 /* CloudLibraryStorageTests.swift in Sources */,
