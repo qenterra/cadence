@@ -125,7 +125,9 @@ extension CadenceAppModel {
             let source = librarySession.location,
             let controller = librarySession.locationController
         else {
-            libraryRelocationState.error = String(localized: "The current library location cannot be changed in this session.")
+            libraryRelocationState.error = String(
+                localized: "The current library location cannot be changed in this session."
+            )
             return
         }
         libraryRelocationState = LibraryRelocationWorkspaceState(
