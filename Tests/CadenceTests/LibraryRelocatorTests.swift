@@ -83,9 +83,8 @@ struct LibraryRelocatorTests {
     func sourceManifestFailureIsNonfatalAfterSwitch() async throws {
         let fixture = try relocationFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
-        let recycler = FixtureTrashFileManager(root: fixture.root)
         let relocator = LibraryRelocator(
-            fileManager: recycler,
+            fileManager: FixtureTrashFileManager(root: fixture.root),
             validate: { _ in try LibraryContainerFactory.inMemory() },
             manifestStore: failingManifestStore(
                 phase: .switched,
@@ -105,7 +104,8 @@ struct LibraryRelocatorTests {
             )
         )
         #expect(!FileManager.default.fileExists(atPath: fixture.source.packageURL.path))
-        let archived = try #require(try recycler.recycledItems().first)
+        let items = try FixtureTrashFileManager(root: fixture.root).recycledItems()
+        let archived = try #require(items.first)
         #expect(try Data(contentsOf: archived.appending(path: "Media/track.flac")) == Data("audio".utf8))
     }
 
