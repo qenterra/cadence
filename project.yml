@@ -29,14 +29,15 @@ packages:
     exactVersion: 2.9.6
 
 targets:
-  Cadence:
+  Cadence: &appTarget
     type: application
     platform: macOS
     deploymentTarget: "26.0"
     sources:
       - path: Sources/Cadence
+        excludes: [Resources/Info.plist]
       - path: icon/Cadence.icon
-    dependencies:
+    dependencies: &appDependencies
       - package: QenTerraDesignSystem
         product: QenTerraFoundation
       - package: QenTerraDesignSystem
@@ -51,7 +52,7 @@ targets:
       - package: Sparkle
     info:
       path: Sources/Cadence/Resources/Info.plist
-      properties:
+      properties: &appInfo
         CFBundleDisplayName: Cadence
         CFBundleDocumentTypes:
           - CFBundleTypeExtensions:
@@ -85,8 +86,8 @@ targets:
         SUFeedURL: https://raw.githubusercontent.com/QenTerra/cadence/main/appcast.xml
         SUPublicEDKey: 7/3AjNwmfbQhlvGOgMuXxlu2cWV/pb009DPVu6AuSN0=
         SUScheduledCheckInterval: 86400
-    settings:
-      base:
+    settings: &appSettings
+      base: &appBaseSettings
         PRODUCT_BUNDLE_IDENTIFIER: com.qenterra.cadence
         PRODUCT_NAME: Cadence
         INFOPLIST_KEY_CFBundleDisplayName: Cadence
@@ -105,18 +106,81 @@ targets:
       testTargets:
         - CadenceTests
 
+  # Verification-only mirror, with the same product sources, resources and
+  # signing. A bundle target cannot schedule Xcode's app registration task.
+  CadenceProductVerification:
+    <<: *appTarget
+    type: bundle
+    scheme: null
+    info:
+      path: Tests/Verification/Info.plist
+      properties:
+        <<: *appInfo
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: APPL
+    settings:
+      <<: *appSettings
+      base:
+        <<: *appBaseSettings
+        PRODUCT_MODULE_NAME: Cadence
+        WRAPPER_EXTENSION: app
+        MACH_O_TYPE: mh_execute
+        GENERATE_PKGINFO_FILE: YES
+        ENABLE_DEBUG_DYLIB: YES
+        SKIP_INSTALL: YES
+
+  # Compile the same module sources in a test-only process. This application
+  # never starts CadenceApp, registers file handlers or requests Music access.
+  CadenceTestHost:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/Cadence
+        excludes:
+          - CadenceApplicationEntry.swift
+          - Resources/Info.plist
+          - Resources/*.entitlements
+      # The About view renders the executing bundle’s real application icon.
+      - path: icon/Cadence.icon
+      - path: Tests/TestHost
+        excludes:
+          - "*.entitlements"
+          - Info.plist
+    dependencies: *appDependencies
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.qenterra.cadence.testhost
+        # Shared logical module name keeps the product + test index unified.
+        PRODUCT_MODULE_NAME: Cadence
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Tests/TestHost/Info.plist
+        INFOPLIST_KEY_LSUIElement: YES
+        CODE_SIGN_ENTITLEMENTS: Tests/TestHost/TestHost.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: Cadence
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) CADENCE_TEST_HOST
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+
   CadenceTests:
     type: bundle.unit-test
     platform: macOS
     deploymentTarget: "26.0"
     sources:
       - path: Tests/CadenceTests
+      # Read-only inputs for source-level policy tests, not release resources.
+      - path: Sources
+        type: folder
+        buildPhase: resources
+      - path: docs/images
+        type: folder
+        buildPhase: resources
+      - path: scripts/documentation-screenshot-manifest.json
+        buildPhase: resources
     dependencies:
       - package: QenTerraDesignSystem
         product: QenTerraFoundation
       - package: QenTerraDesignSystem
         product: QenTerraAudioAnalysis
-      - target: Cadence
+      - target: CadenceTestHost
       - package: QenTerraDesignSystem
         product: QenTerraDesignTokens
       - package: QenTerraDesignSystem
@@ -126,3 +190,27 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+
+# Build the unit-test bundle as a normal build product; Xcode's build-for-testing
+# action unconditionally grants sandboxed macOS test hosts read access to '/'.
+schemes:
+  CadenceProduct:
+    build:
+      targets:
+        CadenceProductVerification: [run]
+  CadenceIsolatedTests:
+    build: &isolatedTestBuild
+      targets:
+        CadenceTestHost: all
+        CadenceTests: all
+    test:
+      targets: [CadenceTests]
+  CadenceIsolatedTestsEnglish:
+    build: *isolatedTestBuild
+    test:
+      targets: [CadenceTests]
+      language: en
+      region: US
+      commandLineArguments:
+        '-AppleLanguages (en-US,en)': true
+        '-AppleLocale en_US': true

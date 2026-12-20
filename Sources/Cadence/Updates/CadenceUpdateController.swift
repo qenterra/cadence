@@ -17,6 +17,16 @@ protocol CadenceUpdateChecking: AnyObject {
 }
 
 @MainActor
+protocol CadenceUpdateSettings: AnyObject {
+    var automaticallyChecksForUpdates: Bool { get set }
+    var automaticallyDownloadsUpdates: Bool { get set }
+    var allowsAutomaticUpdates: Bool { get }
+
+    func checkForUpdates()
+    func updateChannelPreferenceDidChange()
+}
+
+@MainActor
 final class CadenceUpdateLaunchCoordinator {
     private var didRun = false
 
@@ -45,6 +55,7 @@ final class CadenceUpdateLaunchCoordinator {
 final class CadenceUpdateController:
     NSObject,
     CadenceUpdateChecking,
+    CadenceUpdateSettings,
     SPUUpdaterDelegate {
     static let includesBetaUpdatesKey = "updates.includesBeta"
 

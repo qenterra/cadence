@@ -102,13 +102,15 @@ enum DocumentationScreenshotCatalog {
     }()
 
     static let expectedFilenames = entries.map(\.filename)
+}
 
-    static var manifestURL: URL {
-        URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "scripts/documentation-screenshot-manifest.json")
+enum DocumentationScreenshotResources {
+    static var captureID: String? {
+        ProcessInfo.processInfo.environment["CADENCE_SCREENSHOT_CAPTURE_ID"]
+    }
+
+    static func baseline(_ filename: String) throws -> URL {
+        try #require(TestProjectResources.bundle.url(forResource: filename, withExtension: nil, subdirectory: "images"))
     }
 }
 
@@ -130,7 +132,10 @@ struct DocumentationScreenshotCatalogTests {
 
     @Test("The JSON screenshot manifest exactly matches the Swift catalog")
     func manifestMatchesCatalog() throws {
-        let data = try Data(contentsOf: DocumentationScreenshotCatalog.manifestURL)
+        let manifestURL = try #require(TestProjectResources.bundle.url(
+            forResource: "documentation-screenshot-manifest", withExtension: "json"
+        ))
+        let data = try Data(contentsOf: manifestURL)
         let manifest = try JSONDecoder().decode(
             DocumentationScreenshotManifest.self,
             from: data

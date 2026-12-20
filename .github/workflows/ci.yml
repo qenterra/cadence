@@ -18,9 +18,14 @@ jobs:
         with:
           persist-credentials: false
       - name: Install developer tools
-        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen swiftformat swiftlint xcbeautify python@3.14
+        run: HOMEBREW_NO_AUTO_UPDATE=1 brew install xcodegen swiftlint xcbeautify python@3.14
       - name: Prepare deterministic release image tools
         run: bash scripts/prepare_python_tools.sh
+      - name: Verify and install pinned SwiftFormat
+        shell: bash
+        run: |
+          .build/python-tools/bin/python -I -B Tests/ReleaseContractTests/test_hosted_swiftformat.py
+          bash scripts/install-ci-swiftformat.sh
       - name: Show Xcode version
         run: xcodebuild -version
       - name: Run partial hosted checks (no Xcode build/test gate)

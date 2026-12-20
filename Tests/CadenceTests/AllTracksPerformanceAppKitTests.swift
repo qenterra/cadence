@@ -1489,6 +1489,7 @@ extension AllTracksPerformanceTests {
         let scrollView = NSScrollView(
             frame: NSRect(x: 0, y: 0, width: 900, height: 24 * 58)
         )
+        configureProductionTrackTableGeometry(tableView, column: column, scrollView: scrollView, core: core)
         scrollView.documentView = tableView
         scrollView.contentView.postsBoundsChangedNotifications = true
         coordinator.attach(tableView: tableView, scrollView: scrollView)
@@ -2001,7 +2002,9 @@ private final class RealAppKitUpdateFixture {
         tableView.addTableColumn(column)
         tableView.dataSource = coordinator
         tableView.delegate = coordinator
+        configureProductionTrackTableGeometry(tableView, column: column, scrollView: scrollView, core: core)
         scrollView.documentView = tableView
+        scrollView.contentView.postsBoundsChangedNotifications = true
         coordinator.attach(tableView: tableView, scrollView: scrollView)
         tableView.selectRowIndexes(
             IndexSet(integer: 0),
@@ -2273,4 +2276,24 @@ private func expectNoArtworkChrome(
     #expect(button.isHidden)
     #expect(button.image != nil)
     #expect(button.toolTip == "Play \(projection.title)")
+}
+
+@MainActor
+private func configureProductionTrackTableGeometry(
+    _ tableView: NSTableView,
+    column: NSTableColumn,
+    scrollView: NSScrollView,
+    core: TrackTableCore
+) {
+    tableView.headerView = nil
+    tableView.style = .plain
+    tableView.intercellSpacing = .zero
+    tableView.columnAutoresizingStyle = .uniformColumnAutoresizingStyle
+    column.resizingMask = .autoresizingMask
+    scrollView.drawsBackground = false
+    scrollView.hasVerticalScroller = core.scrollOwnership == .contained
+    scrollView.hasHorizontalScroller = false
+    scrollView.horizontalScrollElasticity = .none
+    scrollView.autohidesScrollers = true
+    scrollView.verticalScrollElasticity = core.scrollOwnership == .contained ? .automatic : .none
 }

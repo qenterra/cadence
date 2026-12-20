@@ -71,6 +71,27 @@ app, runs unit and integration tests, and
 rejects `Localizable.xcstrings` when it no longer matches compiler-extracted
 SwiftUI and Foundation strings.
 
+To run native tests without opening the real application, use the test-only
+scheme through the guarded launcher:
+
+```sh
+python3 scripts/check_test_isolation.py --developer-dir "$DEVELOPER_DIR" --all-tests
+```
+
+Run from the graphical macOS session with an active 2× screen for the existing
+Retina references. The launcher uses English for this process only. It verifies
+that only the sandboxed test app can run, checks a synthetic file outside its
+container before tests start, and reports changed preference fields by category
+only. It never writes to the production preference domain or promotes screenshots.
+Without `--all-tests` it runs two non-windowing isolation checks. Neither mode
+is, by itself, the full release gate. `scripts/verify.sh` runs the whole suite
+through this launcher, then builds and checks the signed Debug product from a
+verification-only target that shares the real app's settings, resources and
+package dependencies. Xcode does not register LaunchServices handlers for
+this bundle-type target. It is not eligible for archive or release packaging;
+normal app archives still use the real `Cadence` target. The full gate also
+checks product metadata, assets, localization, and the complete Swift index.
+
 To regenerate the public screenshots from the isolated production-backed test
 fixture:
 
@@ -82,7 +103,12 @@ The harness uses an in-memory SwiftData repository, synthetic metadata, fixed
 window contracts, and never opens `~/Music/Cadence`. It writes a full
 System/Light/Dark viewport matrix to a sandbox candidate directory and promotes
 the set only after all captures succeed. Review every changed PNG under
-`docs/images/` before committing it.
+`docs/images/` before committing it. The updater checks both dimensions of every candidate
+against its checked-in reference before writing anything. For an intentionally
+new or resized capture, declare its dimensions in the screenshot manifest's
+optional `expectedSizes` map (for example, `"new.png": [2160, 1768]`) and
+update any applicable viewport contract. `CADENCE_SCREENSHOT_PROMOTE=0` validates
+the captures without changing the references.
 
 ## Validate the installer locally
 

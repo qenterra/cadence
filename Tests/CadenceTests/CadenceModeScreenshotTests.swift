@@ -31,7 +31,7 @@ struct CadenceModeScreenshotTests {
         .appKitExclusive
     )
     func renderCadenceModeScreenshots() async throws {
-        guard FileManager.default.fileExists(atPath: Self.updateMarker.path) else {
+        guard DocumentationScreenshotResources.captureID != nil else {
             return
         }
 
@@ -275,27 +275,7 @@ private extension CadenceModeScreenshotTests {
         ) else {
             throw CadenceModeScreenshotError.encodingFailed
         }
-        try FileManager.default.createDirectory(
-            at: Self.outputDirectory,
-            withIntermediateDirectories: true
-        )
-        try data.write(
-            to: Self.outputDirectory.appending(path: filename),
-            options: .atomic
-        )
-    }
-
-    private static var updateMarker: URL {
-        URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: ".build/update-cadence-mode-screenshots")
-    }
-
-    private static var outputDirectory: URL {
-        FileManager.default.temporaryDirectory
-            .appending(path: "CadenceVisualRegression/update", directoryHint: .isDirectory)
+        try DocumentationScreenshotFixture.storeScreenshot(data, filename: filename)
     }
 
     private static var cadenceModeLyricDocument: LyricDocument {

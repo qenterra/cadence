@@ -6,6 +6,14 @@ import Testing
 
 @MainActor
 struct DocumentationScreenshotTests {
+    @Test("Updates screenshots use packaged production defaults without Sparkle")
+    func updatesScreenshotFixtureUsesProductionDefaults() throws {
+        let updates = try DocumentationUpdateSettings()
+        #expect(updates.automaticallyChecksForUpdates)
+        #expect(updates.automaticallyDownloadsUpdates)
+        #expect(updates.allowsAutomaticUpdates)
+    }
+
     @Test("Render every top-level application page", .appKitExclusive)
     func renderEveryTopLevelPage() async throws {
         let navigation = NavigationScreenshotPreferences()
@@ -103,25 +111,20 @@ struct DocumentationScreenshotTests {
         try await fixture.cleanup()
     }
 
-    @Test("Screenshot preferences cannot mutate the live navigation profile")
-    func navigationPreferencesAreIsolated() {
+    @Test("Screenshot preferences cannot mutate another navigation profile")
+    func navigationPreferencesAreIsolated() throws {
         let key = "navigationRail.expanded"
-        let liveDefaults = UserDefaults.standard
-        let previousValue = liveDefaults.object(forKey: key)
-        defer {
-            if let previousValue {
-                liveDefaults.set(previousValue, forKey: key)
-            } else {
-                liveDefaults.removeObject(forKey: key)
-            }
-        }
+        let suite = "com.qenterra.cadence.testhost.navigation-check.\(UUID().uuidString)"
+        let control = try #require(UserDefaults(suiteName: suite))
+        defer { control.removePersistentDomain(forName: suite) }
+        control.set(false, forKey: key)
 
-        liveDefaults.set(false, forKey: key)
         let preferences = NavigationScreenshotPreferences(isExpanded: true)
         preferences.install()
         defer { preferences.restore() }
 
-        #expect(liveDefaults.bool(forKey: key) == false)
+        #expect(DocumentationScreenshotDefaults.userDefaults.bool(forKey: key))
+        #expect(control.bool(forKey: key) == false)
     }
 
     @Test("Album capture cannot complete while album content is loading")
@@ -142,8 +145,8 @@ struct DocumentationScreenshotTests {
 
     @Test("A visual mismatch produces a deterministic diff artifact")
     func mismatchedBaselineProducesDiff() throws {
-        let baseline = Self.imageURL("qa-home-min-dark.png")
-        let actual = Self.imageURL("qa-empty-home-min-dark.png")
+        let baseline = try DocumentationScreenshotResources.baseline("qa-home-min-dark.png")
+        let actual = try DocumentationScreenshotResources.baseline("qa-empty-home-min-dark.png")
         let diff = FileManager.default.temporaryDirectory.appending(
             path: "Cadence-Screenshot-Diff-\(UUID().uuidString).png"
         )
@@ -258,14 +261,6 @@ struct DocumentationScreenshotTests {
         fixture.model.selectedDestination = .home
         try await fixture.capture("qa-home-min-long-copy-dark.png")
         try await fixture.cleanup()
-    }
-
-    private static func imageURL(_ name: String) -> URL {
-        URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: "docs/images/\(name)")
     }
 }
 

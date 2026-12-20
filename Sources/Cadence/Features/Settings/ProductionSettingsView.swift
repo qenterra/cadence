@@ -52,7 +52,7 @@ enum CadenceSettingsTab: String, CaseIterable, Identifiable {
 struct ProductionSettingsView: View {
     @Bindable var model: CadenceAppModel
     let tab: CadenceSettingsTab
-    let updateController: CadenceUpdateController?
+    let updateController: (any CadenceUpdateSettings)?
     let notificationController: CadenceNotificationController?
     let openDestination: ((NavigationDestination) -> Void)?
     @State private var defaultAudioApplication: DefaultAudioApplicationController
@@ -80,7 +80,7 @@ struct ProductionSettingsView: View {
     init(
         model: CadenceAppModel,
         tab: CadenceSettingsTab = .general,
-        updateController: CadenceUpdateController? = nil,
+        updateController: (any CadenceUpdateSettings)? = nil,
         notificationController: CadenceNotificationController? = nil,
         defaultAudioApplication: DefaultAudioApplicationController? = nil,
         openDestination: ((NavigationDestination) -> Void)? = nil

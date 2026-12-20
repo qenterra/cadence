@@ -3,6 +3,7 @@ from __future__ import annotations
 import json
 import itertools
 import os
+import plistlib
 import subprocess
 import sys
 import tempfile
@@ -301,6 +302,67 @@ class DependencyResolutionContractTests(unittest.TestCase):
         )
 
 
+class TestHostContract(unittest.TestCase):
+    def test_test_bundle_loads_the_test_host_in_every_configuration(self):
+        project = (ROOT / "Cadence.xcodeproj/project.pbxproj").read_text()
+        hosts = [line.strip() for line in project.splitlines()
+                 if line.strip().startswith("TEST_HOST = ")]
+        self.assertEqual(len(hosts), 2)
+        for setting in hosts:
+            self.assertIn("CadenceTestHost.app/Contents/MacOS/CadenceTestHost", setting)
+
+    def test_test_host_is_sandboxed_without_product_capabilities(self):
+        from inspect_cadence_test_host import validate_profile
+
+        with (ROOT / "Tests/TestHost/TestHost.entitlements").open("rb") as stream:
+            declared = plistlib.load(stream)
+        self.assertEqual(declared["com.apple.security.temporary-exception.files.absolute-path.read-only"],
+                         ["$(CADENCE_TEST_XCODE_APP)/"])
+        resolved = dict(declared)
+        key = "com.apple.security.temporary-exception.files.absolute-path.read-only"
+        xcode = Path("/Applications/Xcode.app")
+        resolved[key] = [str(xcode) + "/"]
+        validate_profile(resolved, xcode)
+        for change in [{key: ["/"]}, {key: [str(xcode) + "/", "/Users/"]},
+                       {"com.apple.security.app-sandbox": False},
+                       {"com.apple.security.temporary-exception.files.absolute-path.read-write": ["/"]},
+                       {"com.apple.security.assets.music.read-only": True},
+                       {"com.apple.security.temporary-exception.mach-lookup.global-name": ["other"]}]:
+            with self.subTest(change=change), self.assertRaises(ValueError):
+                validate_profile({**resolved, **change}, xcode)
+
+    def test_test_host_does_not_inherit_the_products_info_plist(self):
+        project = (ROOT / "Cadence.xcodeproj/project.pbxproj").read_text()
+        self.assertEqual(project.count("INFOPLIST_FILE = Tests/TestHost/Info.plist;"), 2)
+        with (ROOT / "Tests/TestHost/Info.plist").open("rb") as stream:
+            info = plistlib.load(stream)
+        self.assertNotIn("CFBundleURLTypes", info)
+        self.assertNotIn("CFBundleDocumentTypes", info)
+        self.assertFalse(any(key.startswith("SU") for key in info))
+
+    def test_screenshot_recording_preserves_the_host_signature(self):
+        script = (ROOT / "scripts/update_screenshots.sh").read_text()
+        self.assertNotIn("CODE_SIGN_ENTITLEMENTS=", script)
+
+
+class ProductVerificationPlanTests(unittest.TestCase):
+    def test_verification_target_matches_the_app_without_allowing_registration_or_archive(self):
+        from inspect_cadence_product_build import load_plan, validate_plan, verify_inputs
+
+        verify_inputs(ROOT)
+        objects, scheme = load_plan(ROOT)
+        config = scheme.find("BuildAction/BuildActionEntries/BuildActionEntry")
+        config.set("buildForArchiving", "YES")
+        with self.assertRaisesRegex(ValueError, "must not archive"):
+            validate_plan(objects, scheme)
+        config.set("buildForArchiving", "NO")
+        target = next(item for item in objects.values() if item.get("name") == "CadenceProductVerification"
+                      and item.get("isa") == "PBXNativeTarget")
+        target["productType"] = "com.apple.product-type.application"
+        with self.assertRaisesRegex(ValueError, "must remain a bundle"):
+            validate_plan(objects, scheme)
+
+
 class ReleaseScriptContractTests(unittest.TestCase):
     def test_developer_id_mode_retains_notarization_and_validation(self) -> None:
         script = (ROOT / "scripts" / "prepare_release.sh").read_text(encoding="utf-8")
@@ -328,11 +390,13 @@ class ReleaseScriptContractTests(unittest.TestCase):
         script = (ROOT / "scripts" / "update_screenshots.sh").read_text(encoding="utf-8")
 
         self.assertIn('CadenceVisualRegression/update', script)
-        self.assertIn('candidate_dir="${TMPDIR:?}', script)
+        self.assertIn('candidate_dir="$host_cache/CadenceVisualRegression/update/$capture_id"', script)
+        self.assertIn('capture_id="$(/usr/bin/uuidgen)"', script)
+        self.assertNotIn("CODE_SIGN_ENTITLEMENTS=", script)
         self.assertIn('documentation-screenshot-manifest.json', script)
         self.assertIn('expected_candidate_count="$(wc -l < "$expected_list"', script)
         self.assertNotIn('qa-settings-remote', script)
-        self.assertIn('-only-testing:CadenceTests/AllTracksVisualAcceptanceTests', script)
+        self.assertIn('--only-testing AllTracksVisualAcceptanceTests', script)
         self.assertIn('candidate_count', script)
         self.assertIn('cmp -s "$expected_list" "$actual_list"', script)
         self.assertIn('cp -f "$candidate_dir/$filename"', script)

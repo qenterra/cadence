@@ -226,17 +226,22 @@ extension DocumentationScreenshotFixture {
             Attachment.record([UInt8](data), named: filename)
         }
 
-        let baseline = projectRoot.appending(path: "docs/images/\(filename)")
         let workspace = FileManager.default.temporaryDirectory.appending(
             path: "CadenceVisualRegression",
             directoryHint: .isDirectory
         )
-        let marker = projectRoot.appending(path: ".build/update-screenshots")
-        if FileManager.default.fileExists(atPath: marker.path) {
+        if let captureID = DocumentationScreenshotResources.captureID {
             // The hosted test app is sandboxed and cannot write into the
             // checkout. Emit a complete candidate set in its own container;
             // the developer-side update command promotes it after the run.
-            let candidate = workspace.appending(path: "update/\(filename)")
+            guard UUID(uuidString: captureID) != nil else {
+                throw DocumentationScreenshotError.encodingFailed
+            }
+            let cache = try FileManager.default.url(
+                for: .cachesDirectory, in: .userDomainMask,
+                appropriateFor: nil, create: true
+            )
+            let candidate = cache.appending(path: "CadenceVisualRegression/update/\(captureID)/\(filename)")
             try FileManager.default.createDirectory(
                 at: candidate.deletingLastPathComponent(),
                 withIntermediateDirectories: true
@@ -254,7 +259,7 @@ extension DocumentationScreenshotFixture {
         try data.write(to: actual, options: .atomic)
         try DocumentationScreenshotComparator.assertMatch(
             actual: actual,
-            baseline: baseline,
+            baseline: DocumentationScreenshotResources.baseline(filename),
             diff: diff
         )
     }
