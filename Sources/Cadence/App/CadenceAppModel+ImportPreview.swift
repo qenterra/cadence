@@ -81,8 +81,8 @@ extension CadenceAppModel {
         }
 
         let panel = NSOpenPanel()
-        panel.title = "Choose Music Folder"
-        panel.prompt = "Review Music"
+        panel.title = String(localized: "Choose Music Folder")
+        panel.prompt = String(localized: "Review Music")
         panel.canChooseFiles = false
         panel.canChooseDirectories = true
         panel.allowsMultipleSelection = false

@@ -1,6 +1,96 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "Choose" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбрать"
+          }
+        }
+      }
+    },
+    "Choose Library Location" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбор расположения медиатеки"
+          }
+        }
+      }
+    },
+    "Choose Music Folder" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выбор папки с музыкой"
+          }
+        }
+      }
+    },
+    "Choose the folder that contains your existing Cadence library." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Выберите папку с существующей медиатекой Cadence."
+          }
+        }
+      }
+    },
+    "Locate Cadence Library" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск медиатеки Cadence"
+          }
+        }
+      }
+    },
+    "Move Cadence Library" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Перенос медиатеки Cadence"
+          }
+        }
+      }
+    },
+    "Reconnect" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Подключить снова"
+          }
+        }
+      }
+    },
+    "Review Music" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Проверить файлы"
+          }
+        }
+      }
+    },
+    "The current library location cannot be changed in this session." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "В этом сеансе нельзя изменить расположение текущей медиатеки."
+          }
+        }
+      }
+    },
     "Choose a library folder outside the Trash." : {
       "localizations" : {
         "ru" : {

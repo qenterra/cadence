@@ -23,14 +23,14 @@ extension CadenceAppModel {
               let controller = librarySession.locationController else { return }
         let panel = NSOpenPanel()
         panel.title = librarySession.location.map { _ in
-            "Move Cadence Library"
-        } ?? "Choose Library Location"
+            String(localized: "Move Cadence Library")
+        } ?? String(localized: "Choose Library Location")
         panel.message = if cloud == true {
             String(localized: "Select iCloud Drive or your existing Cadence Library folder.")
         } else {
             String(localized: "Choose where to store the Cadence folder on this Mac or a connected drive.")
         }
-        panel.prompt = "Choose"
+        panel.prompt = String(localized: "Choose")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
@@ -66,9 +66,9 @@ extension CadenceAppModel {
             return
         }
         let panel = NSOpenPanel()
-        panel.title = "Locate Cadence Library"
-        panel.message = "Choose the folder that contains your existing Cadence library."
-        panel.prompt = "Reconnect"
+        panel.title = String(localized: "Locate Cadence Library")
+        panel.message = String(localized: "Choose the folder that contains your existing Cadence library.")
+        panel.prompt = String(localized: "Reconnect")
         panel.canChooseDirectories = true
         panel.canChooseFiles = false
         panel.allowsMultipleSelection = false
@@ -125,7 +125,7 @@ extension CadenceAppModel {
             let source = librarySession.location,
             let controller = librarySession.locationController
         else {
-            libraryRelocationState.error = "The current library location cannot be changed in this session."
+            libraryRelocationState.error = String(localized: "The current library location cannot be changed in this session.")
             return
         }
         libraryRelocationState = LibraryRelocationWorkspaceState(
