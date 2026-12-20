@@ -1,9 +1,0 @@
-(version 1)
-(allow default)
-(deny mach-lookup
-  (global-name "com.apple.lsd.modifydb")
-  (global-name "com.apple.lsd.mapdb")
-  (global-name "com.apple.lsd.open")
-  (global-name "com.apple.lsd.openurl")
-  (global-name "com.apple.lsd.trustedsignatures"))
-(deny mach-lookup (regex #"^com[.]apple[.]lsd[.]"))

@@ -29,12 +29,13 @@ packages:
     exactVersion: 2.9.6
 
 targets:
-  Cadence:
+  Cadence: &appTarget
     type: application
     platform: macOS
     deploymentTarget: "26.0"
     sources:
       - path: Sources/Cadence
+        excludes: [Resources/Info.plist]
       - path: icon/Cadence.icon
     dependencies: &appDependencies
       - package: QenTerraDesignSystem
@@ -51,7 +52,7 @@ targets:
       - package: Sparkle
     info:
       path: Sources/Cadence/Resources/Info.plist
-      properties:
+      properties: &appInfo
         CFBundleDisplayName: Cadence
         CFBundleDocumentTypes:
           - CFBundleTypeExtensions:
@@ -85,8 +86,8 @@ targets:
         SUFeedURL: https://raw.githubusercontent.com/QenTerra/cadence/main/appcast.xml
         SUPublicEDKey: 7/3AjNwmfbQhlvGOgMuXxlu2cWV/pb009DPVu6AuSN0=
         SUScheduledCheckInterval: 86400
-    settings:
-      base:
+    settings: &appSettings
+      base: &appBaseSettings
         PRODUCT_BUNDLE_IDENTIFIER: com.qenterra.cadence
         PRODUCT_NAME: Cadence
         INFOPLIST_KEY_CFBundleDisplayName: Cadence
@@ -104,6 +105,29 @@ targets:
     scheme:
       testTargets:
         - CadenceTests
+
+  # Verification-only mirror, with the same product sources, resources and
+  # signing. A bundle target cannot schedule Xcode's app registration task.
+  CadenceProductVerification:
+    <<: *appTarget
+    type: bundle
+    scheme: null
+    info:
+      path: Tests/Verification/Info.plist
+      properties:
+        <<: *appInfo
+        CFBundleExecutable: $(EXECUTABLE_NAME)
+        CFBundlePackageType: APPL
+    settings:
+      <<: *appSettings
+      base:
+        <<: *appBaseSettings
+        PRODUCT_MODULE_NAME: Cadence
+        WRAPPER_EXTENSION: app
+        MACH_O_TYPE: mh_execute
+        GENERATE_PKGINFO_FILE: YES
+        ENABLE_DEBUG_DYLIB: YES
+        SKIP_INSTALL: YES
 
   # Compile the same module sources in a test-only process. This application
   # never starts CadenceApp, registers file handlers or requests Music access.
@@ -168,7 +192,7 @@ schemes:
   CadenceProduct:
     build:
       targets:
-        Cadence: all
+        CadenceProductVerification: [run]
   CadenceIsolatedTests:
     build: &isolatedTestBuild
       targets:

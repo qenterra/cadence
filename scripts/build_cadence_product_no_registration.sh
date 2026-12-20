@@ -8,17 +8,22 @@ fi
 
 project_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd -P)"
 cd "$project_root"
-mkdir -p "$2/SourcePackages" "$2/PackageCache"
-args=(-project Cadence.xcodeproj -scheme CadenceProduct -configuration Debug
-      -derivedDataPath "$2" -packageCachePath "$2/PackageCache"
-      -clonedSourcePackagesDirPath "$2/SourcePackages" -destination platform=macOS,arch=arm64
-      -skipPackageUpdates -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile)
-environment=(/usr/bin/env -i HOME="$HOME" USER="$USER" LOGNAME="$LOGNAME" PATH="$PATH"
-             TMPDIR="${TMPDIR:-/tmp}" DEVELOPER_DIR="$1")
+python3 -B scripts/inspect_cadence_product_build.py "$project_root"
+mkdir -p "$2"
+log="$(mktemp "$2/cadence-product-build.XXXXXXXX")"
+printf 'Product build log: %s\n' "$log"
 
-# Warm the pinned graph with Xcode's own SwiftPM sandbox before applying the
-# extra registration restriction. Never remove the macro/manifest sandboxes to
-# make this build succeed on a toolchain that cannot nest those safeguards.
-"${environment[@]}" /usr/bin/xcodebuild "${args[@]}" -resolvePackageDependencies
-/usr/bin/sandbox-exec -f "$project_root/scripts/no_cadence_launchservices.sb" \
-    "${environment[@]}" /usr/bin/xcodebuild "${args[@]}" -jobs 2 "INDEX_DATA_STORE_DIR=$3" build
+# This scheme builds only the bundle-type mirror; the real application target
+# would cause Xcode to register its file and URL handlers even without running.
+DEVELOPER_DIR="$1" /usr/bin/xcodebuild \
+    -project Cadence.xcodeproj -scheme CadenceProduct -configuration Debug \
+    -derivedDataPath "$2" -destination platform=macOS,arch=arm64 \
+    -skipPackageUpdates -disableAutomaticPackageResolution -onlyUsePackageVersionsFromResolvedFile \
+    -jobs 2 "INDEX_DATA_STORE_DIR=$3" build | tee "$log"
+
+if grep -E 'RegisterWithLaunchServices|builtin-lsregisterurl' "$log"; then
+    echo "Unexpected LaunchServices task in the product verification build." >&2
+    exit 1
+fi
+DEVELOPER_DIR="$1" python3 -B scripts/inspect_cadence_product_build.py \
+    "$project_root" --app "$2/Build/Products/Debug/Cadence.app"

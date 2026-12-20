@@ -345,6 +345,24 @@ class TestHostContract(unittest.TestCase):
         self.assertNotIn("CODE_SIGN_ENTITLEMENTS=", script)
 
 
+class ProductVerificationPlanTests(unittest.TestCase):
+    def test_verification_target_matches_the_app_without_allowing_registration_or_archive(self):
+        from inspect_cadence_product_build import load_plan, validate_plan, verify_inputs
+
+        verify_inputs(ROOT)
+        objects, scheme = load_plan(ROOT)
+        config = scheme.find("BuildAction/BuildActionEntries/BuildActionEntry")
+        config.set("buildForArchiving", "YES")
+        with self.assertRaisesRegex(ValueError, "must not archive"):
+            validate_plan(objects, scheme)
+        config.set("buildForArchiving", "NO")
+        target = next(item for item in objects.values() if item.get("name") == "CadenceProductVerification"
+                      and item.get("isa") == "PBXNativeTarget")
+        target["productType"] = "com.apple.product-type.application"
+        with self.assertRaisesRegex(ValueError, "must remain a bundle"):
+            validate_plan(objects, scheme)
+
+
 class ReleaseScriptContractTests(unittest.TestCase):
     def test_developer_id_mode_retains_notarization_and_validation(self) -> None:
         script = (ROOT / "scripts" / "prepare_release.sh").read_text(encoding="utf-8")

@@ -134,7 +134,7 @@ bash "$project_root/scripts/build_cadence_product_no_registration.sh" \
 
 DEVELOPER_DIR="$developer_dir" \
     "$project_root/scripts/verify_localization.sh" \
-    "$project_root/.build/DerivedData"
+    "$project_root/.build/DerivedData" CadenceProductVerification
 
 CADENCE_PERIPHERY_INDEX_STORE_PATH="$index_store" DEVELOPER_DIR="$developer_dir" \
     "$project_root/scripts/verify_periphery.sh"

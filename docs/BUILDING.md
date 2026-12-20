@@ -85,11 +85,12 @@ container before tests start, and reports changed preference fields by category
 only. It never writes to the production preference domain or promotes screenshots.
 Without `--all-tests` it runs two non-windowing isolation checks. Neither mode
 is, by itself, the full release gate. `scripts/verify.sh` runs the whole suite
-through this launcher, then builds the normal Debug app separately under a
-LaunchServices write restriction and verifies its product metadata, assets,
-localization, and complete Swift index. It does not publish an attestation if
-Xcode cannot build the product without registration; do not disable the Swift
-manifest or macro sandboxes to work around that failure.
+through this launcher, then builds and checks the signed Debug product from a
+verification-only target that shares the real app's settings, resources and
+package dependencies. Xcode does not register LaunchServices handlers for
+this bundle-type target. It is not eligible for archive or release packaging;
+normal app archives still use the real `Cadence` target. The full gate also
+checks product metadata, assets, localization, and the complete Swift index.
 
 To regenerate the public screenshots from the isolated production-backed test
 fixture:

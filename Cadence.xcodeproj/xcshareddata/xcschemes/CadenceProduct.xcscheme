@@ -9,16 +9,16 @@
       runPostActionsOnFailure = "NO">
       <BuildActionEntries>
          <BuildActionEntry
-            buildForTesting = "YES"
+            buildForTesting = "NO"
             buildForRunning = "YES"
-            buildForProfiling = "YES"
-            buildForArchiving = "YES"
-            buildForAnalyzing = "YES">
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
             <BuildableReference
                BuildableIdentifier = "primary"
-               BlueprintIdentifier = "1D9D0CF3C214130166213D80"
-               BuildableName = "Cadence.app"
-               BlueprintName = "Cadence"
+               BlueprintIdentifier = "A482430CFE5645FBD2B5AD33"
+               BuildableName = "CadenceProductVerification.bundle"
+               BlueprintName = "CadenceProductVerification"
                ReferencedContainer = "container:Cadence.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
@@ -33,9 +33,9 @@
       <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "1D9D0CF3C214130166213D80"
-            BuildableName = "Cadence.app"
-            BlueprintName = "Cadence"
+            BlueprintIdentifier = "A482430CFE5645FBD2B5AD33"
+            BuildableName = "CadenceProductVerification.bundle"
+            BlueprintName = "CadenceProductVerification"
             ReferencedContainer = "container:Cadence.xcodeproj">
          </BuildableReference>
       </MacroExpansion>
@@ -52,16 +52,15 @@
       debugDocumentVersioning = "YES"
       debugServiceExtension = "internal"
       allowLocationSimulation = "YES">
-      <BuildableProductRunnable
-         runnableDebuggingMode = "0">
+      <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "1D9D0CF3C214130166213D80"
-            BuildableName = "Cadence.app"
-            BlueprintName = "Cadence"
+            BlueprintIdentifier = "A482430CFE5645FBD2B5AD33"
+            BuildableName = "CadenceProductVerification.bundle"
+            BlueprintName = "CadenceProductVerification"
             ReferencedContainer = "container:Cadence.xcodeproj">
          </BuildableReference>
-      </BuildableProductRunnable>
+      </MacroExpansion>
    </LaunchAction>
    <ProfileAction
       buildConfiguration = "Release"
@@ -69,16 +68,15 @@
       savedToolIdentifier = ""
       useCustomWorkingDirectory = "NO"
       debugDocumentVersioning = "YES">
-      <BuildableProductRunnable
-         runnableDebuggingMode = "0">
+      <MacroExpansion>
          <BuildableReference
             BuildableIdentifier = "primary"
-            BlueprintIdentifier = "1D9D0CF3C214130166213D80"
-            BuildableName = "Cadence.app"
-            BlueprintName = "Cadence"
+            BlueprintIdentifier = "A482430CFE5645FBD2B5AD33"
+            BuildableName = "CadenceProductVerification.bundle"
+            BlueprintName = "CadenceProductVerification"
             ReferencedContainer = "container:Cadence.xcodeproj">
          </BuildableReference>
-      </BuildableProductRunnable>
+      </MacroExpansion>
    </ProfileAction>
    <AnalyzeAction
       buildConfiguration = "Debug">
