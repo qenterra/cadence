@@ -69,15 +69,11 @@ struct HomeHorizontalShelf<Content: View>: View {
                 if contentWidth > viewportWidth + 2 {
                     HStack {
                         shelfArrow(systemImage: "chevron.left") {
-                            withAnimation(.smooth(duration: CadenceTheme.motionDismiss)) {
-                                proxy.scrollTo(HomeHorizontalShelfEdge.leading, anchor: .leading)
-                            }
+                            proxy.scrollTo(HomeHorizontalShelfEdge.leading, anchor: .leading)
                         }
                         Spacer()
                         shelfArrow(systemImage: "chevron.right") {
-                            withAnimation(.smooth(duration: CadenceTheme.motionDismiss)) {
-                                proxy.scrollTo(HomeHorizontalShelfEdge.trailing, anchor: .trailing)
-                            }
+                            proxy.scrollTo(HomeHorizontalShelfEdge.trailing, anchor: .trailing)
                         }
                     }
                     .padding(.horizontal, 8)
@@ -101,14 +97,47 @@ struct HomeHorizontalShelf<Content: View>: View {
             Image(systemName: systemImage)
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(.primary)
-                .frame(width: 36, height: 52)
-                .background(.regularMaterial, in: Capsule())
-                .overlay {
-                    Capsule().strokeBorder(CadenceTheme.separator, lineWidth: 0.5)
-                }
-                .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(HomeShelfArrowStyle())
         .accessibilityLabel(systemImage == "chevron.left" ? "Previous items" : "Next items")
+    }
+}
+
+struct HomeShelfArrowFeedback {
+    let glyphScale: CGFloat
+    let emphasizesOutline: Bool
+    let releaseDuration: Double?
+
+    init(isPressed: Bool, reduceMotion: Bool) {
+        glyphScale = isPressed && !reduceMotion ? 0.94 : 1
+        emphasizesOutline = isPressed
+        releaseDuration = isPressed || reduceMotion ? nil : CadenceTheme.motionPress
+    }
+}
+
+private struct HomeShelfArrowStyle: ButtonStyle {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    func makeBody(configuration: Configuration) -> some View {
+        let feedback = HomeShelfArrowFeedback(
+            isPressed: configuration.isPressed,
+            reduceMotion: reduceMotion
+        )
+        return configuration.label
+            .scaleEffect(feedback.glyphScale)
+            .animation(
+                feedback.releaseDuration.map { .easeOut(duration: $0) },
+                value: configuration.isPressed
+            )
+            .frame(width: 36, height: 52)
+            .background(.regularMaterial, in: Capsule())
+            .overlay {
+                Capsule().strokeBorder(
+                    feedback.emphasizesOutline ? Color.primary : CadenceTheme.separator,
+                    lineWidth: feedback.emphasizesOutline ? 1.5 : 0.5
+                )
+            }
+            .shadow(color: .black.opacity(0.22), radius: 8, y: 3)
+            .contentShape(Rectangle())
     }
 }

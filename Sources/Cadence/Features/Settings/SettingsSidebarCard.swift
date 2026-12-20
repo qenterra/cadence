@@ -1,7 +1,9 @@
 import QenTerraComponents
+import QenTerraDesignTokens
 import SwiftUI
 
 struct SettingsSidebarCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var orderRawValue: String
     @Binding var hiddenRawValue: String
     @AppStorage("navigationRail.expanded")
@@ -177,13 +179,13 @@ struct SettingsSidebarCard: View {
             return
         }
 
-        withAnimation(.smooth(duration: CadenceTheme.motionDismiss)) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: CadenceTheme.motionDismiss)) {
             orderRawValue = NavigationRailConfiguration.encode(reordered)
         }
     }
 
     private func resetSidebar() {
-        withAnimation(.smooth(duration: CadenceTheme.motionDismiss)) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: CadenceTheme.motionDismiss)) {
             orderRawValue = NavigationRailConfiguration.defaultOrderRawValue
             hiddenRawValue = ""
             isSidebarExpanded = NavigationRailConfiguration.defaultIsExpanded
@@ -215,7 +217,7 @@ private struct SettingsSidebarRow: View {
 
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color(designToken: CadenceTheme.textSecondary))
                 .frame(width: 24, height: 24)
                 .help("Drag to reorder")
         }

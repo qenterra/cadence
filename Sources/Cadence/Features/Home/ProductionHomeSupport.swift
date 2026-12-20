@@ -171,7 +171,7 @@ private struct HomeMediaTile: View {
     let activationTarget: CatalogActivationTarget
     let accessibilityLabel: String
     let action: () -> Void
-    @State private var isHovered = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         MediaTile(
@@ -197,22 +197,22 @@ private struct HomeMediaTile: View {
                 placeholder: placeholder,
                 cornerRadius: CadenceTheme.radiusGroup
             )
-        } trailingAccessory: { _ in
+        } trailingAccessory: { interaction in
             if let accessorySymbol {
+                let isEmphasized = interaction.isContainerHovered || interaction.isContainerFocused
                 Image(systemName: accessorySymbol)
                     .font(.caption.weight(.semibold))
-                    .foregroundStyle(isHovered ? .primary : .tertiary)
+                    .foregroundStyle(isEmphasized ? .primary : .tertiary)
                     .frame(width: 24, height: 24)
+                    .animation(
+                        reduceMotion ? nil : .easeOut(duration: CadenceTheme.motionHover),
+                        value: isEmphasized
+                    )
             }
         } action: {
             guard model.requestCatalogActivation(activationTarget) else { return }
             action()
         }
-        .onHover { isHovered = $0 }
-        .animation(
-            .easeOut(duration: CadenceTheme.motionHover),
-            value: isHovered
-        )
     }
 }
 
