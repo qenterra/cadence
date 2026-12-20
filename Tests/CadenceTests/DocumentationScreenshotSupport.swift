@@ -157,11 +157,12 @@ final class DocumentationScreenshotFixture {
         tab: CadenceSettingsTab = .general,
         recordsOnly: Bool = false
     ) async throws {
+        let updateSettings = try DocumentationUpdateSettings()
         try await capture(
             filename,
             rootView: CadenceSettingsWindow(
                 model: model,
-                updateController: try DocumentationUpdateSettings(),
+                updateController: updateSettings,
                 defaultAudioApplication: DefaultAudioApplicationController(
                     workspace: DocumentationDefaultAudioWorkspace()
                 ),
