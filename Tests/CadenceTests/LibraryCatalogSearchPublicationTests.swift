@@ -6,9 +6,9 @@ import Testing
 
 @MainActor
 struct LibraryCatalogSearchPublicationTests {
-    @Test("Semantic refresh reloads a facet-only catalog search")
-    func facetOnlySearchReloadsAfterSemanticMutation() async throws {
-        let fixture = try FacetOnlyCatalogSearchFixture()
+    @Test("Semantic refresh reloads both facet-only and track metadata matches", arguments: [false, true])
+    func facetOnlySearchReloadsAfterSemanticMutation(trackBelongsToMatchingAlbum: Bool) async throws {
+        let fixture = try FacetOnlyCatalogSearchFixture(linkTrack: trackBelongsToMatchingAlbum)
         defer { fixture.remove() }
         let store = LibraryStore(container: fixture.container)
         let query = "  FaCeT  "
@@ -17,18 +17,22 @@ struct LibraryCatalogSearchPublicationTests {
         await store.searchCatalog(query)
 
         #expect(SearchNormalizer.normalize(query) == "facet")
-        #expect(store.catalogSearchResults.tracks.isEmpty)
+        // Tracks also match their artist and album; an unrelated title alone does not make
+        // this a facet-only search. Exercise both a truly unrelated track and a linked one.
+        #expect(store.catalogSearchResults.tracks.map(\.id) == (trackBelongsToMatchingAlbum ? [fixture.trackID] : []))
         #expect(store.catalogSearchResults.albums.map(\.id) == [fixture.albumID])
         #expect(store.catalogSearchResults.artists.map(\.id) == [fixture.artistID])
         #expect(store.catalogSearchResults.tags.map(\.id) == [fixture.tagID])
 
         try await store.moveToTrash(
-            targetKind: .album,
-            targetID: fixture.albumID,
+            targetKind: trackBelongsToMatchingAlbum ? .album : .artist,
+            targetID: trackBelongsToMatchingAlbum ? fixture.albumID : fixture.artistID,
             location: fixture.location
         )
 
         let repository = try #require(store.repository)
+        let survivingTrack = try await repository.playbackTracks(ids: [fixture.trackID])
+        #expect(survivingTrack.map(\.id) == (trackBelongsToMatchingAlbum ? [] : [fixture.trackID]))
         let authoritativeResults = try await repository.catalogSearch(
             query: query
         )
@@ -168,6 +172,7 @@ struct LibraryCatalogSearchPublicationTests {
 
 private struct FacetOnlyCatalogSearchFixture {
     private struct Seed {
+        let trackID: UUID
         let artistID: UUID
         let albumID: UUID
         let tagID: UUID
@@ -177,11 +182,12 @@ private struct FacetOnlyCatalogSearchFixture {
     let root: URL
     let location: ManagedLibraryLocation
     let container: ModelContainer
+    let trackID: UUID
     let artistID: UUID
     let albumID: UUID
     let tagID: UUID
 
-    init() throws {
+    init(linkTrack: Bool) throws {
         root = FileManager.default.temporaryDirectory.appending(
             path: "Cadence-Facet-Search-\(UUID().uuidString)",
             directoryHint: .isDirectory
@@ -190,11 +196,12 @@ private struct FacetOnlyCatalogSearchFixture {
         try ManagedLibraryPackage(location: location)
             .bootstrapForConfirmedImport()
         container = try LibraryContainerFactory.inMemory()
-        let seed = try Self.seed(container: container)
+        let seed = try Self.seed(container: container, linkTrack: linkTrack)
         try Data("audio".utf8).write(
             to: location.resolve(relativePath: seed.mediaPath)
         )
 
+        trackID = seed.trackID
         artistID = seed.artistID
         albumID = seed.albumID
         tagID = seed.tagID
@@ -204,18 +211,18 @@ private struct FacetOnlyCatalogSearchFixture {
         try? FileManager.default.removeItem(at: root)
     }
 
-    private static func seed(container: ModelContainer) throws -> Seed {
+    private static func seed(container: ModelContainer, linkTrack: Bool) throws -> Seed {
         let context = ModelContext(container)
         let artist = ArtistRecord(
             name: "Facet Artist",
-            trackCount: 1,
+            trackCount: linkTrack ? 1 : 0,
             albumCount: 1
         )
         let album = AlbumRecord(
             title: "Facet Album",
             artist: artist,
-            trackCount: 1,
-            totalDuration: 180
+            trackCount: linkTrack ? 1 : 0,
+            totalDuration: linkTrack ? 180 : 0
         )
         let tag = TagRecord(displayPath: "facet/keep")
         let session = ImportSessionRecord(
@@ -224,8 +231,8 @@ private struct FacetOnlyCatalogSearchFixture {
             importedCount: 1
         )
         let (track, mediaPath) = makeTrack(
-            artist: artist,
-            album: album,
+            artist: linkTrack ? artist : nil,
+            album: linkTrack ? album : nil,
             sessionID: session.id
         )
         context.insert(artist)
@@ -242,7 +249,7 @@ private struct FacetOnlyCatalogSearchFixture {
         )
         try context.save()
         return Seed(
-            artistID: artist.id,
+            trackID: track.id, artistID: artist.id,
             albumID: album.id,
             tagID: tag.id,
             mediaPath: mediaPath
@@ -250,8 +257,8 @@ private struct FacetOnlyCatalogSearchFixture {
     }
 
     private static func makeTrack(
-        artist: ArtistRecord,
-        album: AlbumRecord,
+        artist: ArtistRecord?,
+        album: AlbumRecord?,
         sessionID: UUID
     ) -> (TrackRecord, String) {
         let trackID = UUID()
