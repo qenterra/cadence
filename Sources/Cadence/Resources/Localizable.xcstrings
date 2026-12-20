@@ -306,7 +306,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Выбрать iCloud и выйти"
+            "value" : "Использовать iCloud и выйти"
           }
         }
       }
@@ -326,7 +326,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Загрузить каталог Mac"
+            "value" : "Опубликовать каталог этого Mac"
           }
         }
       }
@@ -346,7 +346,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Перед загрузкой версии этого Mac Cadence сохранит текущий каталог iCloud в папке восстановления."
+            "value" : "Перед публикацией каталога этого Mac Cadence сохранит текущую версию из iCloud в папку восстановления."
           }
         }
       }
@@ -791,16 +791,6 @@
         }
       }
     },
-    "Stop Playback" : {
-      "localizations" : {
-        "ru" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Остановить воспроизведение"
-          }
-        }
-      }
-    },
     "In %lld minutes" : {
       "localizations" : {
         "ru" : {
@@ -921,12 +911,12 @@
         }
       }
     },
-    "An iCloud import is pending. Resume it in Library settings." : {
+    "An iCloud import is pending. Open Library Activity and choose Resume iCloud Import." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Импорт в iCloud ещё не завершён. Возобновите его в настройках медиатеки."
+            "value" : "Импорт в iCloud ещё не завершён. Откройте «Состояние медиатеки» и выберите «Возобновить импорт в iCloud»."
           }
         }
       }
@@ -8551,6 +8541,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Назначить по умолчанию"
+          }
+        }
+      }
+    },
+    "Set Sleep Timer…" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Установить таймер сна…"
           }
         }
       }

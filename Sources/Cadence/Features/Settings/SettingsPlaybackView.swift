@@ -55,7 +55,7 @@ struct SettingsPlaybackView: View {
     private var sleepTimerCard: some View {
         if let coordinator = model.playbackCoordinator {
             SettingsCard(title: String(localized: "Sleep Timer"), symbol: "moon.zzz") {
-                Menu("Stop Playback") {
+                Menu("Set Sleep Timer…") {
                     ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
                         Button("In \(minutes) minutes") { coordinator.setSleepTimer(minutes: minutes) }
                     }

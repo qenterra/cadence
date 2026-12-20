@@ -34,7 +34,7 @@ enum CloudDriveError: LocalizedError, Sendable {
         case .importInProgress:
             String(localized: "A library import is already in progress.")
         case .pendingImport:
-            String(localized: "An iCloud import is pending. Resume it in Library settings.")
+            String(localized: "An iCloud import is pending. Open Library Activity and choose Resume iCloud Import.")
         }
     }
 }

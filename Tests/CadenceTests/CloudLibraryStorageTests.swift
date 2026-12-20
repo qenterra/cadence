@@ -73,6 +73,15 @@ struct CloudLibraryStorageTests {
         }
     }
 
+    @Test("Pending iCloud import guidance names the screen and action used to resume")
+    func pendingImportGuidance() {
+        let description = CloudDriveError.pendingImport.errorDescription
+        let activity = String(localized: "Library Activity")
+        let resumeAction = String(localized: "Resume iCloud Import")
+        #expect(description?.contains(activity) == true)
+        #expect(description?.contains(resumeAction) == true)
+    }
+
     @Test("Playback requests an iCloud download exactly once")
     func waitsForMaterialization() async throws {
         let checks = OSAllocatedUnfairLock(initialState: 0)
