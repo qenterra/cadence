@@ -9934,7 +9934,7 @@
       "path": "Features/Home/ProductionHomeShelfSupport.swift",
       "symbol": "HomeShelfArrowStyle",
       "kind": "ButtonStyle",
-      "line": 114,
+      "line": 116,
       "classification": "product-only-behaviour",
       "resolution": "cadence-owned",
       "ownershipReason": "HomeShelfArrowStyle preserves the fixed capsule hit area and gives local press feedback for the two Cadence Home shelf-edge actions.",
