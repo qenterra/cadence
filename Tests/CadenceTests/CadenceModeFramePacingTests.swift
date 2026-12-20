@@ -6,11 +6,10 @@ import Testing
 
 @MainActor
 struct CadenceModeFramePacingTests {
-    @Test("Cadence Mode keeps pace with the active display")
+    @Test("Cadence Mode keeps pace with the active display", .enabled(if: runIdentifier != nil))
     func cadenceModeKeepsDisplayPacing() async throws {
-        guard FileManager.default.fileExists(atPath: Self.runMarker.path) else {
-            return
-        }
+        let runID = try #require(Self.runIdentifier)
+        try #require(Bundle.main.bundleIdentifier == "com.qenterra.cadence.testhost")
 
         let surface = try await makeSurface()
         let window = surface.window
@@ -37,10 +36,6 @@ struct CadenceModeFramePacingTests {
             )
         )
         let cadenceSummary = report.summary + "; " + tapLatencyReport.summary
-        print(baselineReport.summary)
-        print("Idle " + idleCadenceReport.summary)
-        print(cadenceSummary)
-
         expectBaselineFrameRate(
             baselineReport,
             expectedFramesPerSecond: surface.expectedFramesPerSecond
@@ -60,6 +55,8 @@ struct CadenceModeFramePacingTests {
                 <= CadenceModePerformancePolicy.maximumInputLatency,
             Comment(rawValue: cadenceSummary)
         )
+        let samples = [baselineReport.summary, "Idle " + idleCadenceReport.summary, cadenceSummary]
+        try recordMeasurement(runID, samples: samples)
     }
 }
 
@@ -121,12 +118,18 @@ private extension CadenceModeFramePacingTests {
         try await Task.sleep(for: .milliseconds(440))
     }
 
-    private static var runMarker: URL {
-        URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .appending(path: ".build/run-cadence-frame-pacing")
+    func recordMeasurement(_ runID: UUID, samples: [String]) throws {
+        let receipt = (["Cadence frame pacing measurement: " + runID.uuidString] + samples).joined(separator: "\n")
+        let manager = FileManager.default
+        let cache = try manager.url(for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true)
+        let receipts = cache.appending(path: "CadenceFramePacing", directoryHint: .isDirectory)
+        try manager.createDirectory(at: receipts, withIntermediateDirectories: true)
+        try Data(receipt.utf8).write(to: receipts.appending(path: "\(runID.uuidString).txt"), options: .atomic)
+        print(receipt)
+    }
+
+    nonisolated static var runIdentifier: UUID? {
+        ProcessInfo.processInfo.environment["CADENCE_FRAME_PACING_RUN"].flatMap(UUID.init(uuidString:))
     }
 
     /// CADisplayLink timestamps may differ from their nominal cadence by a

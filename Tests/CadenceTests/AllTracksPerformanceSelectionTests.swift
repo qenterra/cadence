@@ -84,6 +84,7 @@ extension AllTracksPerformanceTests {
             backing: .buffered,
             defer: false
         )
+        window.isReleasedWhenClosed = false
         let contentView = NSView(frame: window.contentLayoutRect)
         let focusProbe = TrackTableFocusProbeView(
             frame: NSRect(x: 20, y: 20, width: 180, height: 24)
@@ -161,6 +162,7 @@ extension AllTracksPerformanceTests {
             backing: .buffered,
             defer: false
         )
+        window.isReleasedWhenClosed = false
         window.contentView = tableView
         window.makeKeyAndOrderFront(nil)
         #expect(window.makeFirstResponder(tableView))

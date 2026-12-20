@@ -25,10 +25,11 @@ fi
 
 cd "$project_root"
 
+# Periphery 3 uses the supplied complete index store rather than the removed
+# --targets argument. Keep the same strict baseline and include all index units.
 DEVELOPER_DIR="${DEVELOPER_DIR:-}" periphery scan \
     --project Cadence.xcodeproj \
     --schemes Cadence \
-    --targets Cadence CadenceTests \
     --index-store-path "$index_store" \
     --skip-build \
     --skip-schemes-validation \

@@ -76,10 +76,7 @@ struct LibraryUXInfrastructureTests {
 
     @Test("Appearance changes do not recreate the root or Settings trees")
     func appearanceChangesPreserveViewIdentity() throws {
-        let projectRoot = URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let projectRoot = try TestProjectResources.root()
         let rootSource = try String(
             contentsOf: projectRoot.appending(
                 path: "Sources/Cadence/Features/Shell/CadenceRootView.swift"
@@ -292,10 +289,7 @@ extension LibraryUXInfrastructureTests {
 
     @Test("Track rows keep format and synchronized lyrics out of list chrome")
     func trackRowsOmitTechnicalPills() throws {
-        let projectRoot = URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let projectRoot = try TestProjectResources.root()
         let source = try String(
             contentsOf: projectRoot.appending(
                 path: "Sources/Cadence/Features/Library/ProductionTrackTableRowSupport.swift"
@@ -309,10 +303,7 @@ extension LibraryUXInfrastructureTests {
 
     @Test("Favorites type selection is a direct segmented control")
     func favoritesTypePickerIsDirect() throws {
-        let projectRoot = URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let projectRoot = try TestProjectResources.root()
         let source = try String(
             contentsOf: projectRoot.appending(
                 path: "Sources/Cadence/Features/Library/LibraryFavoritesView.swift"

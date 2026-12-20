@@ -183,10 +183,7 @@ struct ReportedUIRegressionTests {
     }
 
     private func productionSource(_ relativePath: String) throws -> String {
-        let root = URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let root = try TestProjectResources.root()
         return try String(
             contentsOf: root
                 .appending(path: "Sources/Cadence")

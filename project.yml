@@ -36,7 +36,7 @@ targets:
     sources:
       - path: Sources/Cadence
       - path: icon/Cadence.icon
-    dependencies:
+    dependencies: &appDependencies
       - package: QenTerraDesignSystem
         product: QenTerraFoundation
       - package: QenTerraDesignSystem
@@ -105,18 +105,52 @@ targets:
       testTargets:
         - CadenceTests
 
+  # Compile the same module sources in a test-only process. This application
+  # never starts CadenceApp, registers file handlers or requests Music access.
+  CadenceTestHost:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/Cadence
+        excludes:
+          - Resources/Info.plist
+          - Resources/*.entitlements
+      - path: Tests/TestHost
+        excludes:
+          - "*.entitlements"
+          - Info.plist
+    dependencies: *appDependencies
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.qenterra.cadence.testhost
+        GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Tests/TestHost/Info.plist
+        INFOPLIST_KEY_LSUIElement: YES
+        CODE_SIGN_ENTITLEMENTS: Tests/TestHost/TestHost.entitlements
+        SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) CADENCE_TEST_HOST
+        LOCALIZATION_PREFERS_STRING_CATALOGS: YES
+
   CadenceTests:
     type: bundle.unit-test
     platform: macOS
     deploymentTarget: "26.0"
     sources:
       - path: Tests/CadenceTests
+      # Read-only inputs for source-level policy tests, not release resources.
+      - path: Sources
+        type: folder
+        buildPhase: resources
+      - path: docs/images
+        type: folder
+        buildPhase: resources
+      - path: scripts/documentation-screenshot-manifest.json
+        buildPhase: resources
     dependencies:
       - package: QenTerraDesignSystem
         product: QenTerraFoundation
       - package: QenTerraDesignSystem
         product: QenTerraAudioAnalysis
-      - target: Cadence
+      - target: CadenceTestHost
       - package: QenTerraDesignSystem
         product: QenTerraDesignTokens
       - package: QenTerraDesignSystem
@@ -126,3 +160,28 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
+        OTHER_SWIFT_FLAGS: $(inherited) -module-alias Cadence=CadenceTestHost
+
+# Build the unit-test bundle as a normal build product; Xcode's build-for-testing
+# action unconditionally grants sandboxed macOS test hosts read access to '/'.
+schemes:
+  CadenceProduct:
+    build:
+      targets:
+        Cadence: all
+  CadenceIsolatedTests:
+    build: &isolatedTestBuild
+      targets:
+        CadenceTestHost: all
+        CadenceTests: all
+    test:
+      targets: [CadenceTests]
+  CadenceIsolatedTestsEnglish:
+    build: *isolatedTestBuild
+    test:
+      targets: [CadenceTests]
+      language: en
+      region: US
+      commandLineArguments:
+        '-AppleLanguages (en-US,en)': true
+        '-AppleLocale en_US': true

@@ -2,7 +2,9 @@ import AppKit
 import QenTerraDesignTokens
 import SwiftUI
 
-@main
+#if !CADENCE_TEST_HOST
+    @main
+#endif
 struct CadenceApp: App {
     @NSApplicationDelegateAdaptor(CadenceApplicationDelegate.self)
     private var applicationDelegate

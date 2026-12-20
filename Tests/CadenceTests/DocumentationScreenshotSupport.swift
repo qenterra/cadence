@@ -463,16 +463,6 @@ private struct DocumentationScreenshotLibrary {
 }
 
 @MainActor
-extension DocumentationScreenshotFixture {
-    static var projectRoot: URL {
-        URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-    }
-}
-
-@MainActor
 enum DocumentationScreenshotAppearance: CaseIterable {
     case system
     case dark

@@ -587,10 +587,7 @@ private extension LyricsTimelineTests {
     }
 
     private func productionLyricsPanelSource() throws -> String {
-        let sourceURL = URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let sourceURL = try TestProjectResources.root()
             .appending(
                 path: "Sources/Cadence/Features/NowPlaying/ProductionLyricsPanel.swift"
             )

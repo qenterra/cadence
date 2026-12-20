@@ -8,7 +8,7 @@ import Testing
 @MainActor
 enum DocumentationScreenshotDefaults {
     static let userDefaults = UserDefaults(
-        suiteName: "com.qenterra.cadence.visual-regression"
+        suiteName: "com.qenterra.cadence.testhost.visual-regression.\(UUID().uuidString)"
     )!
 }
 
