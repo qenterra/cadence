@@ -1,0 +1,15 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": "Rust/Cargo.lock",
+      "sha256": "53b249020d2c94a43c33266d9bcee33b64576f8eb4a3dda17ebeef18c446b5bd",
+      "bytes": 13215
+    },
+    {
+      "path": "Rust/Cargo.toml",
+      "sha256": "14b418969cda669e122a43f143481ac614f61a90f2a717f211f66699937cbcf5",
+      "bytes": 499
+    }
+  ]
+}

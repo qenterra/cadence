@@ -6,6 +6,7 @@
     ".swiftlint.yml",
     "Brewfile",
     "Cadence.xcodeproj",
+    "Rust",
     "Sources",
     "Tests",
     "appcast.xml",
@@ -101,7 +102,16 @@
   "primary_language": "English",
   "profile": "application",
   "project_name": "Cadence",
-  "published_artifacts": [],
+  "published_artifacts": [
+    {
+      "path": "Rust/Cargo.lock",
+      "purpose": "Provide a reproducible dependency graph to Cadence developers and release builds.",
+      "source": "Rust/Cargo.toml",
+      "manifest": "Rust/dependency-lock-manifest.json",
+      "verification_command": "bash scripts/verify.sh",
+      "review_trigger": "Review and regenerate the checksum record whenever dependency requirements or the locked crate graph change."
+    }
+  ],
   "quick_start_command": "bash scripts/verify.sh",
   "release_mode": "github-releases",
   "repository_name": "cadence",
