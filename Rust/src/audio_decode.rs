@@ -99,9 +99,9 @@ fn decode_at(
                         return decode_at(source, start_seconds, false, receive);
                     }
                     remaining = (start_seconds - actual).max(0.0);
-                    if actual > 0.0 {
-                        opus_delay = 0;
-                    }
+                    // The demuxer's Opus granule clock includes pre-skip; our
+                    // caller seeks in audible PCM (RFC 7845 §4.3). Keep the
+                    // header delay in the discard budget even after a seek.
                 }
                 Err(_) => return decode_at(source, start_seconds, false, receive),
             }
@@ -511,4 +511,50 @@ pub unsafe extern "C" fn cadence_render_caf(
     let source = path_from_c(unsafe { CStr::from_ptr(source) });
     let target = path_from_c(unsafe { CStr::from_ptr(target) });
     std::panic::catch_unwind(|| render_caf(source, target, cancel).is_ok()).unwrap_or(false)
+}
+
+#[cfg(test)]
+mod opus_seek_tests {
+    use super::*;
+
+    fn samples(path: &Path, seconds: f64) -> Vec<f32> {
+        let mut audio = Vec::new();
+        decode_at(path, seconds, true, &mut |rate, channels, pcm| {
+            assert_eq!((rate, channels), (48000, 1));
+            audio.extend_from_slice(pcm);
+            Ok(true)
+        })
+        .unwrap();
+        audio
+    }
+
+    #[test]
+    fn seeks_keep_the_audible_frame_origin_for_opus() {
+        // Original 2.375 s mono chirp, libopus 12 kb/s, 48 kHz, pre-skip 312.
+        // Generated with FFmpeg's aevalsrc, not taken from a music recording.
+        let path = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/seek-chirp.opus");
+        let all = samples(&path, 0.0);
+        assert_eq!(all.len(), 114000);
+        for frame in [1, 23760, 47999, 48000, 54000, 94800, 113700, 113999] {
+            let tail = samples(&path, frame as f64 / 48000.0);
+            assert_eq!(
+                tail.len(),
+                all.len() - frame,
+                "seek to audible frame {frame}"
+            );
+            // Opus is stateful; preroll converges but does not promise identical
+            // floating samples. Compare waveform alignment after the warm-up.
+            if tail.len() >= 8192 && frame >= 48000 {
+                let error = |index: usize| {
+                    (4096..8192)
+                        .map(|i| (tail[i] - all[index + i]).abs())
+                        .sum::<f32>()
+                };
+                assert!(
+                    error(frame) < error(frame - 120) && error(frame) < error(frame - 312),
+                    "decoded waveform is shifted at frame {frame}"
+                );
+            }
+        }
+    }
 }
