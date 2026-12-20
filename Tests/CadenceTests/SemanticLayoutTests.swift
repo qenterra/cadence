@@ -174,6 +174,23 @@ struct SemanticLayoutTests {
         #expect(CadenceLayout.readableContentWidth == 760)
     }
 
+    @Test("The transport keeps updating while playing but schedules no idle wakeups")
+    func playerBarSchedulesOnlyAdvancingProgress() {
+        let start = Date(timeIntervalSinceReferenceDate: 100)
+        for playing in [true, false] {
+            for hasItem in [true, false] {
+                for suspended in [true, false] {
+                    let schedule = PlayerBarProgressSchedule(
+                        isPlaying: playing, hasPlaybackItem: hasItem, isSuspended: suspended
+                    )
+                    let entries = schedule.entries(from: start, mode: .normal).prefix(3)
+                    let offsets = entries.map { $0.timeIntervalSince(start) }
+                    #expect(offsets == (playing && hasItem && !suspended ? [0, 0.5, 1] : [0]))
+                }
+            }
+        }
+    }
+
     @Test("An internal track exposes its favorite action in transport")
     func playerBarFavoritePlacement() {
         #expect(
