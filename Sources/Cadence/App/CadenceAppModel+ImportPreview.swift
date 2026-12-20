@@ -6,10 +6,8 @@ extension CadenceAppModel {
         runtimeMode == .preview
     }
 
-    var visibleImportCandidates: [ImportCandidatePreview] {
-        importCandidates.filter {
-            $0.classification.reviewCategory == importReviewCategory
-        }
+    var visibleImportCandidates: ImportReviewRows {
+        importReviewIndex.rows(in: importReviewCategory)
     }
 
     var importPreviewSummary: ImportPreviewSummary {
@@ -22,25 +20,7 @@ extension CadenceAppModel {
                 importedSizeInBytes: completion.importedByteCount
             )
         }
-        let includedCandidates = importCandidates.filter {
-            includedImportCandidateIDs.contains($0.id)
-        }
-
-        return ImportPreviewSummary(
-            importedTrackCount: includedCandidates.count,
-            linkedLyricsCount: includedCandidates.count {
-                $0.lyricStatus == .linked
-            },
-            exactDuplicateCount: importCandidates.count {
-                $0.classification == .exactDuplicate
-            },
-            issueCount: importCandidates.count {
-                $0.classification.reviewCategory == .issues
-            },
-            importedSizeInBytes: includedCandidates.reduce(0) {
-                $0 + $1.sizeInBytes
-            }
-        )
+        return importReviewIndex.summary(including: includedImportCandidateIDs)
     }
 
     var canBeginImportPreview: Bool {
@@ -59,9 +39,7 @@ extension CadenceAppModel {
     func importCandidateCount(
         in category: ImportReviewCategory
     ) -> Int {
-        importCandidates.count {
-            $0.classification.reviewCategory == category
-        }
+        importReviewIndex.rows(in: category).count
     }
 
     func isImportCandidateIncluded(
@@ -171,8 +149,8 @@ extension CadenceAppModel {
         _ intent: ImportCandidateSelectionIntent,
         candidateID: ImportCandidatePreview.ID
     ) {
-        let canonicalOrder = visibleImportCandidates.map(\.id)
-        guard canonicalOrder.contains(candidateID) else {
+        let visibleRows = visibleImportCandidates
+        guard let candidateOffset = visibleRows.offset(of: candidateID) else {
             return
         }
 
@@ -181,14 +159,12 @@ extension CadenceAppModel {
             selectedImportCandidateIDs = [candidateID]
             importSelectionAnchorID = candidateID
         case .toggle:
-            toggleImportCandidateSelection(
-                candidateID,
-                canonicalOrder: canonicalOrder
-            )
+            toggleImportCandidateSelection(candidateID, visibleRows: visibleRows)
         case .range:
             selectImportCandidateRange(
-                through: candidateID,
-                canonicalOrder: canonicalOrder
+                through: candidateOffset,
+                candidateID: candidateID,
+                visibleRows: visibleRows
             )
         }
     }
@@ -346,14 +322,15 @@ extension CadenceAppModel {
 
     private func toggleImportCandidateSelection(
         _ candidateID: ImportCandidatePreview.ID,
-        canonicalOrder: [ImportCandidatePreview.ID]
+        visibleRows: ImportReviewRows
     ) {
         if selectedImportCandidateIDs.contains(candidateID) {
             selectedImportCandidateIDs.remove(candidateID)
             if importSelectionAnchorID == candidateID {
-                importSelectionAnchorID = canonicalOrder.first {
-                    selectedImportCandidateIDs.contains($0)
-                }
+                importSelectionAnchorID = selectedImportCandidateIDs.lazy
+                    .compactMap { visibleRows.offset(of: $0) }
+                    .min()
+                    .map { visibleRows[$0].id }
             }
         } else {
             selectedImportCandidateIDs.insert(candidateID)
@@ -362,23 +339,21 @@ extension CadenceAppModel {
     }
 
     private func selectImportCandidateRange(
-        through candidateID: ImportCandidatePreview.ID,
-        canonicalOrder: [ImportCandidatePreview.ID]
+        through candidateOffset: Int,
+        candidateID: ImportCandidatePreview.ID,
+        visibleRows: ImportReviewRows
     ) {
         guard
             let importSelectionAnchorID,
-            let anchorIndex = canonicalOrder.firstIndex(
-                of: importSelectionAnchorID
-            ),
-            let candidateIndex = canonicalOrder.firstIndex(of: candidateID)
+            let anchorOffset = visibleRows.offset(of: importSelectionAnchorID)
         else {
             selectedImportCandidateIDs = [candidateID]
             importSelectionAnchorID = candidateID
             return
         }
 
-        let range = min(anchorIndex, candidateIndex)
-            ... max(anchorIndex, candidateIndex)
-        selectedImportCandidateIDs = Set(canonicalOrder[range])
+        let range = min(anchorOffset, candidateOffset)
+            ... max(anchorOffset, candidateOffset)
+        selectedImportCandidateIDs = Set(visibleRows[range].lazy.map(\.id))
     }
 }

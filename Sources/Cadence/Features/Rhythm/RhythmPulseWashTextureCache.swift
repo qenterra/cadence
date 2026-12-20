@@ -7,7 +7,11 @@ final class RhythmPulseWashTextureCache {
         let reduceTransparency: Bool
     }
 
+    /// Two five-color palettes in both transparency modes plus spare entries.
+    /// Each texture is 160 × 160 RGBA, so resident texture payload stays below 2.4 MiB.
+    private static let maximumImages = 24
     private var images: [Key: CGImage] = [:]
+    private var insertionOrder: [Key] = []
 
     func prepare(
         colors: [RhythmPulseColor],
@@ -35,7 +39,13 @@ final class RhythmPulseWashTextureCache {
         guard let image = makeImage(for: key) else {
             return nil
         }
+        // Hits leave insertion order untouched; prewarming repeatedly probes the
+        // latest palette, and a miss is already generating a fresh bitmap.
+        if insertionOrder.count == Self.maximumImages {
+            images.removeValue(forKey: insertionOrder.removeFirst())
+        }
         images[key] = image
+        insertionOrder.append(key)
         return image
     }
 

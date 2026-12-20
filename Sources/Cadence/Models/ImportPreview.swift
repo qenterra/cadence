@@ -224,3 +224,92 @@ struct ImportPreviewSummary: Equatable, Sendable {
         )
     }
 }
+
+/// A review tab borrows the candidate buffer and indexes only its own rows.
+struct ImportReviewRows: RandomAccessCollection {
+    let candidates: [ImportCandidatePreview]
+    let positions: [Int]
+    let offsetsByID: [ImportCandidatePreview.ID: Int]
+
+    var startIndex: Int { positions.startIndex }
+    var endIndex: Int { positions.endIndex }
+
+    subscript(position: Int) -> ImportCandidatePreview {
+        candidates[positions[position]]
+    }
+
+    func offset(of id: ImportCandidatePreview.ID) -> Int? {
+        offsetsByID[id]
+    }
+}
+
+@MainActor
+final class ImportReviewIndex {
+    let candidates: [ImportCandidatePreview]
+    private let positionsByCategory: [ImportReviewCategory: [Int]]
+    private let offsetsByCategory: [ImportReviewCategory: [ImportCandidatePreview.ID: Int]]
+    private let exactDuplicateCount: Int
+    private var cachedSummary: ImportPreviewSummary?
+
+    init(_ candidates: [ImportCandidatePreview]) {
+        self.candidates = candidates
+        var positions: [ImportReviewCategory: [Int]] = [:]
+        var exactDuplicates = 0
+
+        for (index, candidate) in candidates.enumerated() {
+            let category = candidate.classification.reviewCategory
+            positions[category, default: []].append(index)
+            if candidate.classification == .exactDuplicate {
+                exactDuplicates += 1
+            }
+        }
+
+        positionsByCategory = positions
+        offsetsByCategory = positions.mapValues { rows in
+            Dictionary(
+                rows.enumerated().lazy.map { (candidates[$0.element].id, $0.offset) },
+                uniquingKeysWith: { first, _ in first }
+            )
+        }
+        exactDuplicateCount = exactDuplicates
+    }
+
+    func rows(in category: ImportReviewCategory) -> ImportReviewRows {
+        ImportReviewRows(
+            candidates: candidates,
+            positions: positionsByCategory[category] ?? [],
+            offsetsByID: offsetsByCategory[category] ?? [:]
+        )
+    }
+
+    /// Called by the model whenever its included IDs change.
+    func invalidateSummary() {
+        cachedSummary = nil
+    }
+
+    func summary(including ids: Set<ImportCandidatePreview.ID>) -> ImportPreviewSummary {
+        if let cachedSummary {
+            return cachedSummary
+        }
+
+        var count = 0
+        var linkedLyrics = 0
+        var size: Int64 = 0
+        for candidate in candidates where ids.contains(candidate.id) {
+            count += 1
+            if candidate.lyricStatus == .linked {
+                linkedLyrics += 1
+            }
+            size += candidate.sizeInBytes
+        }
+        let summary = ImportPreviewSummary(
+            importedTrackCount: count,
+            linkedLyricsCount: linkedLyrics,
+            exactDuplicateCount: exactDuplicateCount,
+            issueCount: positionsByCategory[.issues]?.count ?? 0,
+            importedSizeInBytes: size
+        )
+        cachedSummary = summary
+        return summary
+    }
+}

@@ -121,6 +121,68 @@ struct ImportPreviewAppModelTests {
         )
     }
 
+    @Test("Replacing import review candidates updates visible rows, range order, and summary")
+    func replacementUpdatesReviewProjection() {
+        let model = CadenceAppModel.testFixture()
+        let original = model.importCandidates
+        let reversedReady = Array(original.filter {
+            $0.classification == .ready
+        }.reversed())
+        let duplicates = original.filter {
+            $0.classification.reviewCategory == .duplicates
+        }
+        let readyIDs = reversedReady.map(\.id)
+
+        model.showImportPreviewStage(.review)
+        _ = model.importPreviewSummary
+
+        model.importCandidates = reversedReady + duplicates
+        #expect(model.visibleImportCandidates.map(\.id) == readyIDs)
+        #expect(model.importCandidateCount(in: .ready) == readyIDs.count)
+        #expect(model.importCandidateCount(in: .issues) == 0)
+        #expect(model.importPreviewSummary.importedTrackCount == readyIDs.count)
+        #expect(model.importPreviewSummary.issueCount == 0)
+
+        guard let first = readyIDs.first, let last = readyIDs.last else {
+            Issue.record("Expected ready fixture rows")
+            return
+        }
+        model.updateImportCandidateSelection(.replace, candidateID: first)
+        model.updateImportCandidateSelection(.range, candidateID: last)
+        #expect(model.selectedImportCandidateIDs == Set(readyIDs))
+        model.updateImportCandidateSelection(.toggle, candidateID: first)
+        #expect(model.importSelectionAnchorID == readyIDs.dropFirst().first)
+
+        model.selectImportReviewCategory(.duplicates)
+        model.selectAllImportCandidates()
+        #expect(model.selectedImportCandidateIDs == Set(["possible-afterimage"]))
+        model.toggleImportCandidateInclusion("exact-night-drive")
+        #expect(!model.isImportCandidateIncluded("exact-night-drive"))
+        model.toggleImportCandidateInclusion("possible-afterimage")
+        #expect(model.importPreviewSummary.importedTrackCount == readyIDs.count + 1)
+    }
+
+    @Test("Repeated candidate IDs do not crash and keep first-row selection order")
+    func repeatedReviewIDs() {
+        let model = CadenceAppModel.testFixture()
+        let rows = model.importCandidates.filter {
+            $0.classification == .ready
+        }
+        guard rows.count >= 3 else {
+            Issue.record("Expected three ready rows")
+            return
+        }
+        let first = rows[0]
+        let second = rows[1]
+        let third = rows[2]
+        model.importCandidates = [first, second, third, first]
+
+        #expect(model.visibleImportCandidates.map(\.id) == [first.id, second.id, third.id, first.id])
+        model.updateImportCandidateSelection(.replace, candidateID: first.id)
+        model.updateImportCandidateSelection(.range, candidateID: second.id)
+        #expect(model.selectedImportCandidateIDs == Set([first.id, second.id]))
+    }
+
     @Test("View Imported Tracks returns to Browse")
     func viewImportedTracks() {
         let model = CadenceAppModel.testFixture()

@@ -249,8 +249,16 @@ final class CadenceAppModel {
     var contextualNavigationHistory: [ContextualNavigationEntry] = []
     var importPreviewStage: ImportPreviewStage = .empty
     var importReviewCategory: ImportReviewCategory = .ready
-    var importCandidates: [ImportCandidatePreview]
-    var includedImportCandidateIDs: Set<ImportCandidatePreview.ID> = []
+    private(set) var importReviewIndex: ImportReviewIndex
+    var importCandidates: [ImportCandidatePreview] {
+        get { importReviewIndex.candidates }
+        set { importReviewIndex = ImportReviewIndex(newValue) }
+    }
+
+    var includedImportCandidateIDs: Set<ImportCandidatePreview.ID> = [] {
+        didSet { importReviewIndex.invalidateSummary() }
+    }
+
     var selectedImportCandidateIDs: Set<ImportCandidatePreview.ID> = []
     var importSelectionAnchorID: ImportCandidatePreview.ID?
     var isImportDropTargeted = false
@@ -323,7 +331,7 @@ final class CadenceAppModel {
         lyricDocuments = fixture?.lyricDocuments ?? [:]
         favoriteAlbumDates = fixture?.favoriteAlbumDates ?? [:]
         favoriteArtistDates = fixture?.favoriteArtistDates ?? [:]
-        importCandidates = initialImportCandidates
+        importReviewIndex = ImportReviewIndex(initialImportCandidates)
         importWorkspaceState = ImportWorkspaceState(
             initialCandidates: initialImportCandidates
         )
