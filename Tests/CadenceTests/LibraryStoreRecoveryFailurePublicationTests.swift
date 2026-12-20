@@ -56,13 +56,18 @@ struct LibraryStoreRecoveryFailurePublicationTests {
                 )
             }
         )
-        await context.configureWindow()
 
         #expect(caughtError as? ManagedArtworkEditError == .invalidImage)
         #expect(context.window.track(at: 0)?.artworkID == context.artworkID)
         #expect(context.window.revision == context.initialWindowRevision + 1)
         let publication = try #require(context.store.artworkPublication)
         #expect(publication.generation == initialGeneration + 1)
+        let recoveredAlbumEdit = ManagedArtworkPublicationEffect(
+            ownerKind: .album, ownerID: context.fixture.albumID,
+            previousArtworkID: nil, newArtworkID: context.artworkID
+        )
+        #expect(publication.effects == [recoveredAlbumEdit])
+        #expect(Set(publication.tracksByID.keys) == [context.fixture.trackID])
         #expect(publication.tracksByID[context.fixture.trackID]?.artworkID == context.artworkID)
         // Replacing artwork updates affected rows, not their order or the entire catalog.
         #expect(context.window.orderRevision == initialOrderRevision)
@@ -79,6 +84,7 @@ struct LibraryStoreRecoveryFailurePublicationTests {
 
         let publishedRevision = context.window.revision
         context.store.artworkAssetCache.insert(context.recoveredAsset)
+        await context.configureWindow()
         await #expect(throws: ManagedArtworkEditError.invalidImage) {
             _ = try await context.store.setArtwork(
                 context.invalidRequest,
