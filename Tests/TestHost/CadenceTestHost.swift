@@ -38,7 +38,16 @@ enum CadenceTestHostEntry {
             FileHandle.standardError.write(Data("Refusing to start an unisolated Cadence test host.\n".utf8))
             exit(EX_CONFIG)
         }
-        NSApplication.shared.run()
+        guard let iconURL = Bundle.main.url(forResource: "Cadence", withExtension: "icns"),
+              let icon = NSImage(contentsOf: iconURL)
+        else {
+            FileHandle.standardError.write(Data("The isolated Cadence test host is missing its app icon.\n".utf8))
+            exit(EX_CONFIG)
+        }
+        // Use the authored fallback for deterministic About captures in the accessory app.
+        let application = NSApplication.shared
+        application.applicationIconImage = icon
+        application.run()
     }
 
     private static func deniesOutsideContainerAccess(_ marker: String, _ flags: Int32) -> Bool {

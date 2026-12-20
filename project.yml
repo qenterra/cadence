@@ -139,6 +139,8 @@ targets:
         excludes:
           - Resources/Info.plist
           - Resources/*.entitlements
+      # The About view renders the executing bundle’s real application icon.
+      - path: icon/Cadence.icon
       - path: Tests/TestHost
         excludes:
           - "*.entitlements"
@@ -151,6 +153,7 @@ targets:
         INFOPLIST_FILE: Tests/TestHost/Info.plist
         INFOPLIST_KEY_LSUIElement: YES
         CODE_SIGN_ENTITLEMENTS: Tests/TestHost/TestHost.entitlements
+        ASSETCATALOG_COMPILER_APPICON_NAME: Cadence
         SWIFT_ACTIVE_COMPILATION_CONDITIONS: $(inherited) CADENCE_TEST_HOST
         LOCALIZATION_PREFERS_STRING_CATALOGS: YES
 
