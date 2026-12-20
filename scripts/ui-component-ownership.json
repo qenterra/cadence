@@ -547,7 +547,7 @@
       "path": "CadenceApp.swift",
       "symbol": "CadenceSettingsWindow",
       "kind": "View",
-      "line": 278,
+      "line": 289,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "CadenceSettingsWindow composes Cadence-owned defaultAudioApplication, dismiss, model, notificationController, updateController into a product route or feature surface; shared primitives remain package-owned.",

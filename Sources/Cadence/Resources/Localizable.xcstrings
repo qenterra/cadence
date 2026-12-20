@@ -8110,6 +8110,16 @@
         }
       }
     },
+    "Repeat" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Повтор"
+          }
+        }
+      }
+    },
     "Repeat All" : {
       "localizations" : {
         "ru" : {

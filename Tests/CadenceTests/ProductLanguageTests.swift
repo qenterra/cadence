@@ -171,6 +171,19 @@ struct ProductLanguageTests {
             .hasPrefix("Размер карточек меняет обложки альбомов"))
     }
 
+    @Test("The app bundle localizes the player and Playback menu transport states")
+    func russianTransportLabels() throws {
+        let url = try #require(Bundle.main.url(forResource: "ru", withExtension: "lproj"))
+        let russian = try #require(Bundle(url: url))
+        let commands = [
+            "Repeat": "Повтор", "Repeat Off": "Повтор выключен", "Repeat All": "Повторять всё",
+            "Repeat One": "Повторять трек", "Play": "Воспроизвести", "Pause": "Пауза",
+        ]
+        for (key, value) in commands {
+            #expect(russian.localizedString(forKey: key, value: nil, table: nil) == value)
+        }
+    }
+
     private static func reviewedRussianValues(_ entry: [String: Any]) -> [String]? {
         if let variants = entry["variations"] as? [String: Any],
            let plural = variants["plural"] as? [String: [String: Any]] {
