@@ -310,8 +310,12 @@ final class PlaybackCoordinator {
         guard repeatMode != mode else {
             return
         }
+        let previousFollowingID = followingTrackID
         repeatMode = mode
         persistPlaybackSession()
+        guard followingTrackID != previousFollowingID else { return }
+        let intent = playbackIntent
+        Task { @MainActor [weak self] in await self?.prepareFollowingTrack(expectedIntent: intent) }
     }
 
     func stop(resetQueue: Bool = true) {

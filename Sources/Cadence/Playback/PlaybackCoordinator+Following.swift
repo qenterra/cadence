@@ -4,6 +4,7 @@ private struct FollowingPreparationAuthority {
     let intent: PlaybackIntentAuthority
     let loadGeneration: Int
     let routeGeneration: Int
+    let followingID: UUID?
 }
 
 extension PlaybackCoordinator {
@@ -11,14 +12,15 @@ extension PlaybackCoordinator {
         expectedIntent: PlaybackIntentAuthority? = nil
     ) async {
         let authority = FollowingPreparationAuthority(
-            intent: expectedIntent ?? playbackIntent, loadGeneration: loadGeneration, routeGeneration: routeGeneration
+            intent: expectedIntent ?? playbackIntent, loadGeneration: loadGeneration, routeGeneration: routeGeneration,
+            followingID: followingTrackID
         )
-        guard followingPreparationIsCurrent(authority), let activeBackend, repeatMode != .one else {
+        guard followingPreparationIsCurrent(authority), let activeBackend else {
             return
         }
         let backendKind = activeBackend.kind
         do {
-            let nextID = followingTrackID
+            let nextID = authority.followingID
             if let nextID, resolvedTracks[nextID] == nil {
                 let tracks = try await resolver.resolve(trackIDs: [nextID])
                 guard followingPreparationIsCurrent(authority, backend: backendKind) else {
@@ -78,11 +80,12 @@ extension PlaybackCoordinator {
             && authority.intent.currentItemID == state.queue?.currentTrackID
             && authority.loadGeneration == loadGeneration
             && authority.routeGeneration == routeGeneration
+            && authority.followingID == followingTrackID
             && (backend == nil || backend == state.activeBackend)
     }
 
     var followingTrackID: UUID? {
-        guard let queue = state.queue,
+        guard repeatMode != .one, let queue = state.queue,
               sleepAtTrackEnd == nil || sleepAtTrackEnd != queue.currentTrackID else {
             return nil
         }

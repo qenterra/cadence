@@ -66,12 +66,13 @@ extension PlaybackCoordinator {
             stop(resetQueue: false)
             return
         }
-        if let successorStarted,
-           reconcileStartedSuccessor(
-               predecessorID: trackID,
-               successorID: successorStarted
-           ) {
-            return
+        if let successorStarted {
+            if repeatMode == .one, playbackIntent.transport == .playing {
+                // A successor already scheduled by the backend can cross the boundary before it is withdrawn.
+                activeBackend?.pause()
+            } else if reconcileStartedSuccessor(predecessorID: trackID, successorID: successorStarted) {
+                return
+            }
         }
         let expectation = PlaybackCompletionExpectation(
             backend: backend,
