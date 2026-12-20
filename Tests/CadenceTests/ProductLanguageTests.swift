@@ -46,7 +46,7 @@ struct ProductLanguageTests {
 
     @Test("The legacy .library name never appears in product flows")
     func legacyPackageNameIsAbsentFromProductFlows() throws {
-        let projectRoot = Self.projectRoot
+        let projectRoot = try TestProjectResources.root()
         let productFlowFiles = [
             "Sources/Cadence/Features/ImportMusic",
             "Sources/Cadence/Features/SmartCollections",
@@ -55,14 +55,7 @@ struct ProductLanguageTests {
 
         for relativePath in productFlowFiles {
             let root = projectRoot.appending(path: relativePath)
-            let files = FileManager.default.enumerator(
-                at: root,
-                includingPropertiesForKeys: nil
-            )
-            while let file = files?.nextObject() as? URL {
-                guard file.pathExtension == "swift" else {
-                    continue
-                }
+            for file in try SourcePolicyFixture.swiftFiles(in: root) {
                 let source = try String(contentsOf: file, encoding: .utf8)
                 if source.contains("Cadence.library") {
                     violations.append(file.lastPathComponent)
@@ -82,15 +75,8 @@ struct ProductLanguageTests {
         var violations: [String] = []
 
         for relativePath in roots {
-            let root = Self.projectRoot.appending(path: relativePath)
-            let files = FileManager.default.enumerator(
-                at: root,
-                includingPropertiesForKeys: nil
-            )
-            while let file = files?.nextObject() as? URL {
-                guard file.pathExtension == "swift" else {
-                    continue
-                }
+            let root = try TestProjectResources.root().appending(path: relativePath)
+            for file in try SourcePolicyFixture.swiftFiles(in: root) {
                 let source = try String(contentsOf: file, encoding: .utf8)
                 if source.contains(" Could Not ")
                     || source.contains(" Failed\"") {
@@ -118,7 +104,7 @@ struct ProductLanguageTests {
 
     @Test("Every localization key has a reviewed Russian value")
     func russianLocalizationParity() throws {
-        let catalogURL = Self.projectRoot.appending(
+        let catalogURL = try TestProjectResources.root().appending(
             path: "Sources/Cadence/Resources/Localizable.xcstrings"
         )
         let data = try Data(contentsOf: catalogURL)
@@ -152,13 +138,6 @@ struct ProductLanguageTests {
         #expect(placeholderMismatches.isEmpty)
     }
 
-    private static var projectRoot: URL {
-        URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-    }
-
     private static func placeholders(in value: String) -> [String] {
         let expression = try? NSRegularExpression(
             pattern: #"%(?:\d+\$)?(?:@|lld)"#
@@ -175,5 +154,29 @@ struct ProductLanguageTests {
                     options: .regularExpression
                 )
         }.sorted() ?? []
+    }
+}
+
+/// Keep source-policy tests fail-closed: unreadable descendants must not turn a
+/// partial or empty enumeration into a passing audit.
+enum SourcePolicyFixture {
+    static func swiftFiles(in root: URL) throws -> [URL] {
+        var directories = [root]
+        var files: [URL] = []
+        while let directory = directories.popLast() {
+            let entries = try FileManager.default.contentsOfDirectory(
+                at: directory,
+                includingPropertiesForKeys: [.isDirectoryKey]
+            )
+            for entry in entries {
+                if try entry.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true {
+                    directories.append(entry)
+                } else if entry.pathExtension == "swift" {
+                    files.append(entry)
+                }
+            }
+        }
+        try #require(!files.isEmpty, Comment(rawValue: "No Swift sources in " + root.path))
+        return files
     }
 }

@@ -32,15 +32,8 @@ struct InterfaceScrollPolicyTests {
 
     @Test("Horizontal scrolling is confined to Home media shelves")
     func verticalScrollPolicy() throws {
-        let sourceRoot = URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
+        let sourceRoot = try TestProjectResources.root()
             .appending(path: "Sources/Cadence", directoryHint: .isDirectory)
-        let files = FileManager.default.enumerator(
-            at: sourceRoot,
-            includingPropertiesForKeys: nil
-        )
         let horizontalSwiftUIScroll = #"ScrollView\s*\([^)]*\.horizontal"#
         let implicitSwiftUIScroll = #"(?m)^\s*ScrollView\s*\{"#
         let permittedHorizontalScrollers: Set = [
@@ -49,15 +42,12 @@ struct InterfaceScrollPolicyTests {
         var discoveredHorizontalScrollers: Set<String> = []
         var violations: [String] = []
 
-        while let file = files?.nextObject() as? URL {
-            guard file.pathExtension == "swift" else {
-                continue
-            }
+        let rootComponents = sourceRoot.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+        for file in try SourcePolicyFixture.swiftFiles(in: sourceRoot) {
             let source = try String(contentsOf: file, encoding: .utf8)
-            let relativePath = file.path.replacingOccurrences(
-                of: sourceRoot.path + "/",
-                with: ""
-            )
+            let components = file.resolvingSymlinksInPath().standardizedFileURL.pathComponents
+            try #require(components.starts(with: rootComponents))
+            let relativePath = components.dropFirst(rootComponents.count).joined(separator: "/")
             let hasHorizontalScroller = source.range(
                 of: horizontalSwiftUIScroll,
                 options: .regularExpression

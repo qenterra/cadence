@@ -4,6 +4,22 @@ import Testing
 import UserNotifications
 
 struct AppConfigurationTests {
+    @Test("The test process owns its preference domain and sandbox container")
+    func hostHasAnIndependentContainer() throws {
+        let hostID = "com.qenterra.cadence.testhost"
+        try #require(Bundle.main.bundleIdentifier == hostID)
+        let support = try #require(FileManager.default.urls(
+            for: .applicationSupportDirectory, in: .userDomainMask
+        ).first)
+        #expect(support.pathComponents.suffix(5) == ["Containers", hostID, "Data", "Library", "Application Support"])
+
+        let suite = "\(hostID).isolation-check.\(UUID().uuidString)"
+        let defaults = try #require(UserDefaults(suiteName: suite))
+        defer { defaults.removePersistentDomain(forName: suite) }
+        defaults.set(true, forKey: "marker")
+        #expect(defaults.persistentDomain(forName: suite)?["marker"] as? Bool == true)
+    }
+
     @Test("Unit-test hosts never open the current user's library")
     func hostUsesPreviewLibrary() {
         let testEnvironment = [

@@ -157,13 +157,12 @@ final class DocumentationScreenshotFixture {
         tab: CadenceSettingsTab = .general,
         recordsOnly: Bool = false
     ) async throws {
+        let updateSettings = try DocumentationUpdateSettings()
         try await capture(
             filename,
             rootView: CadenceSettingsWindow(
                 model: model,
-                updateController: CadenceUpdateController(
-                    startsUpdater: false
-                ),
+                updateController: updateSettings,
                 defaultAudioApplication: DefaultAudioApplicationController(
                     workspace: DocumentationDefaultAudioWorkspace()
                 ),
@@ -411,6 +410,34 @@ final class DocumentationScreenshotFixture {
 // swiftlint:enable type_body_length function_body_length
 
 @MainActor
+final class DocumentationUpdateSettings: CadenceUpdateSettings {
+    var automaticallyChecksForUpdates: Bool
+    var automaticallyDownloadsUpdates: Bool
+    let allowsAutomaticUpdates: Bool
+
+    init() throws {
+        // Read only the metadata copied into this test bundle, not Sparkle or user defaults.
+        let source = try TestProjectResources.root().appending(
+            path: "Sources/Cadence/Resources/Info.plist"
+        )
+        let data = try Data(contentsOf: source)
+        let settings = try #require(
+            PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        )
+        let checks = try #require(settings["SUEnableAutomaticChecks"] as? Bool)
+        let downloads = try #require(settings["SUAutomaticallyUpdate"] as? Bool)
+        let allows = settings["SUAllowsAutomaticUpdates"] as? Bool ?? checks
+        automaticallyChecksForUpdates = checks
+        automaticallyDownloadsUpdates = allows && downloads
+        allowsAutomaticUpdates = allows
+    }
+
+    func checkForUpdates() {}
+
+    func updateChannelPreferenceDidChange() {}
+}
+
+@MainActor
 private final class DocumentationDefaultAudioWorkspace:
     DefaultAudioApplicationWorkspace {
     func defaultApplicationURL(for _: UTType) -> URL? {
@@ -459,16 +486,6 @@ private struct DocumentationScreenshotLibrary {
             session: session,
             temporaryMusicDirectory: directory
         )
-    }
-}
-
-@MainActor
-extension DocumentationScreenshotFixture {
-    static var projectRoot: URL {
-        URL(filePath: #filePath)
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
-            .deletingLastPathComponent()
     }
 }
 

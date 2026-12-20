@@ -2,7 +2,6 @@ import AppKit
 import QenTerraDesignTokens
 import SwiftUI
 
-@main
 struct CadenceApp: App {
     @NSApplicationDelegateAdaptor(CadenceApplicationDelegate.self)
     private var applicationDelegate
@@ -280,14 +279,14 @@ struct CadenceApp: App {
 struct CadenceSettingsWindow: View {
     @Environment(\.dismiss) private var dismiss
     @Bindable var model: CadenceAppModel
-    let updateController: CadenceUpdateController
+    let updateController: any CadenceUpdateSettings
     let notificationController: CadenceNotificationController
     let defaultAudioApplication: DefaultAudioApplicationController?
     @State private var selection: CadenceSettingsTab
 
     init(
         model: CadenceAppModel,
-        updateController: CadenceUpdateController,
+        updateController: any CadenceUpdateSettings,
         notificationController: CadenceNotificationController =
             CadenceNotificationController(),
         defaultAudioApplication: DefaultAudioApplicationController? = nil,

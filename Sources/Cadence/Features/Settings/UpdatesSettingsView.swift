@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct UpdatesSettingsView: View {
-    let updateController: CadenceUpdateController
+    let updateController: any CadenceUpdateSettings
 
     @State private var automaticallyChecksForUpdates: Bool
     @State private var automaticallyDownloadsUpdates: Bool
@@ -9,7 +9,7 @@ struct UpdatesSettingsView: View {
     @AppStorage(CadenceUpdateController.includesBetaUpdatesKey)
     private var includesBetaUpdates = false
 
-    init(updateController: CadenceUpdateController) {
+    init(updateController: any CadenceUpdateSettings) {
         self.updateController = updateController
         _automaticallyChecksForUpdates = State(
             initialValue: updateController.automaticallyChecksForUpdates

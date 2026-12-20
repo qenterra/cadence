@@ -1612,6 +1612,20 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
         shutil.copy2(RELEASE_CONTRACT, self.scripts / "release_contract.py")
         shutil.copy2(ROOT / "scripts" / "prepare_release.sh", self.scripts)
         shutil.copy2(ROOT / "scripts" / "verify.sh", self.scripts)
+        (self.scripts / "check_test_isolation.py").write_text(
+            "import os, sys\n"
+            "from pathlib import Path\n"
+            "trace = os.getenv('NATIVE_TEST_ARGUMENTS_TRACE')\n"
+            "if trace: Path(trace).write_text('\\n'.join(sys.argv[1:]) + '\\n')\n"
+            "sys.exit(int(os.getenv('NATIVE_TEST_EXIT', '0')))\n",
+            encoding="utf-8",
+        )
+        (self.scripts / "build_cadence_product_no_registration.sh").write_text(
+            '#!/bin/bash\nset -eu\n'
+            'if [[ -n "${PRODUCT_BUILD_EXIT:-}" ]]; then exit "$PRODUCT_BUILD_EXIT"; fi\n'
+            'xcodebuild -project Cadence.xcodeproj -scheme CadenceProduct -configuration Debug build\n',
+            encoding="utf-8",
+        )
         shutil.copy2(ROOT / "scripts" / "swiftlint_debt_gate.py", self.scripts)
         shutil.copy2(
             ROOT / "scripts" / "swiftlint-warning-baseline.json",
@@ -2111,6 +2125,52 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
         self.assertEqual(decoded["source"]["gitSHA"], self.sha)
         self.assertEqual(decoded["source"]["tag"], self.tag)
 
+    def test_verify_passes_the_explicit_xcode_test_locale(self) -> None:
+        self.install_trace_shims(verify_success=True)
+        trace = self.root / ".build" / "native-test-arguments.txt"
+
+        result = self.run_verify(extra_env={
+            "CADENCE_XCODE_TEST_LOCALE": "en-US",
+            "NATIVE_TEST_ARGUMENTS_TRACE": str(trace),
+        })
+
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        arguments = trace.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(
+            arguments[-3:],
+            ["--all-tests", "--locale", "en-US"],
+        )
+        self.assertIn("Full release gate attestation written", result.stdout)
+
+    def test_verify_does_not_override_the_locale_when_unset(self) -> None:
+        self.install_trace_shims(verify_success=True)
+        trace = self.root / ".build" / "native-test-arguments.txt"
+
+        result = self.run_verify(
+            extra_env={"NATIVE_TEST_ARGUMENTS_TRACE": str(trace)}
+        )
+
+        self.assertEqual(result.returncode, 0, result.stderr + result.stdout)
+        arguments = trace.read_text(encoding="utf-8").splitlines()
+        self.assertEqual(arguments[-3:], ["--all-tests", "--locale", "system"])
+
+    def test_release_gate_refuses_failed_isolated_tests_or_product_build(self) -> None:
+        self.install_trace_shims(verify_success=True)
+        for stage in ("NATIVE_TEST_EXIT", "PRODUCT_BUILD_EXIT"):
+            with self.subTest(stage=stage):
+                result = self.run_verify(extra_env={stage: "1"})
+                self.assertNotEqual(result.returncode, 0)
+                self.assertNotIn("Full release gate attestation written", result.stdout)
+
+    def test_verify_rejects_unsupported_locale_before_any_tool(self) -> None:
+        self.install_trace_shims(verify_success=True)
+
+        result = self.run_verify(extra_env={"CADENCE_XCODE_TEST_LOCALE": "fr-FR"})
+
+        self.assertEqual(result.returncode, 64, result.stderr + result.stdout)
+        self.assertIn("CADENCE_XCODE_TEST_LOCALE", result.stderr)
+        self.assertEqual(self.trace_lines(), [])
+
     def test_release_fixture_full_gate_ignores_inherited_hosted_skip(self) -> None:
         self.install_trace_shims(verify_success=True)
 
@@ -2458,6 +2518,7 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
             **os.environ,
             "DEVELOPER_DIR": str(self.developer_directory),
             "CADENCE_IMAGE_PYTHON": str(self.shim_directory / "image-python"),
+            "CADENCE_XCODE_TEST_LOCALE": "",
             "PATH": f"{self.shim_directory}:{os.environ['PATH']}",
             "SHIM_INFO_PLIST": str(self.shim_directory / "Info.plist.fixture"),
             "TRACE_PATH": str(self.trace),

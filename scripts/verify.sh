@@ -17,6 +17,16 @@ if [[ $# -gt 1 || ( $# -eq 1 && "$1" != "--release-attestation" ) ]]; then
     echo "Usage: $0 [--release-attestation]" >&2
     exit 64
 fi
+
+case "${CADENCE_XCODE_TEST_LOCALE:-}" in
+    "") xcode_test_locale=system ;;
+    en-US) xcode_test_locale=en-US ;;
+    *)
+        echo "CADENCE_XCODE_TEST_LOCALE must be unset or en-US." >&2
+        exit 64
+        ;;
+esac
+
 if [[ $# -eq 1 ]]; then
     release_attestation_mode=1
     gate_environment="$(
@@ -112,21 +122,23 @@ if [[ "${CADENCE_SKIP_XCODEBUILD:-0}" == "1" ]]; then
     exit 0
 fi
 
-DEVELOPER_DIR="$developer_dir" xcodebuild \
-    -project Cadence.xcodeproj \
-    -scheme Cadence \
-    -configuration Debug \
-    -derivedDataPath "$project_root/.build/DerivedData" \
-    -destination 'platform=macOS' \
-    -jobs 2 \
-    -parallel-testing-enabled NO \
-    test | xcbeautify
+# Don't mix obsolete unit files from a previous build into this check.
+index_root="$(mktemp -d "$project_root/.build/VerificationIndex.XXXXXXXX")"
+index_store="$index_root/DataStore"
+python3 -B "$project_root/scripts/check_test_isolation.py" \
+    --developer-dir "$developer_dir" \
+    --derived-data "$project_root/.build/DerivedData-IsolatedTests" \
+    --index-store "$index_store" \
+    --all-tests --locale "$xcode_test_locale" | xcbeautify
+
+bash "$project_root/scripts/build_cadence_product_no_registration.sh" \
+    "$developer_dir" "$project_root/.build/DerivedData" "$index_store" | xcbeautify
 
 DEVELOPER_DIR="$developer_dir" \
     "$project_root/scripts/verify_localization.sh" \
-    "$project_root/.build/DerivedData"
+    "$project_root/.build/DerivedData" CadenceProductVerification
 
-DEVELOPER_DIR="$developer_dir" \
+CADENCE_PERIPHERY_INDEX_STORE_PATH="$index_store" DEVELOPER_DIR="$developer_dir" \
     "$project_root/scripts/verify_periphery.sh"
 
 app_bundle="$project_root/.build/DerivedData/Build/Products/Debug/Cadence.app"
