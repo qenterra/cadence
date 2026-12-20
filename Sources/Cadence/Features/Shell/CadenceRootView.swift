@@ -27,8 +27,6 @@ enum DestinationPresentation: Hashable, Sendable {
 }
 
 struct CadenceRootView: View {
-    @Environment(\.visualRegressionUsesStableSystemControls)
-    private var usesStableSystemControls
     @Environment(\.visualRegressionPreservesFixtureState)
     private var preservesVisualRegressionFixtureState
     @Environment(\.colorScheme) private var colorScheme

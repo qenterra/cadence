@@ -38,11 +38,6 @@ struct ResidentTrackRows: Sendable {
         order.count
     }
 
-    init(rows: [LibraryTrackProjection]) {
-        let catalog = ResidentTrackCatalog(rows: rows)
-        self.init(catalog: catalog, order: rows.indices.compactMap { Int32(exactly: $0) })
-    }
-
     init(catalog: ResidentTrackCatalog, orderingIDs: [UUID]) {
         let order = orderingIDs.compactMap { id in catalog.indexesByID[id].flatMap { Int32(exactly: $0) } }
         self.init(catalog: catalog, order: order)

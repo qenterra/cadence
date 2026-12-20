@@ -8403,7 +8403,7 @@
       "line": 29,
       "classification": "product-shell",
       "resolution": "cadence-owned",
-      "ownershipReason": "CadenceRootView composes Cadence-owned cadenceModeReactsToBass, cadenceModeShowsLyrics, cadenceModeShowsTrackInformation, catalogCardSizeRaw, colorScheme, isCadenceModeEnabled, lastNavigationDestinationRawValue, model, model.activateSystemMediaSession, model.dismissLibraryOperationError, model.librarySession.store.dismissOperationFailure, model.setImportDropTargeted, preventsDisplaySleep, reduceMotion, startupPageRawValue, staysInCadenceMode, usesStableSystemControls into a product route or feature surface; shared primitives remain package-owned.",
+      "ownershipReason": "CadenceRootView composes Cadence-owned cadenceModeReactsToBass, cadenceModeShowsLyrics, cadenceModeShowsTrackInformation, catalogCardSizeRaw, colorScheme, isCadenceModeEnabled, lastNavigationDestinationRawValue, model, model.activateSystemMediaSession, model.dismissLibraryOperationError, model.librarySession.store.dismissOperationFailure, model.setImportDropTargeted, preventsDisplaySleep, reduceMotion, startupPageRawValue, staysInCadenceMode into a product route or feature surface; shared primitives remain package-owned.",
       "sharedTarget": null,
       "remainingCadenceSymbol": "Cadence.CadenceRootView",
       "consumers": [],
@@ -8463,10 +8463,6 @@
           },
           {
             "symbol": "staysInCadenceMode",
-            "role": "data"
-          },
-          {
-            "symbol": "usesStableSystemControls",
             "role": "data"
           }
         ],

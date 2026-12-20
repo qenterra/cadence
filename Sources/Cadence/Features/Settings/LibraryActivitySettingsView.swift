@@ -6,7 +6,6 @@ struct LibraryActivitySettingsView: View {
     @AppStorage(CloudCachePolicy.sizeKey) private var cacheLimit = 5
     @AppStorage(CloudCachePolicy.retentionKey) private var cacheRetention = 14
     @State private var cacheBytes: Int64 = 0
-    @State private var missingExpanded = false
     @State private var offlineExpanded = false
     @State private var cloudChoice = false
     @State private var macChoice = false
@@ -137,7 +136,7 @@ struct LibraryActivitySettingsView: View {
             if snapshot.missing.isEmpty {
                 LabeledContent("Missing Files", value: "0")
             } else {
-                DisclosureGroup(isExpanded: $missingExpanded) {
+                DisclosureGroup {
                     ForEach(snapshot.missing.prefix(100)) { track in
                         HStack {
                             Label(track.title, systemImage: "exclamationmark.triangle")
