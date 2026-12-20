@@ -201,7 +201,7 @@ struct PlaybackCoordinatorTests {
     }
 
     @Test("Repeat One reloads the current track even if a prepared successor crosses the boundary",
-          arguments: RepeatBoundaryCase.allCases)
+          arguments: [RepeatBoundaryCase.naturalEnd, .racingHandoff, .alreadyHandedOff])
     func repeatOne(_ boundary: RepeatBoundaryCase) async throws {
         let first = playbackTestTrack(id: UUID(), title: "One")
         let second = playbackTestTrack(id: UUID(), title: "Two")
@@ -1068,7 +1068,7 @@ extension PlaybackCoordinatorTests {
     }
 }
 
-enum RepeatBoundaryCase: CaseIterable, Sendable {
+enum RepeatBoundaryCase: Sendable {
     case naturalEnd, racingHandoff, alreadyHandedOff
 }
 
