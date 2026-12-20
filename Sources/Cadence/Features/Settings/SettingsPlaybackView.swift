@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsPlaybackView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var model: CadenceAppModel
 
     @AppStorage(CadencePreferences.Keys.playbackTimeDisplay)
@@ -126,7 +127,7 @@ struct SettingsPlaybackView: View {
                 """
             )
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(colorScheme == .light ? .primary : .secondary)
         }
         .onChange(of: seekIntervalRawValue) {
             model.refreshPlaybackPreferences()
