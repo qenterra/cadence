@@ -6,6 +6,14 @@ import Testing
 
 @MainActor
 struct DocumentationScreenshotTests {
+    @Test("Updates screenshots use packaged production defaults without Sparkle")
+    func updatesScreenshotFixtureUsesProductionDefaults() throws {
+        let updates = try DocumentationUpdateSettings()
+        #expect(updates.automaticallyChecksForUpdates)
+        #expect(updates.automaticallyDownloadsUpdates)
+        #expect(updates.allowsAutomaticUpdates)
+    }
+
     @Test("Render every top-level application page", .appKitExclusive)
     func renderEveryTopLevelPage() async throws {
         let navigation = NavigationScreenshotPreferences()

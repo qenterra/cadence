@@ -161,9 +161,7 @@ final class DocumentationScreenshotFixture {
             filename,
             rootView: CadenceSettingsWindow(
                 model: model,
-                updateController: CadenceUpdateController(
-                    startsUpdater: false
-                ),
+                updateController: try DocumentationUpdateSettings(),
                 defaultAudioApplication: DefaultAudioApplicationController(
                     workspace: DocumentationDefaultAudioWorkspace()
                 ),
@@ -409,6 +407,34 @@ final class DocumentationScreenshotFixture {
 }
 
 // swiftlint:enable type_body_length function_body_length
+
+@MainActor
+final class DocumentationUpdateSettings: CadenceUpdateSettings {
+    var automaticallyChecksForUpdates: Bool
+    var automaticallyDownloadsUpdates: Bool
+    let allowsAutomaticUpdates: Bool
+
+    init() throws {
+        // Read only the metadata copied into this test bundle, not Sparkle or user defaults.
+        let source = try TestProjectResources.root().appending(
+            path: "Sources/Cadence/Resources/Info.plist"
+        )
+        let data = try Data(contentsOf: source)
+        let settings = try #require(
+            PropertyListSerialization.propertyList(from: data, format: nil) as? [String: Any]
+        )
+        let checks = try #require(settings["SUEnableAutomaticChecks"] as? Bool)
+        let downloads = try #require(settings["SUAutomaticallyUpdate"] as? Bool)
+        let allows = settings["SUAllowsAutomaticUpdates"] as? Bool ?? checks
+        automaticallyChecksForUpdates = checks
+        automaticallyDownloadsUpdates = allows && downloads
+        allowsAutomaticUpdates = allows
+    }
+
+    func checkForUpdates() {}
+
+    func updateChannelPreferenceDidChange() {}
+}
 
 @MainActor
 private final class DocumentationDefaultAudioWorkspace:
