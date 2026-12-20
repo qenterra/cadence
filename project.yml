@@ -24,10 +24,10 @@ packages:
     exactVersion: 1.0.2
   GRDB:
     url: https://github.com/groue/GRDB.swift.git
-    exactVersion: 7.11.1
+    exactVersion: 7.12.1
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle.git
-    exactVersion: 2.9.6
+    exactVersion: 2.11.0
 
 # Only this build-only target runs Cargo outside Xcode's optional shell-script
 # sandbox. Neither application target nor Xcode's macro sandbox is changed.

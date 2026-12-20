@@ -5593,7 +5593,7 @@
 			repositoryURL = "https://github.com/groue/GRDB.swift.git";
 			requirement = {
 				kind = exactVersion;
-				version = 7.11.1;
+				version = 7.12.1;
 			};
 		};
 		680C6B67F7CFAD6B6BA7A1FA /* XCRemoteSwiftPackageReference "Sparkle" */ = {
@@ -5601,7 +5601,7 @@
 			repositoryURL = "https://github.com/sparkle-project/Sparkle.git";
 			requirement = {
 				kind = exactVersion;
-				version = 2.9.6;
+				version = 2.11.0;
 			};
 		};
 		75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */ = {

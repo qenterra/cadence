@@ -21,7 +21,7 @@ For a published binary, use the dependency lockfile at its release tag.
 | QenTerraFoundation, QenTerraAudioAnalysis | Exactly `1.0.2` | Hashing, text, caches, pagination, images, media clock and PCM analysis | [QenTerra/design-system](https://github.com/QenTerra/design-system) |
 | QenTerraDesignTokens, QenTerraComponents, QenTerraMediaComponents | Exactly `1.0.2` | Shared native interface and media presentation | [QenTerra/design-system](https://github.com/QenTerra/design-system) |
 | GRDB.swift | Exactly `7.11.1` | Lyrics FTS5 search and SQLite catalog-migration validation | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
-| Sparkle | Exactly `2.9.6` | Signed in-app software updates with stable and beta channels | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
+| Sparkle | Exactly `2.11.0` | Signed in-app software updates with stable and beta channels | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
 
 Design System, GRDB, and Sparkle are locked in `Package.resolved`; none introduces analytics. GRDB owns
 the rebuildable lyrics-search index and performs SQLite integrity checks and
