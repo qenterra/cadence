@@ -1526,7 +1526,7 @@ class ReleaseProvenanceScriptContractTests(unittest.TestCase):
         )
         verify = (ROOT / "scripts" / "verify.sh").read_text(encoding="utf-8")
 
-        self.assertIn("Pillow==12.3.0", requirements)
+        self.assertIn("Pillow==13.0.0", requirements.splitlines())
         self.assertIn("-m venv", setup)
         self.assertIn("requirements-dev.txt", setup)
         self.assertIn(".build/python-tools/bin/python", verify)
