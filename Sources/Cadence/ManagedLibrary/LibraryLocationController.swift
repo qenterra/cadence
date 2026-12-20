@@ -21,6 +21,7 @@ struct LibraryLocationRecord: Codable, Equatable, Sendable {
 }
 
 struct PreparedLibraryLocationActivation: Sendable {
+    fileprivate let token = UUID()
     let parentURL: URL
     let record: LibraryLocationRecord?
     let usesSecurityScope: Bool
@@ -57,10 +58,7 @@ final class UserDefaultsLibraryLocationStore: LibraryLocationStoring {
         guard let data = defaults.data(forKey: Self.key) else {
             return nil
         }
-        return try JSONDecoder().decode(
-            LibraryLocationRecord.self,
-            from: data
-        )
+        return try JSONDecoder().decode(LibraryLocationRecord.self, from: data)
     }
 
     func save(_ record: LibraryLocationRecord?) throws {
@@ -108,10 +106,7 @@ struct SecurityScopedLibraryBookmarkResolver: LibraryBookmarkResolving {
             relativeTo: nil,
             bookmarkDataIsStale: &isStale
         )
-        return ResolvedLibraryBookmark(
-            parentURL: url,
-            isStale: isStale
-        )
+        return ResolvedLibraryBookmark(parentURL: url, isStale: isStale)
     }
 
     func startAccessing(_ url: URL) -> Bool {
@@ -125,32 +120,41 @@ struct SecurityScopedLibraryBookmarkResolver: LibraryBookmarkResolving {
 
 @MainActor
 final class LibraryLocationController {
+    private struct CloudBookmarkCheck: Sendable {
+        let token = UUID()
+        let record: LibraryLocationRecord
+        let resolved: ResolvedLibraryBookmark
+    }
+
     private let store: any LibraryLocationStoring
     private let bookmarkResolver: any LibraryBookmarkResolving
+    private let trashContains: (URL) -> Bool
     private var accessedParentURL: URL?
-    private var pendingParentURL: URL?
+    private var pendingActivation: PreparedLibraryLocationActivation?
+    private var cloudBookmarkCheck: CloudBookmarkCheck?
 
     init(
         store: any LibraryLocationStoring = UserDefaultsLibraryLocationStore(),
-        bookmarkResolver: any LibraryBookmarkResolving = SecurityScopedLibraryBookmarkResolver()
+        bookmarkResolver: any LibraryBookmarkResolving = SecurityScopedLibraryBookmarkResolver(),
+        trashContains: @escaping (URL) -> Bool = LibraryTrashMembership.systemContains
     ) {
         self.store = store
         self.bookmarkResolver = bookmarkResolver
+        self.trashContains = trashContains
     }
 
-    func resolveActiveLibrary(
-        fallback: ManagedLibraryLocation
-    ) -> LibraryLocationResolution {
+    func resolveActiveLibrary(fallback: ManagedLibraryLocation) -> LibraryLocationResolution {
+        rejectCloudIdentityValidation(cloudBookmarkCheck?.token)
         let record: LibraryLocationRecord?
         do {
             record = try store.load()
         } catch {
-            return .configurationUnavailable(
-                "The saved library location settings are unreadable."
-            )
+            return .configurationUnavailable("The saved library location settings are unreadable.")
         }
         guard let record else {
-            return .available(fallback)
+            return locationIsInTrash(fallback)
+                ? .unavailable(previousParent: fallback.musicDirectory)
+                : .available(fallback)
         }
         let resolved: ResolvedLibraryBookmark
         do {
@@ -162,50 +166,110 @@ final class LibraryLocationController {
             return .unavailable(previousParent: resolved.parentURL)
         }
 
-        let location = ManagedLibraryLocation(
-            musicDirectory: resolved.parentURL
-        )
+        let resolution = inspectScopedBookmark(resolved, record: record)
+        if case let .available(location) = resolution {
+            replaceAccessedParent(with: resolved.parentURL)
+            if location.usesCloudDrive {
+                cloudBookmarkCheck = CloudBookmarkCheck(record: record, resolved: resolved)
+            }
+        } else {
+            bookmarkResolver.stopAccessing(resolved.parentURL)
+        }
+        return resolution
+    }
+
+    private func inspectScopedBookmark(
+        _ resolved: ResolvedLibraryBookmark,
+        record: LibraryLocationRecord
+    ) -> LibraryLocationResolution {
+        let location = ManagedLibraryLocation(musicDirectory: resolved.parentURL)
+        guard !locationIsInTrash(location) else {
+            return .unavailable(previousParent: resolved.parentURL)
+        }
         do {
             try location.migrateLegacyPackageIfNeeded()
         } catch {
-            releaseAccess(to: resolved.parentURL)
             return .configurationUnavailable(error.localizedDescription)
         }
-        if !location.usesCloudDrive {
-            guard let actualIdentity = try? ManagedLibraryPackage(location: location).readIdentity() else {
-                releaseAccess(to: resolved.parentURL)
-                return .unavailable(previousParent: resolved.parentURL)
-            }
-            guard actualIdentity == record.identity else {
-                releaseAccess(to: resolved.parentURL)
-                return .identityMismatch(expected: record.identity, actual: actualIdentity)
-            }
+        // A cloud placeholder has not proved its identity yet.
+        guard !location.usesCloudDrive else { return .available(location) }
+        guard let actualIdentity = try? ManagedLibraryPackage(location: location).readIdentity() else {
+            return .unavailable(previousParent: resolved.parentURL)
+        }
+        guard actualIdentity == record.identity else {
+            return .identityMismatch(expected: record.identity, actual: actualIdentity)
         }
         if resolved.isStale {
             do {
-                let bookmarkData = try bookmarkResolver.makeBookmark(
-                    for: resolved.parentURL
-                )
-                try store.save(
-                    LibraryLocationRecord(
-                        bookmarkData: bookmarkData,
-                        identity: record.identity
-                    )
-                )
+                try refreshBookmark(resolved, for: record)
             } catch {
-                releaseAccess(to: resolved.parentURL)
-                return .configurationUnavailable(
-                    "The saved library permission could not be refreshed."
-                )
+                return .configurationUnavailable("The saved library permission could not be refreshed.")
             }
         }
-        replaceAccessedParent(with: resolved.parentURL)
         return .available(location)
     }
 
-    func validateActiveIdentity(_ identity: LibraryIdentity) throws {
-        guard let expected = try activeIdentity(), expected != identity else { return }
-        throw LibraryRelocationError.invalidDestination("This folder contains a different Cadence library.")
+    /// The caller captures this token before an async identity download. A
+    /// location switch or another resolution makes the previous token inert.
+    func beginCloudIdentityValidation(at location: ManagedLibraryLocation) throws -> UUID? {
+        if let prior = cloudBookmarkCheck {
+            guard matches(prior.resolved.parentURL, location.musicDirectory) else { throw CancellationError() }
+            let check = CloudBookmarkCheck(record: prior.record, resolved: prior.resolved)
+            cloudBookmarkCheck = check
+            return check.token
+        }
+        if let accessedParentURL {
+            guard matches(accessedParentURL, location.musicDirectory) else { throw CancellationError() }
+            return nil
+        }
+        guard let record = try store.load() else { return nil }
+        let resolved = try bookmarkResolver.resolve(record.bookmarkData)
+        guard matches(resolved.parentURL, location.musicDirectory),
+              bookmarkResolver.startAccessing(resolved.parentURL) else {
+            throw ManagedLibraryError.musicDirectoryUnavailable
+        }
+        guard !locationIsInTrash(location) else {
+            bookmarkResolver.stopAccessing(resolved.parentURL)
+            throw ManagedLibraryError.musicDirectoryUnavailable
+        }
+        replaceAccessedParent(with: resolved.parentURL)
+        let check = CloudBookmarkCheck(record: record, resolved: resolved)
+        cloudBookmarkCheck = check
+        return check.token
+    }
+
+    func validateActiveIdentity(_ identity: LibraryIdentity, cloudToken: UUID? = nil) throws {
+        if let cloudToken, cloudBookmarkCheck?.token != cloudToken { throw CancellationError() }
+        do {
+            let record = try store.load()
+            if let expected = record?.identity, expected != identity {
+                throw LibraryRelocationError.invalidDestination("This folder contains a different Cadence library.")
+            }
+            guard cloudToken != nil, let check = cloudBookmarkCheck else { return }
+            guard record == check.record else { throw CancellationError() }
+            if check.resolved.isStale { try refreshBookmark(check.resolved, for: check.record) }
+            cloudBookmarkCheck = nil
+        } catch {
+            rejectCloudIdentityValidation(cloudToken)
+            throw error
+        }
+    }
+
+    func rejectCloudIdentityValidation(_ token: UUID?) {
+        guard let token, let check = cloudBookmarkCheck, check.token == token else { return }
+        cloudBookmarkCheck = nil
+        guard let accessedParentURL, matches(accessedParentURL, check.resolved.parentURL) else { return }
+        bookmarkResolver.stopAccessing(accessedParentURL)
+        self.accessedParentURL = nil
+    }
+
+    private func refreshBookmark(_ resolved: ResolvedLibraryBookmark, for record: LibraryLocationRecord) throws {
+        let data = try bookmarkResolver.makeBookmark(for: resolved.parentURL)
+        try store.save(LibraryLocationRecord(bookmarkData: data, identity: record.identity))
+    }
+
+    private func matches(_ left: URL, _ right: URL) -> Bool {
+        left.standardizedFileURL.pathComponents == right.standardizedFileURL.pathComponents
     }
 
     func activeIdentity() throws -> LibraryIdentity? {
@@ -225,6 +289,15 @@ final class LibraryLocationController {
         parentURL: URL,
         identity: LibraryIdentity
     ) throws -> PreparedLibraryLocationActivation {
+        let activation = try makeScopedActivation(parentURL: parentURL, identity: identity)
+        replacePendingActivation(with: activation)
+        return activation
+    }
+
+    private func makeScopedActivation(
+        parentURL: URL,
+        identity: LibraryIdentity
+    ) throws -> PreparedLibraryLocationActivation {
         let parentURL = parentURL.standardizedFileURL
         let bookmark = try bookmarkResolver.makeBookmark(for: parentURL)
         let scopedURL: URL
@@ -236,16 +309,13 @@ final class LibraryLocationController {
                 throw ManagedLibraryError.musicDirectoryUnavailable
             }
         }
-        if let pendingParentURL {
-            bookmarkResolver.stopAccessing(pendingParentURL)
+        guard !locationIsInTrash(ManagedLibraryLocation(musicDirectory: scopedURL)) else {
+            bookmarkResolver.stopAccessing(scopedURL)
+            throw ManagedLibraryError.musicDirectoryUnavailable
         }
-        pendingParentURL = scopedURL
         return PreparedLibraryLocationActivation(
             parentURL: scopedURL,
-            record: LibraryLocationRecord(
-                bookmarkData: bookmark,
-                identity: identity
-            ),
+            record: LibraryLocationRecord(bookmarkData: bookmark, identity: identity),
             usesSecurityScope: true
         )
     }
@@ -258,41 +328,42 @@ final class LibraryLocationController {
         identity: LibraryIdentity
     ) throws -> PreparedLibraryLocationActivation {
         guard try store.load() != nil else {
-            return PreparedLibraryLocationActivation(
+            guard !locationIsInTrash(ManagedLibraryLocation(musicDirectory: parentURL)) else {
+                throw ManagedLibraryError.musicDirectoryUnavailable
+            }
+            let activation = PreparedLibraryLocationActivation(
                 parentURL: parentURL.standardizedFileURL,
                 record: nil,
                 usesSecurityScope: false
             )
+            replacePendingActivation(with: activation)
+            return activation
         }
-        return try prepareActivation(
-            parentURL: parentURL,
-            identity: identity
-        )
+        return try prepareActivation(parentURL: parentURL, identity: identity)
     }
 
-    func prepareReconnect(
-        parentURL: URL
-    ) throws -> PreparedLibraryLocationActivation {
-        guard let expected = try store.load()?.identity else {
-            throw ManagedLibraryError.musicDirectoryUnavailable
+    func prepareReconnect(parentURL: URL) throws -> PreparedLibraryLocationActivation {
+        guard let expected = try activeIdentity() else { throw ManagedLibraryError.musicDirectoryUnavailable }
+        let activation = try makeScopedActivation(parentURL: parentURL, identity: expected)
+        do {
+            let location = ManagedLibraryLocation(musicDirectory: activation.parentURL)
+            try location.migrateLegacyPackageIfNeeded()
+            let actual = try ManagedLibraryPackage(location: location).readIdentity()
+            guard actual == expected else {
+                throw LibraryRelocationError.invalidDestination("This folder contains a different Cadence library.")
+            }
+            replacePendingActivation(with: activation)
+            return activation
+        } catch {
+            bookmarkResolver.stopAccessing(activation.parentURL)
+            throw error
         }
-        let location = ManagedLibraryLocation(musicDirectory: parentURL)
-        try location.migrateLegacyPackageIfNeeded()
-        let actual = try ManagedLibraryPackage(location: location).readIdentity()
-        guard actual == expected else {
-            throw LibraryRelocationError.invalidDestination(
-                "This folder contains a different Cadence library."
-            )
-        }
-        return try prepareActivation(
-            parentURL: parentURL,
-            identity: expected
-        )
     }
 
-    func commit(
-        _ activation: PreparedLibraryLocationActivation
-    ) throws {
+    func commit(_ activation: PreparedLibraryLocationActivation) throws {
+        guard pendingActivation?.token == activation.token else {
+            throw CancellationError()
+        }
         try store.save(activation.record)
         if activation.usesSecurityScope {
             replaceAccessedParent(with: activation.parentURL)
@@ -300,34 +371,30 @@ final class LibraryLocationController {
             bookmarkResolver.stopAccessing(accessedParentURL)
             self.accessedParentURL = nil
         }
-        pendingParentURL = nil
+        pendingActivation = nil
+        cloudBookmarkCheck = nil
     }
 
-    func cancel(
-        _ activation: PreparedLibraryLocationActivation
-    ) {
-        if activation.usesSecurityScope,
-           pendingParentURL == activation.parentURL {
-            bookmarkResolver.stopAccessing(activation.parentURL)
+    func cancel(_ activation: PreparedLibraryLocationActivation) {
+        guard pendingActivation?.token == activation.token else { return }
+        replacePendingActivation(with: nil)
+    }
+
+    private func replacePendingActivation(with activation: PreparedLibraryLocationActivation?) {
+        if let pendingActivation, pendingActivation.usesSecurityScope {
+            bookmarkResolver.stopAccessing(pendingActivation.parentURL)
         }
-        pendingParentURL = nil
+        pendingActivation = activation
     }
 
-    private func replaceAccessedParent(
-        with parentURL: URL
-    ) {
+    private func replaceAccessedParent(with parentURL: URL) {
         if let accessedParentURL {
             bookmarkResolver.stopAccessing(accessedParentURL)
         }
         accessedParentURL = parentURL
     }
 
-    private func releaseAccess(
-        to parentURL: URL
-    ) {
-        bookmarkResolver.stopAccessing(parentURL)
-        if accessedParentURL == parentURL {
-            accessedParentURL = nil
-        }
+    private func locationIsInTrash(_ location: ManagedLibraryLocation) -> Bool {
+        trashContains(location.musicDirectory) || trashContains(location.packageURL)
     }
 }

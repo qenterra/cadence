@@ -81,38 +81,33 @@ extension CadenceAppModel {
                 }
             }
             do {
-                let parent = try CloudDriveAccess.contains(selected) ? cloudLibraryFolder(in: selected) : selected
-                let location = ManagedLibraryLocation(musicDirectory: parent)
-                let package = ManagedLibraryPackage(location: location)
-                if location.usesCloudDrive {
-                    let identity = try await CloudLibraryCatalog.shared.downloadedIdentity(package)
-                    try controller.validateActiveIdentity(identity)
-                    try await CloudLibraryCatalog.shared.restoreIfMissing(package: package)
-                }
-                let activation = try controller.prepareReconnect(
-                    parentURL: parent
-                )
-                let container = try await LibraryContainerFactory.openLocal(
-                    package: package
-                )
-                let repository = LibraryRepository(modelContainer: container)
-                do {
-                    try await librarySession.switchLocation(
-                        to: location,
-                        repository: repository
-                    )
-                    try controller.commit(activation)
-                } catch {
-                    controller.cancel(activation)
-                    throw error
-                }
-                reconfigureImportPipeline(
-                    location: location,
-                    repository: repository
-                )
+                try await reconnectSelectedLibrary(selected, controller: controller)
             } catch {
                 libraryRelocationState.error = error.localizedDescription
             }
+        }
+    }
+
+    private func reconnectSelectedLibrary(_ selected: URL, controller: LibraryLocationController) async throws {
+        let parent = try CloudDriveAccess.contains(selected) ? cloudLibraryFolder(in: selected) : selected
+        let location = ManagedLibraryLocation(musicDirectory: parent)
+        let package = ManagedLibraryPackage(location: location)
+        if location.usesCloudDrive {
+            let identity = try await CloudLibraryCatalog.shared.downloadedIdentity(package)
+            // This manually selected folder has no authority over a pending startup bookmark.
+            try controller.validateActiveIdentity(identity)
+            try await CloudLibraryCatalog.shared.restoreIfMissing(package: package)
+        }
+        let activation = try controller.prepareReconnect(parentURL: parent)
+        do {
+            let container = try await LibraryContainerFactory.openLocal(package: package)
+            let repository = LibraryRepository(modelContainer: container)
+            try await librarySession.switchLocation(to: location, repository: repository)
+            try controller.commit(activation)
+            reconfigureImportPipeline(location: location, repository: repository)
+        } catch {
+            controller.cancel(activation)
+            throw error
         }
     }
 
@@ -163,19 +158,21 @@ extension CadenceAppModel {
                     controller: controller
                 )
             }
-        } catch let error as LibraryRelocationError {
-            if case let .destinationConflict(url) = error {
-                libraryRelocationState.pendingConflictParent = url.deletingLastPathComponent()
-            } else {
-                libraryRelocationState.error = error.localizedDescription
-            }
         } catch {
-            libraryRelocationState.error = error.localizedDescription
+            recordLibraryRelocationFailure(error)
         }
         libraryRelocationState.isMoving = false
         if libraryRelocationState.error == nil,
            libraryRelocationState.pendingConflictParent == nil {
             libraryRelocationState.progress = nil
+        }
+    }
+
+    private func recordLibraryRelocationFailure(_ error: any Error) {
+        if case let .destinationConflict(url)? = error as? LibraryRelocationError {
+            libraryRelocationState.pendingConflictParent = url.deletingLastPathComponent()
+        } else {
+            libraryRelocationState.error = error.localizedDescription
         }
     }
 

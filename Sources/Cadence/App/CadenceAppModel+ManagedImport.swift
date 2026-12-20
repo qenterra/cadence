@@ -129,16 +129,17 @@ extension CadenceAppModel {
     ) async throws -> LibraryRepository {
         if let location = librarySession.location {
             if location.usesCloudDrive {
-                let expected = try librarySession.locationController?.activeIdentity()
+                let controller = librarySession.locationController
+                let expected = try controller?.activeIdentity()
                 let package = importDestination.package
-                if let expected, let cached = try await importDestination.prepareCachedCloudRepository(identity: expected),
+                if let expected,
+                   let cached = try await importDestination.prepareCachedCloudRepository(identity: expected),
                    !CloudDriveAccess.live.isAvailableLocally(package.identityURL) {
                     try librarySession.requireTransitionOwnership(transition)
                     await managedRecoveryCheckpoint(.beforeAttachment)
                     return cached
                 }
-                let identity = try await CloudLibraryCatalog.shared.downloadedIdentity(package)
-                try librarySession.locationController?.validateActiveIdentity(identity)
+                try await validateCloudRecoveryIdentity(package, controller: controller, transition: transition)
             }
             try await LibraryRelocationRecovery().recover(
                 activeLocation: location
@@ -154,6 +155,23 @@ extension CadenceAppModel {
         await managedRecoveryCheckpoint(.beforeAttachment)
         try librarySession.requireTransitionOwnership(transition)
         return repository
+    }
+
+    private func validateCloudRecoveryIdentity(
+        _ package: ManagedLibraryPackage,
+        controller: LibraryLocationController?,
+        transition: LibrarySessionTransitionToken
+    ) async throws {
+        try librarySession.requireTransitionOwnership(transition)
+        let token = try controller?.beginCloudIdentityValidation(at: package.location)
+        do {
+            let identity = try await CloudLibraryCatalog.shared.downloadedIdentity(package)
+            try librarySession.requireTransitionOwnership(transition)
+            try controller?.validateActiveIdentity(identity, cloudToken: token)
+        } catch {
+            controller?.rejectCloudIdentityValidation(token)
+            throw error
+        }
     }
 
     private func recoverManagedLibraryState(
