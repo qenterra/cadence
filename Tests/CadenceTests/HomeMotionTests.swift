@@ -13,6 +13,31 @@ struct HomeMotionTests {
         #expect(!source.contains("Task.sleep"))
     }
 
+    @Test("Shelf actions exist only when their destination differs from the current viewport")
+    func shelfEdgesFollowViewport() {
+        func directions(offset: CGFloat, width: CGFloat = 330, content: CGFloat = 1044) -> HomeShelfDirections {
+            HomeShelfDirections(visibleRect: CGRect(x: offset, y: 0, width: width, height: 100), contentWidth: content)
+        }
+        for offset in [-12.0, 0, 1.5] {
+            #expect(!directions(offset: offset).canScrollBack && directions(offset: offset).canScrollForward)
+        }
+        let middle = directions(offset: 357)
+        #expect(middle.canScrollBack && middle.canScrollForward)
+        #expect(middle.preservingFocus(.leading) == .leading)
+        #expect(middle.preservingFocus(.trailing) == .trailing)
+        #expect(directions(offset: 0).preservingFocus(.leading) == .trailing)
+        #expect(directions(offset: 714).preservingFocus(.trailing) == .leading)
+        #expect(directions(offset: 0).preservingFocus(nil) == nil)
+        for offset in [712.5, 714, 735] {
+            #expect(directions(offset: offset).canScrollBack && !directions(offset: offset).canScrollForward)
+        }
+        let fits = [directions(offset: 0, content: 120), directions(offset: 0, content: 331)]
+        for inactive in fits + [directions(offset: 0, width: 0)] {
+            #expect(!inactive.canScrollBack && !inactive.canScrollForward)
+            #expect(inactive.preservingFocus(.trailing) == nil)
+        }
+    }
+
     @Test("Home hover feedback stops at the accessory instead of animating the media tile")
     func hoverIsConfinedToTheAccessory() throws {
         let source = try featureSource("Features/Home/ProductionHomeSupport.swift")

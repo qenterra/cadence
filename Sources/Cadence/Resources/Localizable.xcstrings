@@ -1569,22 +1569,22 @@
         }
       }
     },
-    "Next items" : {
+    "Scroll to End" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Следующие элементы"
+            "value" : "К концу подборки"
           }
         }
       }
     },
-    "Previous items" : {
+    "Scroll to Start" : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Предыдущие элементы"
+            "value" : "К началу подборки"
           }
         }
       }
