@@ -23,7 +23,7 @@ packages:
     exactVersion: 1.0.2
   GRDB:
     url: https://github.com/groue/GRDB.swift.git
-    exactVersion: 7.11.1
+    exactVersion: 7.12.1
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle.git
     exactVersion: 2.9.6
