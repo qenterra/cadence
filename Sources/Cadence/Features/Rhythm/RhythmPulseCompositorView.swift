@@ -200,11 +200,12 @@ final class RhythmPulseCompositorView: NSView {
         guard !state.reduceMotion else {
             return
         }
-        for particle in state.particles
-            where particleLayers[particle.id] == nil {
-            let particleLayer = makeParticleLayer(
-                particle
-            )
+        let newParticles = state.particles.filter { particleLayers[$0.id] == nil }
+        let frames = state.visualQATime == nil ? RhythmParticle.animationFrames(for: newParticles) : []
+        let frameCount = RhythmParticle.keyframeTimes.count
+        for (index, particle) in newParticles.enumerated() where particleLayers[particle.id] == nil {
+            let particleFrames = frames.isEmpty ? frames[...] : frames[index * frameCount ..< (index + 1) * frameCount]
+            let particleLayer = makeParticleLayer(particle, frames: particleFrames)
             particleLayers[particle.id] = particleLayer
             reveal(particleLayer)
         }

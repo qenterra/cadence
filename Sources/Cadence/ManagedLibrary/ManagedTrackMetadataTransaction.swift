@@ -48,6 +48,9 @@ struct ManagedTrackMetadataTransaction {
         edit: ManagedAudioMetadataEdit,
         persist: @MainActor @Sendable (ManagedMetadataRepair) async throws -> Void
     ) async throws -> ScannedAudioMetadata {
+        if package?.location.usesCloudDrive == true {
+            try await CloudDriveAccess.live.materialize(fileURL)
+        }
         let journal = try await prepareJournal(
             trackID: trackID,
             fileURL: fileURL,
@@ -66,7 +69,7 @@ struct ManagedTrackMetadataTransaction {
             let scanned = try await reader.read(url: fileURL)
             let merged = merging(edit.normalized, into: scanned)
             let sourceMetadata = if let snapshot = merged.sourceMetadata {
-                try JSONEncoder().encode(snapshot)
+                try snapshot.encodedForStorage()
             } else {
                 try JSONEncoder().encode(ManagedImportManifest.Metadata(merged))
             }

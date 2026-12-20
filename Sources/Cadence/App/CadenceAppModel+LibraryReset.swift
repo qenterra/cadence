@@ -1,9 +1,5 @@
 import Foundation
 
-typealias LibraryResetFailureCheckpoint = @MainActor @Sendable () async -> Void
-typealias LibraryResetReopenOperation = @MainActor @Sendable (
-    _ location: ManagedLibraryLocation
-) async throws -> Void
 enum LibraryResetCheckpointPhase: Sendable {
     case packagePrepared
     case packageRolledBack
@@ -22,7 +18,7 @@ extension CadenceAppModel {
         checkpoint: LibraryResetCheckpoint? = nil,
         replacementActivation: LibraryResetReplacementActivation? = nil
     ) async {
-        guard !isResettingLibrary else {
+        guard !isResettingLibrary, !isMovingLibrary, importPreviewStage != .importing else {
             return
         }
         guard
@@ -38,10 +34,12 @@ extension CadenceAppModel {
         shutdownPlayback()
         importCoordinator?.cancel()
         clearImportPipeline()
+        await linkedLibrarySources.suspend()
 
         defer {
             libraryResetRevision &+= 1
             isResettingLibrary = false
+            linkedLibrarySources.refresh()
         }
 
         do {
@@ -65,27 +63,6 @@ extension CadenceAppModel {
 
     func dismissLibraryResetNotice() {
         libraryResetNotice = nil
-    }
-
-    func handleResetPreparationFailure(
-        _ resetError: Error,
-        location: ManagedLibraryLocation,
-        failureCheckpoint: LibraryResetFailureCheckpoint? = nil,
-        reopenOperation: LibraryResetReopenOperation? = nil
-    ) async {
-        do {
-            if let reopenOperation {
-                try await reopenOperation(location)
-            } else {
-                try await reopenLibrary(at: location)
-            }
-            libraryResetNotice = resetError.localizedDescription
-        } catch {
-            if let failureCheckpoint {
-                await failureCheckpoint()
-            }
-            libraryResetNotice = error.localizedDescription
-        }
     }
 }
 
@@ -205,7 +182,7 @@ private extension CadenceAppModel {
         transition: LibrarySessionTransitionToken
     ) async throws {
         let package = ManagedLibraryPackage(location: location)
-        let container = try LibraryContainerFactory.persistentLocal(
+        let container = try await LibraryContainerFactory.openLocal(
             package: package
         )
         let repository = LibraryRepository(modelContainer: container)
@@ -264,7 +241,7 @@ private extension CadenceAppModel {
         transition: LibrarySessionTransitionToken
     ) async throws -> Bool {
         let package = ManagedLibraryPackage(location: location)
-        let container = try LibraryContainerFactory.persistentLocal(
+        let container = try await LibraryContainerFactory.openLocal(
             package: package
         )
         let repository = LibraryRepository(modelContainer: container)
@@ -293,35 +270,6 @@ private extension CadenceAppModel {
                     + "could not be moved to Trash. It remains at \(prepared.backupURL.path)."
             }
         }.value
-    }
-
-    func activateLibrary(
-        at location: ManagedLibraryLocation
-    ) async throws {
-        let package = ManagedLibraryPackage(location: location)
-        let container = try LibraryContainerFactory.persistentLocal(
-            package: package
-        )
-        let repository = LibraryRepository(modelContainer: container)
-        try await librarySession.activate(repository: repository)
-        guard librarySession.availability == .ready else {
-            let message: String = if case let .failed(failure) = librarySession.availability {
-                failure.message
-            } else {
-                "The replacement library did not become ready."
-            }
-            throw ManagedLibraryResetError.invalidPackage(message)
-        }
-        configureImportPipeline(
-            location: location,
-            repository: repository
-        )
-    }
-
-    func reopenLibrary(
-        at location: ManagedLibraryLocation
-    ) async throws {
-        try await activateLibrary(at: location)
     }
 
     func clearImportPipeline() {

@@ -8,28 +8,24 @@ protocol SystemMediaArtworkProviding: AnyObject {
 }
 
 struct SystemMediaArtworkImageSource: Sendable {
+    private static let maximumDimension: CGFloat = 2048
     let data: Data
     let boundsSize: NSSize
 
     init?(data: Data) {
-        guard
-            let source = Self.makeImageSource(from: data),
-            let image = CGImageSourceCreateImageAtIndex(source, 0, nil)
-        else {
-            return nil
-        }
+        guard let image = ArtworkImageLimits.properties(of: data) else { return nil }
         self.data = data
-        boundsSize = Self.logicalSize(
-            of: image,
-            from: source
+        let dpiWidth = Self.dotsPerInch(kCGImagePropertyDPIWidth, in: image.values)
+        let dpiHeight = Self.dotsPerInch(kCGImagePropertyDPIHeight, in: image.values)
+        boundsSize = Self.bounded(
+            NSSize(width: CGFloat(image.width) * 72 / dpiWidth, height: CGFloat(image.height) * 72 / dpiHeight)
         )
     }
 
     func image(at requestedSize: NSSize) -> NSImage? {
-        guard let source = Self.decodeImage(from: data) else {
-            return nil
-        }
         let outputSize = resolvedSize(for: requestedSize)
+        let limit = Int(max(outputSize.width, outputSize.height).rounded(.up))
+        guard let source = ArtworkImageLimits.decode(from: data, maximumPixelDimension: limit) else { return nil }
         guard outputSize != boundsSize else {
             return NSImage(cgImage: source, size: outputSize)
         }
@@ -40,10 +36,16 @@ struct SystemMediaArtworkImageSource: Sendable {
     }
 
     private func resolvedSize(for requestedSize: NSSize) -> NSSize {
-        guard requestedSize.width > 0, requestedSize.height > 0 else {
+        guard requestedSize.width.isFinite, requestedSize.height.isFinite,
+              requestedSize.width > 0, requestedSize.height > 0 else {
             return boundsSize
         }
-        return requestedSize
+        return Self.bounded(requestedSize)
+    }
+
+    private static func bounded(_ size: NSSize) -> NSSize {
+        let scale = min(1, maximumDimension / max(size.width, size.height))
+        return NSSize(width: max(1, size.width * scale), height: max(1, size.height * scale))
     }
 
     private func resizedImage(
@@ -82,72 +84,9 @@ struct SystemMediaArtworkImageSource: Sendable {
         return NSImage(cgImage: output, size: requestedSize)
     }
 
-    private static func decodeImage(from data: Data) -> CGImage? {
-        guard let source = makeImageSource(from: data) else {
-            return nil
-        }
-        return CGImageSourceCreateImageAtIndex(source, 0, nil)
-    }
-
-    private static func makeImageSource(from data: Data) -> CGImageSource? {
-        guard
-            let source = CGImageSourceCreateWithData(
-                data as CFData,
-                nil
-            ),
-            CGImageSourceGetType(source) != nil
-        else {
-            return nil
-        }
-        return source
-    }
-
-    private static func logicalSize(
-        of image: CGImage,
-        from source: CGImageSource
-    ) -> NSSize {
-        let properties = CGImageSourceCopyPropertiesAtIndex(
-            source,
-            0,
-            nil
-        ) as? [CFString: Any]
-        let pixelWidth = dimension(
-            for: kCGImagePropertyPixelWidth,
-            in: properties,
-            fallback: image.width
-        )
-        let pixelHeight = dimension(
-            for: kCGImagePropertyPixelHeight,
-            in: properties,
-            fallback: image.height
-        )
-        let dpiWidth = dimension(
-            for: kCGImagePropertyDPIWidth,
-            in: properties,
-            fallback: 72
-        )
-        let dpiHeight = dimension(
-            for: kCGImagePropertyDPIHeight,
-            in: properties,
-            fallback: 72
-        )
-        return NSSize(
-            width: pixelWidth * 72 / dpiWidth,
-            height: pixelHeight * 72 / dpiHeight
-        )
-    }
-
-    private static func dimension(
-        for key: CFString,
-        in properties: [CFString: Any]?,
-        fallback: Int
-    ) -> CGFloat {
-        guard
-            let value = properties?[key] as? NSNumber,
-            value.doubleValue > 0
-        else {
-            return CGFloat(fallback)
-        }
+    private static func dotsPerInch(_ key: CFString, in properties: [CFString: Any]) -> CGFloat {
+        guard let value = properties[key] as? NSNumber, value.doubleValue.isFinite,
+              value.doubleValue >= 1 else { return 72 }
         return CGFloat(value.doubleValue)
     }
 }
@@ -167,24 +106,21 @@ private func makeSystemMediaArtwork(
 final class SystemMediaArtworkProvider: SystemMediaArtworkProviding {
     typealias AssetLoader = @MainActor (UUID) async -> ArtworkAsset?
 
-    private struct CacheKey: Hashable {
-        let id: UUID
-        let revision: Int
-    }
-
     private let loadAsset: AssetLoader
-    private var cache: [CacheKey: MPMediaItemArtwork] = [:]
+    private let cache = NSCache<NSString, MPMediaItemArtwork>()
 
     init(loadAsset: @escaping AssetLoader) {
         self.loadAsset = loadAsset
+        cache.countLimit = 64
+        cache.totalCostLimit = 32 * 1024 * 1024
     }
 
     func artwork(for id: UUID) async -> MPMediaItemArtwork? {
         guard let asset = await loadAsset(id) else {
             return nil
         }
-        let key = CacheKey(id: id, revision: asset.revision)
-        if let cached = cache[key] {
+        let key = "\(id.uuidString)-\(asset.revision)" as NSString
+        if let cached = cache.object(forKey: key) {
             return cached
         }
 
@@ -194,8 +130,7 @@ final class SystemMediaArtworkProvider: SystemMediaArtworkProviding {
         let artwork = makeSystemMediaArtwork(
             source: source
         )
-        cache = cache.filter { $0.key.id != id }
-        cache[key] = artwork
+        cache.setObject(artwork, forKey: key, cost: asset.data.count)
         return artwork
     }
 }

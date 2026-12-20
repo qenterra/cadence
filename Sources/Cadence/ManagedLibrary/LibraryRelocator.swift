@@ -99,6 +99,9 @@ actor LibraryRelocator {
         destinationParent: URL,
         progress: @escaping @Sendable (LibraryRelocationProgress) async -> Void = { _ in }
     ) async throws -> PreparedLibraryRelocation {
+        if source.usesCloudDrive {
+            _ = try await CloudLibraryCatalog.shared.downloadedIdentity(ManagedLibraryPackage(location: source))
+        }
         let context = try makeContext(
             source: source,
             destinationParent: destinationParent
@@ -128,10 +131,10 @@ actor LibraryRelocator {
         manifest: inout LibraryRelocationManifest,
         progress: @escaping @Sendable (LibraryRelocationProgress) async -> Void
     ) async throws -> PreparedLibraryRelocation {
-        let sourceFiles = try regularFiles(in: context.sourcePackage.packageURL)
+        let sourceFiles = try regularFiles(in: context.sourcePackage)
         manifest.files = try await describe(
             sourceFiles,
-            root: context.sourcePackage.packageURL
+            package: context.sourcePackage
         )
         manifest.phase = .copying
         try persist(manifest, at: context.manifestURLs)
@@ -151,6 +154,22 @@ actor LibraryRelocator {
         await progress(.init(phase: .finalized, completedCount: 0, totalCount: 0))
 
         let repository = try validatedRepository(package: context.destinationPackage)
+        if source.usesCloudDrive || context.destination.usesCloudDrive {
+            let copiedPaths = Set(manifest.files.map(\.relativePath))
+            if let missing = try await repository.relocationAssetPaths().first(where: { !copiedPaths.contains($0) }) {
+                throw LibraryRelocationError.verificationFailed(missing)
+            }
+        }
+        if context.destination.usesCloudDrive {
+            let urls = try manifest.files.map {
+                try context.destination.resolve(relativePath: $0.relativePath)
+            }
+            try await CloudDriveAccess.live.waitForUploads(urls) { completed, total in
+                await progress(.init(phase: .uploading, completedCount: completed, totalCount: total))
+            }
+            await progress(.init(phase: .uploading, completedCount: 0, totalCount: 0))
+            try await CloudLibraryCatalog.shared.publishAndWait(context.destinationPackage)
+        }
         manifest.phase = .destinationValidated
         try persist(manifest, at: context.finalizedManifestURLs)
         await progress(.init(phase: .destinationValidated, completedCount: 0, totalCount: 0))
@@ -178,7 +197,7 @@ actor LibraryRelocator {
         guard fileManager.fileExists(atPath: sourcePackage.packageURL.path) else {
             throw LibraryRelocationError.sourceUnavailable(sourcePackage.packageURL)
         }
-        guard !fileManager.fileExists(atPath: destinationPackage.packageURL.path) else {
+        guard !CloudDriveAccess.exists(destinationPackage.packageURL) else {
             throw LibraryRelocationError.destinationConflict(destinationPackage.packageURL)
         }
         try fileManager.createDirectory(at: destinationParent, withIntermediateDirectories: true)
@@ -218,16 +237,45 @@ actor LibraryRelocator {
         stagingURL: URL,
         progress: @escaping @Sendable (LibraryRelocationProgress) async -> Void
     ) async throws {
-        for (index, file) in files.enumerated() {
+        for start in stride(from: 0, to: files.count, by: 256) {
             try Task.checkCancellation()
-            let copiedURL = stagingURL.appending(path: file.relativePath)
-            let digest = try await hasher.sha256(of: copiedURL)
-            guard digest == file.sha256 else {
-                throw LibraryRelocationError.verificationFailed(file.relativePath)
+            let end = min(start + 256, files.count)
+            let batch = files[start ..< end]
+            try verifyFileSizes(batch, stagingURL: stagingURL)
+            for (offset, file) in batch.enumerated() {
+                try Task.checkCancellation()
+                let copiedURL = stagingURL.appending(path: file.relativePath)
+                let digest = try await hasher.sha256(of: copiedURL)
+                guard digest == file.sha256 else {
+                    throw LibraryRelocationError.verificationFailed(file.relativePath)
+                }
+                await progress(
+                    .init(phase: .verifying, completedCount: start + offset + 1, totalCount: files.count)
+                )
             }
-            await progress(
-                .init(phase: .verifying, completedCount: index + 1, totalCount: files.count)
+        }
+    }
+
+    private func verifyFileSizes(
+        _ files: ArraySlice<RelocationFile>,
+        stagingURL: URL
+    ) throws {
+        var paths: [UInt8] = []
+        let entries = files.map { file in
+            let start = paths.count
+            paths.append(contentsOf: file.relativePath.utf8)
+            return CadenceRelocationFile(
+                start: start,
+                length: paths.count - start,
+                byte_count: UInt64(max(file.byteCount, 0))
             )
+        }
+        let failed = stagingURL.withUnsafeFileSystemRepresentation { root in
+            guard let root else { return 0 }
+            return cadence_verify_relocation_sizes(root, paths, paths.count, entries, entries.count)
+        }
+        if failed < files.count {
+            throw LibraryRelocationError.verificationFailed(files[files.startIndex + failed].relativePath)
         }
     }
 
@@ -304,37 +352,49 @@ actor LibraryRelocator {
 
 private extension LibraryRelocator {
     func regularFiles(
-        in root: URL
+        in package: ManagedLibraryPackage
     ) throws -> [URL] {
+        let root = package.packageURL
         let derivedSearchPath = root
             .appending(path: "Metadata/Search.sqlite")
             .standardizedFileURL.path
+        let archive = CloudLibraryCatalog.archiveURL(package)
+        let isCloud = package.location.usesCloudDrive
         guard let enumerator = fileManager.enumerator(
             at: root,
             includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles, .skipsPackageDescendants]
+            options: isCloud ? [.skipsPackageDescendants] : [.skipsHiddenFiles, .skipsPackageDescendants]
         ) else {
             return []
         }
-        return try enumerator.compactMap { element in
-            guard let url = element as? URL else { return nil }
-            guard !url.standardizedFileURL.path.hasPrefix(derivedSearchPath) else {
+        let files = try enumerator.compactMap { element -> URL? in
+            guard var url = element as? URL else { return nil }
+            let filename = url.lastPathComponent
+            if isCloud, filename.hasPrefix("."), filename.hasSuffix(".icloud") {
+                url = url.deletingLastPathComponent().appending(path: String(filename.dropFirst().dropLast(7)))
+                if url != archive, !url.path.hasPrefix(derivedSearchPath) { return url }
+            }
+            guard url != archive, !url.standardizedFileURL.path.hasPrefix(derivedSearchPath),
+                  !url.pathComponents.dropFirst(root.pathComponents.count).contains(where: { $0.hasPrefix(".") }) else {
                 return nil
             }
-            return try url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile == true
-                ? url
-                : nil
-        }.sorted { $0.path < $1.path }
+            let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isUbiquitousItemKey, .isDirectoryKey])
+            return values.isRegularFile == true || (isCloud && values.isUbiquitousItem == true && values.isDirectory != true)
+                ? url : nil
+        }
+        return Set(files).sorted { $0.path < $1.path }
     }
 
     func describe(
         _ files: [URL],
-        root: URL
+        package: ManagedLibraryPackage
     ) async throws -> [RelocationFile] {
         var result: [RelocationFile] = []
-        let rootComponents = root.resolvingSymlinksInPath().pathComponents
+        let rootComponents = package.packageURL.resolvingSymlinksInPath().pathComponents
+        let isCloud = package.location.usesCloudDrive
         for file in files {
             try Task.checkCancellation()
+            if isCloud { try await CloudDriveAccess.live.materialize(file) }
             let values = try file.resourceValues(forKeys: [.fileSizeKey])
             let fileComponents = file.resolvingSymlinksInPath().pathComponents
             guard fileComponents.starts(with: rootComponents) else {

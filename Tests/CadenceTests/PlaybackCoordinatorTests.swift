@@ -8,6 +8,17 @@ import Testing
 
 @MainActor
 struct PlaybackCoordinatorTests {
+    @Test("An early bass window samples relative to the seek position")
+    func bassPreviewUsesAbsolutePlaybackTime() {
+        let envelope = PlaybackBassEnvelope(samplesPerSecond: 2, levels: [0, 0.3, 0.8])
+        let preview = PlaybackBassPreview(startTime: 74, envelope: envelope)
+        #expect(!preview.covers(73.9))
+        #expect(preview.covers(74.5))
+        #expect(preview.level(at: 74.5) == 0.3)
+        #expect(preview.level(at: 75) == 0.8)
+        #expect(!preview.covers(75.1))
+    }
+
     @Test("Artwork metadata refreshes without resolving or restarting audio")
     func artworkMetadataRefreshDoesNotRestartAudio() async {
         let first = playbackTestTrack(
@@ -341,7 +352,9 @@ struct PlaybackCoordinatorTests {
             ) == true
         )
     }
+}
 
+extension PlaybackCoordinatorTests {
     @Test("A silent PCM start is rescheduled once before Playing")
     func silentPCMStartRetriesOnce() async {
         let track = playbackTestTrack(id: UUID(), title: "Retry")

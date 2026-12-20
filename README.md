@@ -77,7 +77,7 @@ synthetic; the capture process cannot open the developer's music library.
 ### Managed local library
 
 - Import individual audio files, folders, or Finder drops.
-- Review duplicates before Cadence copies anything.
+- Review possible duplicates by metadata or acoustic fingerprint before importing.
 - Preserve original files and store managed media under stable track IDs.
 - Link a same-folder `.lrc` file when its normalized basename matches the audio
   file.
@@ -87,11 +87,11 @@ synthetic; the capture process cannot open the developer's music library.
 
 ### Native playback
 
-- Open registered AAC, AIFF, FLAC, M4A, MP3, and WAV files from Finder in a
-  temporary queue without importing or scanning nearby folders.
+- Open AAC, AIFF, FLAC, M4A, MP3, Ogg Vorbis, Ogg Opus, WAV, and supported
+  WavPack files from Finder in a temporary queue.
 - Choose **Add to Library…** to send only the current external file through the
   normal scan and duplicate-review flow.
-- Play supported lossless stereo through an `AVAudioEngine` PCM path.
+- Play supported mono and stereo audio through an `AVAudioEngine` PCM path.
 - Use an `AVPlayer`-backed path for AirPlay, multichannel or Dolby Atmos audio,
   and compatible formats that do not use the PCM path.
 - Control playback from the app, media keys, Control Center, queue, and Now
@@ -99,9 +99,11 @@ synthetic; the capture process cannot open the developer's music library.
 - Play, pause, seek, skip, adjust volume, shuffle only the upcoming items, and
   cycle repeat off, repeat all, or repeat one.
 - Reorder or remove upcoming items without rewriting playback history.
-- Inspect the source format, sample rate, channel count, selected backend, and
-  output route.
-- Optionally apply Track ReplayGain when a file provides it. Crossfade is
+- Inspect the source format, output route, waveform, integrated loudness, and true peak.
+- Adjust the ten-band equalizer in Settings > Playback or choose headphone
+  correction with built-in AutoEq presets and Equalizer APO preset import.
+  Both modes apply to PCM playback.
+- Optionally normalize volume using ReplayGain or measured loudness. Crossfade is
   limited to compatible tracks during normal queue advancement. With crossfade
   off, compatible PCM tracks with matching sample rate and channel count can
   transition gaplessly.
@@ -144,7 +146,7 @@ developer identity. Install the release from the DMG or ZIP linked above.
 
 - Apple silicon Mac with macOS 26 or later.
 - For source builds: Xcode 27 or later with a compatible macOS SDK, Homebrew,
-  and Git.
+  Git, and Rust 1.97.1 or later (installed by `brew bundle`).
 
 ### Build from source
 
@@ -168,10 +170,9 @@ environment is required for deterministic DMG image validation:
 bash scripts/verify.sh
 ```
 
-GitHub Actions regenerates the project and runs SwiftFormat and SwiftLint.
-The hosted macOS runner currently provides Xcode 26.6, so the complete build
-and test gate must be run locally with Xcode 27 until GitHub adds a compatible
-toolchain.
+GitHub Actions runs lint and release contract checks alongside a separate
+native build and test job on the Xcode 27 runner. Run the complete local gate
+before preparing a release.
 
 `project.yml` is the source of truth for Xcode configuration. Regenerate the
 committed `Cadence.xcodeproj` after changing targets, files, entitlements, or
@@ -180,16 +181,35 @@ build settings.
 ## Privacy and security
 
 Cadence does not contain analytics, ads, tracking, or an account system. It
-does not send your local library or listening activity to QenTerra and does not
-synchronize the managed library through iCloud. External project links open
-only when you select one in Settings. Sparkle contacts the published Cadence
-update feed when automatic checks are enabled.
+keeps your local library and listening activity private from QenTerra.
+External project links open when you select one in Settings. Sparkle contacts
+the published Cadence update feed when automatic checks are enabled.
 
-The selected Cadence folder contains managed audio, artwork, lyrics, Trash,
-and recovery records. Its SwiftData catalog and derived search index remain in
-the sandboxed Application Support directory, keyed by the folder's stable
-library identity. Moving the folder therefore does not move a live SQLite
-database onto a removable disk or file-provider volume.
+In **Settings → Library → Library Storage**, choose **On This Mac** or
+**iCloud Drive**. Choose iCloud Drive to create the **Cadence Library** folder,
+or select that folder again to reconnect a previous library. Cadence waits for
+iCloud Drive to confirm an import before it reports completion. A pending
+transfer can be resumed in Library settings.
+
+iCloud Drive downloads music when you play it. Choose **Keep on This Mac**
+from a track, album, or playlist menu to download verified offline copies.
+The library folder holds managed audio, artwork, lyrics, Trash, and recovery
+records. The live catalog and search index use Application Support. In iCloud
+mode, a versioned catalog snapshot preserves playlists and library metadata
+for recovery. Cadence detects conflicting snapshots and preserves the local
+catalog. The current workflow uses one Mac for library edits.
+
+**Settings → Library Activity** shows the last catalog check, indexed files,
+uploads, local and offline availability, and devices that have opened the
+library. It offers file recovery, full library backups, and catalog conflict
+resolution with copies of both catalogs retained in Application Support.
+Connected folders stay in place and are checked for changes while Cadence is
+open. Use **Restore Backup** to open a separate copy of a backup.
+
+Cadence limits its temporary iCloud playback copies by size and by 7-, 14-,
+or 30-day retention. Files pinned for offline playback use separate storage.
+macOS controls its iCloud Drive cache. Playlist menus support M3U/M3U8
+exchange, and playback settings include a sleep timer.
 
 - [Privacy](PRIVACY.md)
 - [Terms of Use](TERMS_OF_USE.md)
@@ -253,8 +273,6 @@ the [GitHub Wiki](https://github.com/QenTerra/cadence/wiki) for more detail.
 - The 1.0.3 download is ad-hoc signed and not notarized; first launch may
   require the app-specific Gatekeeper exception described above.
 - Intel and universal binaries are not included in `1.0.3`.
-- The complete Xcode 27 build and test gate remains local while the hosted
-  GitHub runner provides an older toolchain.
 - Output-device behavior, long playback, VoiceOver, spatial audio, and large
   real libraries remain hardware or manual release gates.
 

@@ -383,6 +383,58 @@
       }
     },
     {
+      "path": "Features/Library/CloudOfflineMenuItem.swift",
+      "symbol": "CloudOfflineMenuItem",
+      "kind": "View",
+      "line": 3,
+      "classification": "product-shell",
+      "resolution": "cadence-owned",
+      "ownershipReason": "CloudOfflineMenuItem presents Cadence's download and removal actions for offline library items.",
+      "sharedTarget": null,
+      "remainingCadenceSymbol": "Cadence.CloudOfflineMenuItem",
+      "consumers": [],
+      "dependencies": {
+        "data": [
+          {
+            "symbol": "library",
+            "role": "data"
+          },
+          {
+            "symbol": "selection",
+            "role": "data"
+          }
+        ],
+        "actions": []
+      },
+      "states": {
+        "appearance": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "motion": [
+          "static"
+        ],
+        "accessibility": [
+          "native-semantics",
+          "keyboard-focus"
+        ],
+        "interaction": [
+          "default",
+          "hover",
+          "pressed"
+        ]
+      },
+      "wave": "wave-7-product",
+      "evidence": {
+        "status": "verified",
+        "detail": "CloudLibraryStorageTests exercises the transfer gates used by the offline download workflow.",
+        "references": [
+          "Tests/CadenceTests/CloudLibraryStorageTests.swift"
+        ]
+      }
+    },
+    {
       "path": "Features/Library/TrackMetadataEditorSheet.swift",
       "symbol": "TrackMetadataEditorSheet",
       "kind": "View",
@@ -1332,7 +1384,7 @@
       "path": "Components/FavoriteButton.swift",
       "symbol": "FavoriteButton",
       "kind": "View",
-      "line": 73,
+      "line": 69,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "FavoriteButton composes Cadence-owned action, controlSize, interactionContext, isFavorite, isRevealed, itemID, itemName into a product route or feature surface; shared primitives remain package-owned.",
@@ -1405,7 +1457,7 @@
       "path": "Components/FavoriteButton.swift",
       "symbol": "FavoriteContextMenuItem",
       "kind": "View",
-      "line": 154,
+      "line": 150,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "FavoriteContextMenuItem centralizes Cadence-owned favorite menu copy and icon semantics for catalog context menus.",
@@ -2643,7 +2695,7 @@
       "path": "Features/Home/ProductionHomeSupport.swift",
       "symbol": "HomeCompactGrid",
       "kind": "View",
-      "line": 252,
+      "line": 219,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "HomeCompactGrid composes Cadence-owned catalogCardSize, content into a product route or feature surface; shared primitives remain package-owned.",
@@ -2696,7 +2748,7 @@
       "path": "Features/Home/ProductionHomeSupport.swift",
       "symbol": "HomeDestinationTile",
       "kind": "View",
-      "line": 171,
+      "line": 138,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "HomeDestinationTile composes Cadence-owned action, activationTarget, artworkID, model, placeholder, subtitle, title into a product route or feature surface; shared primitives remain package-owned.",
@@ -2770,7 +2822,7 @@
       "path": "Features/Home/ProductionHomeSupport.swift",
       "symbol": "HomeMediaTile",
       "kind": "View",
-      "line": 197,
+      "line": 164,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "HomeMediaTile composes Cadence-owned accessibilityLabel, accessorySymbol, action, activationTarget, artworkID, model, placeholder, subtitle, title into a product route or feature surface; shared primitives remain package-owned.",
@@ -2849,7 +2901,7 @@
       "path": "Features/Home/ProductionHomeSupport.swift",
       "symbol": "HomeShelf",
       "kind": "View",
-      "line": 84,
+      "line": 51,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "HomeShelf composes Cadence-owned action, actionTitle, content, subtitle, title into a product route or feature surface; shared primitives remain package-owned.",
@@ -2915,7 +2967,7 @@
       "path": "Features/Home/ProductionHomeSupport.swift",
       "symbol": "HomeTrackGrid",
       "kind": "View",
-      "line": 117,
+      "line": 84,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "HomeTrackGrid composes Cadence-owned catalogCardSize, model, queueSource, tracks into a product route or feature surface; shared primitives remain package-owned.",
@@ -2976,7 +3028,7 @@
       "path": "Features/Home/ProductionHomeSupport.swift",
       "symbol": "HomeTrackTile",
       "kind": "View",
-      "line": 143,
+      "line": 110,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "HomeTrackTile composes Cadence-owned model, model.playProductionTrack, queue, queueSource, track into a product route or feature surface; shared primitives remain package-owned.",
@@ -4469,7 +4521,7 @@
       "path": "Features/Library/TrackTableCore.swift",
       "symbol": "TrackTableCore",
       "kind": "NSViewRepresentable",
-      "line": 781,
+      "line": 800,
       "classification": "cadence-adapter",
       "resolution": "cadence-owned",
       "ownershipReason": "TrackTableCore maps Cadence-owned columns, context, currentTrackID, density, isCurrentTrackPlaying, model, onReachEnd, playlistID, queueSource, refreshAction, renderer, reorderAction, scrollOwnership, selection, showsArtwork, snapshot, textSize, virtualWindow, widths, workProbe into NativeMediaTableView; the package retains reusable presentation.",
@@ -5277,7 +5329,7 @@
       "line": 4,
       "classification": "cadence-adapter",
       "resolution": "cadence-owned",
-      "ownershipReason": "AudioDetailsPopover maps Cadence-owned presentation into AudioDetailsView; the package retains reusable presentation.",
+      "ownershipReason": "AudioDetailsPopover maps Cadence-owned analysis and presentation into AudioDetailsView; the package retains reusable presentation.",
       "sharedTarget": {
         "componentID": "audio-details-view",
         "deliveryProduct": "QenTerraMediaComponents",
@@ -5287,6 +5339,10 @@
       "consumers": [],
       "dependencies": {
         "data": [
+          {
+            "symbol": "analysis",
+            "role": "data"
+          },
           {
             "symbol": "presentation",
             "role": "data"
@@ -5484,7 +5540,7 @@
       "path": "Features/NowPlaying/ProductionLyricsPanel.swift",
       "symbol": "PlaybackLyricActiveLineObserver",
       "kind": "View",
-      "line": 235,
+      "line": 232,
       "classification": "product-only-behaviour",
       "resolution": "cadence-owned",
       "ownershipReason": "PlaybackLyricActiveLineObserver retains Cadence-owned acceptedDocumentGeneration, activeLineID, document, model, scenePhase, trackID and framework lifecycle or input handling; it does not define a reusable package surface.",
@@ -5552,7 +5608,7 @@
       "path": "Features/NowPlaying/ProductionLyricsPanel.swift",
       "symbol": "ProductionLyricLineLabel",
       "kind": "View",
-      "line": 347,
+      "line": 346,
       "classification": "cadence-adapter",
       "resolution": "cadence-owned",
       "ownershipReason": "ProductionLyricLineLabel maps Cadence-owned alignment, isActive, isSynchronized, lineLimit, lyricsTextSizeRaw, text into LyricLineLabel; the package retains reusable presentation.",
@@ -6409,7 +6465,7 @@
       "path": "Features/Rhythm/CadenceModeView.swift",
       "symbol": "CadenceModeLayerModifier",
       "kind": "ViewModifier",
-      "line": 400,
+      "line": 398,
       "classification": "product-only-behaviour",
       "resolution": "cadence-owned",
       "ownershipReason": "CadenceModeLayerModifier retains Cadence-owned content, opacity, scale and framework lifecycle or input handling; it does not define a reusable package surface.",
@@ -6463,7 +6519,7 @@
       "path": "Features/Rhythm/CadenceModeView.swift",
       "symbol": "CadenceModeLyricStack",
       "kind": "View",
-      "line": 411,
+      "line": 409,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "CadenceModeLyricStack composes Cadence-owned activeLineID, document, freezesAnimatedContent, seek, slotHeight, systemReduceMotion, visualQAReduceMotionOverride into a product route or feature surface; shared primitives remain package-owned.",
@@ -6966,6 +7022,74 @@
       }
     },
     {
+      "path": "Features/Settings/LibraryActivitySettingsView.swift",
+      "symbol": "LibraryActivitySettingsView",
+      "kind": "View",
+      "line": 3,
+      "classification": "product-shell",
+      "resolution": "cadence-owned",
+      "ownershipReason": "LibraryActivitySettingsView presents Cadence library availability, synchronization, linked folders, and cache preferences.",
+      "sharedTarget": null,
+      "remainingCadenceSymbol": "Cadence.LibraryActivitySettingsView",
+      "consumers": [],
+      "dependencies": {
+        "data": [
+          {
+            "symbol": "cacheLimit",
+            "role": "data"
+          },
+          {
+            "symbol": "cacheRetention",
+            "role": "data"
+          },
+          {
+            "symbol": "model",
+            "role": "data"
+          }
+        ],
+        "actions": [
+          {
+            "symbol": "model.chooseLinkedFolder",
+            "role": "actions"
+          },
+          {
+            "symbol": "model.exportLibraryBackup",
+            "role": "actions"
+          },
+          {
+            "symbol": "model.pausePendingCloudImport",
+            "role": "actions"
+          }
+        ]
+      },
+      "states": {
+        "appearance": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "motion": [
+          "static"
+        ],
+        "accessibility": [
+          "native-semantics",
+          "keyboard-focus"
+        ],
+        "interaction": [
+          "default"
+        ]
+      },
+      "wave": "wave-7-product",
+      "evidence": {
+        "status": "verified",
+        "detail": "SettingsPresentationTests covers the activity tab and LibraryActivityTests covers the transfer controls' backing deadline and linked paths.",
+        "references": [
+          "Tests/CadenceTests/SettingsPresentationTests.swift",
+          "Tests/CadenceTests/LibraryActivityTests.swift"
+        ]
+      }
+    },
+    {
       "path": "Features/Settings/ManagedLibrarySettingsCard.swift",
       "symbol": "ManagedLibrarySettingsCard",
       "kind": "View",
@@ -7090,7 +7214,7 @@
       "path": "Features/Settings/ProductionSettingsView.swift",
       "symbol": "ProductionSettingsView",
       "kind": "View",
-      "line": 52,
+      "line": 55,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "ProductionSettingsView composes Cadence-owned appearanceRawValue, catalogCardSizeRawValue, hiddenHomeSectionsRawValue, hiddenNavigationRawValue, homeSectionOrderRawValue, interfaceTextSizeRawValue, model, model.chooseAnotherLibraryLocation, model.dismissLibraryRelocationError, model.openConflictingLibrary, navigationOrderRawValue, notificationController, openDestination, startupPageRawValue, tab, updateController into a product route or feature surface; shared primitives remain package-owned.",
@@ -7201,7 +7325,7 @@
       "path": "Features/Settings/ProductionSettingsView.swift",
       "symbol": "SettingsCard",
       "kind": "View",
-      "line": 368,
+      "line": 375,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "SettingsCard composes Cadence-owned content, symbol, title into a product route or feature surface; shared primitives remain package-owned.",
@@ -7342,6 +7466,78 @@
         "detail": "SettingsDataCard is exercised by the focused family contract in SettingsPresentationTests.swift.",
         "references": [
           "Tests/CadenceTests/SettingsPresentationTests.swift"
+        ]
+      }
+    },
+    {
+      "path": "Features/Settings/SettingsEqualizerView.swift",
+      "symbol": "SettingsEqualizerView",
+      "kind": "View",
+      "line": 4,
+      "classification": "product-shell",
+      "resolution": "cadence-owned",
+      "ownershipReason": "SettingsEqualizerView binds playback mode, manual gains, and headphone presets to Cadence audio preferences while composing shared presentation primitives.",
+      "sharedTarget": null,
+      "remainingCadenceSymbol": "Cadence.SettingsEqualizerView",
+      "consumers": [],
+      "dependencies": {
+        "data": [
+          {
+            "symbol": "extraHeadroom",
+            "role": "data"
+          },
+          {
+            "symbol": "importedPresets",
+            "role": "data"
+          },
+          {
+            "symbol": "isBypassed",
+            "role": "data"
+          },
+          {
+            "symbol": "manualSettings",
+            "role": "data"
+          },
+          {
+            "symbol": "presetID",
+            "role": "data"
+          },
+          {
+            "symbol": "storedMode",
+            "role": "data"
+          }
+        ],
+        "actions": [
+          {
+            "symbol": "didChange",
+            "role": "actions"
+          }
+        ]
+      },
+      "states": {
+        "appearance": [
+          "system",
+          "light",
+          "dark"
+        ],
+        "motion": [
+          "static"
+        ],
+        "accessibility": [
+          "native-semantics",
+          "keyboard-focus"
+        ],
+        "interaction": [
+          "default"
+        ]
+      },
+      "wave": "wave-7-product",
+      "evidence": {
+        "status": "verified",
+        "detail": "Playback customization tests cover mode switching, manual bands, and preset persistence.",
+        "references": [
+          "Tests/CadenceTests/PlaybackCustomizationTests.swift",
+          "Tests/CadenceTests/PCMPlaybackBackendTests.swift"
         ]
       }
     },
@@ -8113,7 +8309,7 @@
       "path": "Features/Shell/CadenceRootView+Bindings.swift",
       "symbol": "CadenceSearchModifier",
       "kind": "ViewModifier",
-      "line": 127,
+      "line": 125,
       "classification": "product-shell",
       "resolution": "cadence-owned",
       "ownershipReason": "CadenceSearchModifier composes Cadence-owned content, isEnabled, isPresented, prompt, text into a product route or feature surface; shared primitives remain package-owned.",

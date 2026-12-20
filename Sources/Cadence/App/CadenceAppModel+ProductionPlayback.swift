@@ -30,6 +30,10 @@ extension CadenceAppModel {
         let source: PlaybackQueueSource = requestedSource
             ?? track.albumID.map { .album($0) }
             ?? .adHoc
+        let request = UUID()
+        productionPlaybackRequestID = request
+        let store = librarySession.store
+        let context = store.captureLibraryContext()
         endExternalAudioSession()
         Task {
             let trackIDs: [UUID]
@@ -40,13 +44,18 @@ extension CadenceAppModel {
                 case .favorites:
                     trackIDs = try await librarySession.store
                         .orderedFavoriteTrackIDs()
+                case let .playlist(id) where librarySession.store.selectedPlaylistWindow != nil:
+                    trackIDs = try await librarySession.store.orderedPlaylistTrackIDs(id)
                 default:
                     trackIDs = queueTrackIDs
                 }
             } catch {
-                libraryOperationError = error.localizedDescription
+                if productionPlaybackRequestID == request, store.isCurrentLibraryContext(context) {
+                    libraryOperationError = error.localizedDescription
+                }
                 return
             }
+            guard productionPlaybackRequestID == request, store.isCurrentLibraryContext(context) else { return }
             let didStart = await playbackCoordinator.startQueue(
                 source: source,
                 trackIDs: trackIDs,
@@ -55,6 +64,29 @@ extension CadenceAppModel {
             )
             if didStart, let time, time > 0 {
                 await playbackCoordinator.seek(to: time)
+            }
+        }
+    }
+
+    func playProductionPlaylist(_ id: UUID, shuffled: Bool) {
+        guard let playbackCoordinator else { return }
+        let request = UUID()
+        productionPlaybackRequestID = request
+        let store = librarySession.store
+        let context = store.captureLibraryContext()
+        endExternalAudioSession()
+        Task {
+            do {
+                let trackIDs = try await store.orderedPlaylistTrackIDs(id)
+                guard productionPlaybackRequestID == request, store.isCurrentLibraryContext(context),
+                      let first = shuffled ? trackIDs.randomElement() : trackIDs.first else { return }
+                _ = await playbackCoordinator.startQueue(
+                    source: .playlist(id), trackIDs: trackIDs, startingAt: first, isShuffled: shuffled
+                )
+            } catch {
+                if productionPlaybackRequestID == request, store.isCurrentLibraryContext(context) {
+                    libraryOperationError = error.localizedDescription
+                }
             }
         }
     }
@@ -248,15 +280,26 @@ extension CadenceAppModel {
         playbackCoordinator?.refreshPreferences()
     }
 
+    func refreshEqualizer() {
+        playbackCoordinator?.refreshEqualizer()
+    }
+
+    var isEqualizerBypassedByPlayback: Bool {
+        playbackCoordinator?.state.activeBackend == .native
+    }
+
     func restorePlaybackSessionIfNeeded() async {
-        guard let playbackCoordinator,
-              let trackIDs = try? await librarySession.store.allTrackIDs()
-        else {
-            return
-        }
-        _ = await playbackCoordinator.restorePersistedSession(
-            validTrackIDs: Set(trackIDs)
-        )
+        let store = librarySession.store
+        let context = store.captureLibraryContext()
+        guard let playbackCoordinator, !isCurrentPlaybackExternal,
+              playbackCoordinator.state.queue?.currentTrackID == nil,
+              let repository = try? store.requireRepository(),
+              let snapshot = playbackCoordinator.playbackSessionStore.load() else { return }
+        let requested = snapshot.orderedTrackIDs + snapshot.canonicalTrackIDs
+        guard let valid = try? await repository.existingTrackIDs(in: requested),
+              store.isCurrentLibraryContext(context), !isCurrentPlaybackExternal,
+              playbackCoordinator.state.queue?.currentTrackID == nil else { return }
+        _ = await playbackCoordinator.restorePersistedSession(validTrackIDs: valid, snapshot: snapshot)
     }
 
     var playbackOutputRoute: AudioRouteSnapshot {

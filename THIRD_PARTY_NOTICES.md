@@ -20,6 +20,21 @@ The published `1.0.0` downloads predate the bundled-license correction and do
 not contain these files; correct this in the next release instead of silently
 replacing an existing release asset.
 
+## Headphone equalizer presets
+
+The AKG K371, Sennheiser HD 600, Sennheiser HD 650, and Sony WH-1000XM4
+parametric profiles come from [AutoEq](https://github.com/jaakkopasanen/AutoEq),
+calculated using oratory1990 measurements. The AutoEq MIT license is bundled as
+`Sources/Cadence/Resources/ThirdPartyLicenses/AutoEq.txt`.
+
+## Rust audio processing
+
+Cadence uses Symphonia and symphonia-opus for Ogg Vorbis and Opus decoding,
+Wavicle for mono and stereo lossless WavPack, Lofty for audio tags and cover art,
+ebur128 for loudness and true peak, and rusty-chromaprint for acoustic fingerprints.
+The bundled `Sources/Cadence/Resources/ThirdPartyLicenses/RustAudio.txt` lists
+the pinned releases, corresponding source downloads, and license notices.
+
 ## Apple frameworks
 
 Cadence links frameworks supplied by Xcode and macOS, including SwiftUI,

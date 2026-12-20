@@ -2,6 +2,10 @@ import Foundation
 import QenTerraFoundation
 import SwiftData
 
+enum CatalogSaveContext {
+    @TaskLocal static var changesOnlyListeningHistory = false
+}
+
 enum CatalogRenameError: Error, Equatable, LocalizedError, Sendable {
     case emptyName
     case itemUnavailable
@@ -42,8 +46,11 @@ extension LibraryRepository {
         guard let track = try trackRecord(id: trackID) else {
             return nil
         }
+        let historyOnly = !modelContext.hasChanges
         track.lastPlayedAt = date
-        try modelContext.save()
+        try CatalogSaveContext.$changesOnlyListeningHistory.withValue(historyOnly) {
+            try modelContext.save()
+        }
         return try trackProjection(track)
     }
 
@@ -270,6 +277,20 @@ extension LibraryRepository {
             tagCursor: tags.nextCursor
         )
     }
+
+    func trackRecord(id: UUID) throws -> TrackRecord? {
+        let predicate = #Predicate<TrackRecord> { $0.id == id }
+        var descriptor = FetchDescriptor(predicate: predicate)
+        descriptor.fetchLimit = 1
+        return try modelContext.fetch(descriptor).first
+    }
+
+    func albumRecord(id: UUID) throws -> AlbumRecord? {
+        let predicate = #Predicate<AlbumRecord> { $0.id == id }
+        var descriptor = FetchDescriptor(predicate: predicate)
+        descriptor.fetchLimit = 1
+        return try modelContext.fetch(descriptor).first
+    }
 }
 
 private extension LibraryRepository {
@@ -300,20 +321,6 @@ private extension LibraryRepository {
             return FetchDescriptor(predicate: predicate, sortBy: sort)
         }
         return FetchDescriptor(sortBy: sort)
-    }
-
-    func trackRecord(id: UUID) throws -> TrackRecord? {
-        let predicate = #Predicate<TrackRecord> { $0.id == id }
-        var descriptor = FetchDescriptor(predicate: predicate)
-        descriptor.fetchLimit = 1
-        return try modelContext.fetch(descriptor).first
-    }
-
-    func albumRecord(id: UUID) throws -> AlbumRecord? {
-        let predicate = #Predicate<AlbumRecord> { $0.id == id }
-        var descriptor = FetchDescriptor(predicate: predicate)
-        descriptor.fetchLimit = 1
-        return try modelContext.fetch(descriptor).first
     }
 
     func validatedCatalogName(_ value: String) throws -> String {

@@ -16,6 +16,7 @@ settings:
     CADENCE_SOURCE_GIT_SHA: UNATTESTED
     CADENCE_RELEASE_TAG: UNTAGGED
     CADENCE_FULL_GATE_ATTESTATION_SHA256: UNATTESTED
+    CADENCE_RUST_BUILD_DIR: $(PROJECT_TEMP_DIR)/CadenceRustCore/$(CONFIGURATION)
 
 packages:
   QenTerraDesignSystem:
@@ -28,6 +29,22 @@ packages:
     url: https://github.com/sparkle-project/Sparkle.git
     exactVersion: 2.9.6
 
+# Only this build-only target runs Cargo outside Xcode's optional shell-script
+# sandbox. Neither application target nor Xcode's macro sandbox is changed.
+aggregateTargets:
+  CadenceRustCore:
+    targets: []
+    settings:
+      base:
+        ARCHS: arm64
+        ENABLE_USER_SCRIPT_SANDBOXING: NO
+    buildScripts:
+      - name: Build locked Rust core
+        script: bash "$SRCROOT/scripts/build_rust.sh"
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - $(CADENCE_RUST_BUILD_DIR)/libcadence_core.a
+
 targets:
   Cadence: &appTarget
     type: application
@@ -38,6 +55,8 @@ targets:
         excludes: [Resources/Info.plist]
       - path: icon/Cadence.icon
     dependencies: &appDependencies
+      - target: CadenceRustCore
+        link: false
       - package: QenTerraDesignSystem
         product: QenTerraFoundation
       - package: QenTerraDesignSystem
@@ -62,7 +81,11 @@ targets:
               - flac
               - m4a
               - mp3
+              - oga
+              - ogg
+              - opus
               - wav
+              - wv
             CFBundleTypeName: Supported Audio
             CFBundleTypeRole: Viewer
             LSHandlerRank: Alternate
@@ -88,6 +111,10 @@ targets:
         SUScheduledCheckInterval: 86400
     settings: &appSettings
       base: &appBaseSettings
+        <<: &rustBuildSettings
+          ARCHS: arm64
+          SWIFT_OBJC_BRIDGING_HEADER: Rust/CadenceCore.h
+          OTHER_LDFLAGS: '$(inherited) "$(CADENCE_RUST_BUILD_DIR)/libcadence_core.a"'
         PRODUCT_BUNDLE_IDENTIFIER: com.qenterra.cadence
         PRODUCT_NAME: Cadence
         INFOPLIST_KEY_CFBundleDisplayName: Cadence
@@ -149,6 +176,7 @@ targets:
     dependencies: *appDependencies
     settings:
       base:
+        <<: *rustBuildSettings
         PRODUCT_BUNDLE_IDENTIFIER: com.qenterra.cadence.testhost
         # Shared logical module name keeps the product + test index unified.
         PRODUCT_MODULE_NAME: Cadence
@@ -181,6 +209,7 @@ targets:
       - package: QenTerraDesignSystem
         product: QenTerraAudioAnalysis
       - target: CadenceTestHost
+      - package: GRDB
       - package: QenTerraDesignSystem
         product: QenTerraDesignTokens
       - package: QenTerraDesignSystem

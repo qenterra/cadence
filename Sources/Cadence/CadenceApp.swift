@@ -31,8 +31,7 @@ struct CadenceApp: App {
         )
         _updateController = State(
             initialValue: CadenceUpdateController(
-                startsUpdater:
-                !CadenceLaunchEnvironment.shouldUsePreviewLibrary(),
+                startsUpdater: !CadenceLaunchEnvironment.shouldUsePreviewLibrary(),
                 notificationController: notificationController
             )
         )

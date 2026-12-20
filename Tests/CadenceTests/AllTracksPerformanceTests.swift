@@ -10,6 +10,13 @@ import Testing
 struct AllTracksPerformanceTests {
     let presentationModel = CadenceAppModel.testFixture()
 
+    @Test("Artwork prefetch stays within six rows on the leading scroll edge")
+    func artworkPrefetchFollowsViewport() {
+        #expect(TrackRowArtworkPrefetch.indices(first: 7, last: 11, count: 15, forward: true) == [12, 13, 14])
+        #expect(TrackRowArtworkPrefetch.indices(first: 7, last: 11, count: 15, forward: false) == [6, 5, 4, 3, 2, 1])
+        #expect(TrackRowArtworkPrefetch.indices(first: 0, last: 2, count: 3, forward: false).isEmpty)
+    }
+
     @Test("The track window evicts least-recently-used pages")
     func boundedTrackWindow() {
         var cache = PageWindow<Int>(pageCapacity: 3)
@@ -162,6 +169,70 @@ struct AllTracksPerformanceTests {
         #expect(window.track(at: 0) == track)
     }
 
+    @Test("Prepared track rows satisfy deep jumps without another page request")
+    func preparedRowsServeDeepJumps() async {
+        let tracks = makeTracks(count: 4096)
+        let counter = TrackWindowLoadCounter()
+        let version = TrackTableContentVersion(sourceID: UUID(), generation: 0)
+        let catalog = ResidentTrackCatalog(rows: tracks)
+        let ids = tracks.map(\.id)
+        let window = LibraryTrackWindow(
+            prefetchPages: 0,
+            snapshotLoader: { query in
+                let ordering = query.sort.direction == .descending ? Array(ids.reversed()) : ids
+                return ResidentTrackRows(catalog: catalog, orderingIDs: ordering)
+            },
+            versionedLoader: { _, offset, limit, _ in
+                await counter.record(offset: offset, limit: limit)
+                return Array(tracks.dropFirst(offset).prefix(limit))
+            }
+        )
+        await window.configure(
+            totalCount: tracks.count,
+            query: .allTracks,
+            contentVersion: version
+        )
+        let clock = ContinuousClock()
+        let deadline = clock.now.advanced(by: .seconds(2))
+        while window.needsLoad(page: 50), clock.now < deadline {
+            await Task.yield()
+        }
+        #expect(window.track(at: 3200) == tracks[3200])
+        #expect(window.index(ofTrackID: tracks[3200].id) == 3200)
+        await window.load(page: 50)
+        #expect(await counter.requests == [0])
+
+        let before = window.orderRevision
+        await window.configure(
+            totalCount: tracks.count,
+            query: LibraryTrackQuery(sort: LibraryTrackSort(field: .song, direction: .descending)),
+            contentVersion: version
+        )
+        #expect(window.track(at: 3200) != nil)
+        let reorderDeadline = clock.now.advanced(by: .seconds(2))
+        while window.orderRevision == before, clock.now < reorderDeadline {
+            await Task.yield()
+        }
+        #expect(window.index(ofTrackID: tracks[3200].id) == 895)
+        #expect(await counter.requests == [0])
+    }
+
+    @Test("Projected rows can be shared across filtered and reversed orders")
+    func sharedResidentTrackRows() {
+        let tracks = makeTracks(count: 4)
+        let catalog = ResidentTrackCatalog(rows: tracks)
+        let all = ResidentTrackRows(catalog: catalog, orderingIDs: Array(tracks.map(\.id).reversed()))
+        var favorites = ResidentTrackRows(catalog: catalog, orderingIDs: [tracks[1].id, tracks[3].id])
+        #expect(all.track(at: 0) == tracks[3])
+        #expect(all.index(of: tracks[1].id) == 2)
+        #expect(favorites.index(of: tracks[0].id) == nil)
+
+        let edited = replacingTitle(tracks[3], with: "Updated")
+        favorites.overrides[edited.id] = edited
+        #expect(favorites.track(at: 1) == edited)
+        #expect(all.track(at: 0) == tracks[3])
+    }
+
     @Test("A superseded semantic refresh cannot publish its older version")
     func supersededSemanticRefreshCannotRegressContentVersion() async {
         let initial = makeTrack(title: "Initial")
@@ -239,6 +310,52 @@ extension AllTracksPerformanceTests {
         #expect(window.query == .allTracks)
         #expect(window.track(at: 0)?.title == "Renamed Track")
         #expect(window.revision == revisionBeforeRename + 1)
+    }
+
+    @Test("Renaming a track keeps catalog state and skips lyric synchronization")
+    func trackRenameKeepsUnchangedCatalogState() async throws {
+        let fixture = try VirtualTrackMutationFixture()
+        defer { fixture.remove() }
+        let context = ModelContext(fixture.container)
+        let records = try context.fetch(FetchDescriptor<TrackRecord>())
+        let original = try #require(records.first)
+        let other = TrackRecord(
+            originalFilename: "Zulu.flac",
+            title: "Zulu",
+            duration: original.duration,
+            codec: original.codec,
+            container: original.container,
+            sampleRate: original.sampleRate,
+            channelCount: original.channelCount,
+            contentHash: String(repeating: "b", count: 64),
+            relativeMediaPath: "Media/zulu.flac",
+            importSessionID: original.importSessionID,
+            artist: original.artist,
+            album: original.album
+        )
+        context.insert(other)
+        try context.save()
+        let indexer = RenameLyricsSynchronizationProbe()
+        let store = LibraryStore()
+        try await store.attach(
+            repository: LibraryRepository(modelContainer: fixture.container),
+            package: fixture.package,
+            lyricsSearchIndexer: indexer
+        )
+        await store.loadInitialLibrary()
+        let counts = store.catalogCounts
+        let artists = store.artists
+        let albums = store.albums
+        #expect(await indexer.fullSynchronizations == 1)
+
+        #expect(store.tracks.map(\.id) == [fixture.trackID, other.id])
+        let renamed = try await store.renameTrack(id: fixture.trackID, title: "Zzz")
+        #expect(renamed.title == "Zzz")
+        #expect(store.tracks.map(\.id) == [other.id, fixture.trackID])
+        #expect(store.catalogCounts == counts)
+        #expect(store.artists == artists)
+        #expect(store.albums == albums)
+        #expect(await indexer.fullSynchronizations == 1)
     }
 
     @Test("A same-count track artwork replacement refreshes the virtual page once")
@@ -537,6 +654,65 @@ extension AllTracksPerformanceTests {
         #expect(probe.sortPasses == 1)
     }
 
+    @Test("A prepared virtual sort updates visible rows and reconciles track selection")
+    func preparedVirtualSortReloadsChangedRowsOnly() {
+        let rows = makeTracks(count: 4)
+        let windowID = ObjectIdentifier(presentationModel)
+        let version = TrackTableContentVersion(sourceID: UUID(), generation: 0)
+        let old = TrackTableVirtualIdentity(
+            windowID: windowID, query: .allTracks, totalCount: rows.count,
+            contentVersion: version, hasPreparedRows: true
+        )
+        let new = TrackTableVirtualIdentity(
+            windowID: windowID, query: LibraryTrackQuery(sort: LibraryTrackSort(field: .year, direction: .descending)),
+            totalCount: rows.count, contentVersion: version, hasPreparedRows: true
+        )
+        let selection: Set<UUID> = [rows[0].id]
+        let previous = TrackTableRenderedState(
+            source: .virtual(identity: old, revision: 1, stamps: [0: .track(rows[0]), 1: .track(rows[1])]),
+            selection: selection,
+            presentation: presentation
+        )
+        let plan = TrackTableUpdatePlanner.plan(
+            previous: previous,
+            source: .virtual(identity: new, revision: 2, stamps: [0: .track(rows[2]), 1: .track(rows[1])]),
+            selection: selection,
+            presentation: presentation,
+            visibleRows: IndexSet(integersIn: 0 ..< 2)
+        )
+        #expect(plan.reload == .rows(IndexSet(integer: 0)))
+        #expect(plan.reconcilesVirtualSelection)
+        #expect(plan.restoresSelection)
+    }
+
+    @Test("A replacement order restores offscreen selection even when visible rows stay in place")
+    func preparedOrderCompletionRestoresOffscreenSelection() {
+        let rows = makeTracks(count: 4)
+        let windowID = ObjectIdentifier(presentationModel)
+        let query = LibraryTrackQuery(sort: LibraryTrackSort(field: .year, direction: .descending))
+        let before = TrackTableVirtualIdentity(
+            windowID: windowID, query: query, totalCount: rows.count, hasPreparedRows: true, orderRevision: 1
+        )
+        let after = TrackTableVirtualIdentity(
+            windowID: windowID, query: query, totalCount: rows.count, hasPreparedRows: true, orderRevision: 2
+        )
+        let visible: [Int: TrackTableRowStamp] = [0: .track(rows[0]), 1: .track(rows[1])]
+        let selection: Set<UUID> = [rows[3].id]
+        let plan = TrackTableUpdatePlanner.plan(
+            previous: TrackTableRenderedState(
+                source: .virtual(identity: before, revision: 1, stamps: visible),
+                selection: selection, presentation: presentation
+            ),
+            source: .virtual(identity: after, revision: 2, stamps: visible),
+            selection: selection,
+            presentation: presentation,
+            visibleRows: IndexSet(integersIn: 0 ..< 2)
+        )
+        #expect(plan.reload == .none)
+        #expect(plan.reconcilesVirtualSelection)
+        #expect(plan.restoresSelection)
+    }
+
     @Test("Projection sorting is memoized by semantic key")
     func projectionCacheSortsOncePerSemanticKey() {
         let rows = makeTracks(count: 1000)
@@ -599,4 +775,13 @@ extension AllTracksPerformanceTests {
         )
         #expect(repositoryProbe.sortPasses == 0)
     }
+}
+
+private actor RenameLyricsSynchronizationProbe: LyricsSearchIndexing {
+    private(set) var fullSynchronizations = 0
+
+    func synchronize() async throws { fullSynchronizations += 1 }
+    func synchronize(trackIDs _: Set<UUID>) async throws {}
+    func search(query _: String, limit _: Int) async throws -> [LyricsSearchMatch] { [] }
+    func close() async throws {}
 }

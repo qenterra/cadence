@@ -734,8 +734,7 @@ struct ManagedArtworkFixture {
         store = ManagedArtworkEditManifestStore(package: package)
         image = try #require(
             Data(
-                base64Encoded:
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAA"
+                base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAA"
                     + "C0lEQVR42mP8/x8AAusB9WlRkwAAAABJRU5ErkJggg=="
             )
         )
@@ -881,8 +880,7 @@ private struct ManagedArtworkAppFixture {
         try await repository.saveSmartCollection(collection)
         let image = try #require(
             Data(
-                base64Encoded:
-                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAA"
+                base64Encoded: "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAA"
                     + "C0lEQVR42mP8/x8AAusB9WlRkwAAAABJRU5ErkJggg=="
             )
         )

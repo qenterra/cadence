@@ -78,6 +78,7 @@ icon_manifest="$icon_source/icon.json"
 # XcodeGen only renders the project. Actual Xcode commands below use the
 # validated developer_dir explicitly.
 xcodegen generate --spec project.yml
+cargo test --locked --manifest-path Rust/Cargo.toml
 
 "${release_contract[@]}" check
 python3 -B -m unittest \
@@ -153,7 +154,7 @@ asset_catalog="$app_bundle/Contents/Resources/Assets.car"
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleIconName' "$info_plist")" == "Cadence" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDocumentTypes:0:CFBundleTypeRole' "$info_plist")" == "Viewer" ]]
 [[ "$(/usr/libexec/PlistBuddy -c 'Print :CFBundleDocumentTypes:0:LSHandlerRank' "$info_plist")" == "Alternate" ]]
-expected_audio_extensions=(aac aif aiff flac m4a mp3 wav)
+expected_audio_extensions=(aac aif aiff flac m4a mp3 oga ogg opus wav wv)
 for index in "${!expected_audio_extensions[@]}"; do
     actual_extension="$(
         /usr/libexec/PlistBuddy \

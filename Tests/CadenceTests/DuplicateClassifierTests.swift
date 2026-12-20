@@ -65,6 +65,20 @@ struct DuplicateClassifierTests {
         )
     }
 
+    @Test("Acoustic matches stay selectable and exact content still takes precedence")
+    func acousticEvidenceRemainsReviewable() {
+        let exact = draft(filename: "Exact.wav", title: "First", hash: "exact")
+        let acoustic = draft(filename: "Recording.opus", title: "Other name", hash: "different-encoding")
+        let evidence = ImportDuplicateEvidence(
+            exactHashes: ["exact"], metadataIdentities: [], acousticHashes: ["exact", "different-encoding"]
+        )
+        let candidates = DuplicateClassifier().classify([exact, acoustic], evidence: evidence)
+        #expect(candidates.map(\.duplicateDisposition) == [.exactDuplicate, .acousticDuplicate])
+        #expect(candidates.last?.preview.classification.reviewCategory == .duplicates)
+        #expect(candidates.last?.preview.classification.isEligible == true)
+        #expect(candidates.last?.preview.classification.isIncludedByDefault == false)
+    }
+
     private func draft(
         filename: String,
         title: String,

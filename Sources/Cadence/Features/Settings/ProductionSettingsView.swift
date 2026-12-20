@@ -12,6 +12,7 @@ enum CadenceSettingsTab: String, CaseIterable, Identifiable {
     case general
     case playback
     case library
+    case libraryActivity
     case interface
     case shortcuts
     case updates
@@ -27,6 +28,7 @@ enum CadenceSettingsTab: String, CaseIterable, Identifiable {
         case .general: String(localized: "General")
         case .playback: String(localized: "Playback")
         case .library: String(localized: "Library")
+        case .libraryActivity: String(localized: "Library Activity")
         case .interface: String(localized: "Interface")
         case .shortcuts: String(localized: "Shortcuts")
         case .updates: String(localized: "Updates")
@@ -40,6 +42,7 @@ enum CadenceSettingsTab: String, CaseIterable, Identifiable {
         case .general: "gearshape"
         case .playback: "play.circle"
         case .library: "externaldrive"
+        case .libraryActivity: "icloud"
         case .interface: "circle.lefthalf.filled"
         case .shortcuts: "keyboard"
         case .updates: "arrow.triangle.2.circlepath"
@@ -139,8 +142,10 @@ struct ProductionSettingsView: View {
                 }
             )
         ) {
-            Button("Open Existing Library") {
-                Task { await model.openConflictingLibrary() }
+            if let parent = model.pendingLibraryConflictParent {
+                Button("Open Existing Library") {
+                    Task { await model.openConflictingLibrary(at: parent) }
+                }
             }
             Button("Choose Another Folder") {
                 model.chooseAnotherLibraryLocation()
@@ -170,6 +175,8 @@ struct ProductionSettingsView: View {
                 openDestination: openDestination
             )
             SettingsLibraryRetentionCard(model: model)
+        case .libraryActivity:
+            LibraryActivitySettingsView(model: model)
         case .interface:
             appearanceCard
             SettingsHomeSectionsCard(

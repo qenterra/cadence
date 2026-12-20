@@ -5,20 +5,21 @@ extension LibraryRepository {
     @discardableResult
     func pruneListeningHistory(olderThan cutoff: Date) throws -> Int {
         let predicate = #Predicate<TrackRecord> { track in
-            track.lastPlayedAt != nil
+            (track.lastPlayedAt ?? cutoff) < cutoff
         }
         let records = try modelContext.fetch(
             FetchDescriptor<TrackRecord>(predicate: predicate)
-        ).filter { record in
-            record.lastPlayedAt.map { $0 < cutoff } == true
-        }
+        )
         guard !records.isEmpty else {
             return 0
         }
+        let historyOnly = !modelContext.hasChanges
         for record in records {
             record.lastPlayedAt = nil
         }
-        try modelContext.save()
+        try CatalogSaveContext.$changesOnlyListeningHistory.withValue(historyOnly) {
+            try modelContext.save()
+        }
         return records.count
     }
 }

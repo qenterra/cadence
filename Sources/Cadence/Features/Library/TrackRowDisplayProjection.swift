@@ -14,12 +14,14 @@ struct TrackRowDisplayProjection: Equatable, Sendable {
     let isExplicit: Bool
     let isCurrentTrack: Bool
     let isPlaying: Bool
+    let isMediaMissing: Bool
     let accessibilityLabel: String
 
     init(
         track: LibraryTrackProjection,
         isCurrentTrack: Bool,
-        isPlaying: Bool
+        isPlaying: Bool,
+        isMediaMissing: Bool = false
     ) {
         id = track.id
         artistID = track.artistID
@@ -28,10 +30,12 @@ struct TrackRowDisplayProjection: Equatable, Sendable {
             artworkID: track.artworkID,
             variant: .trackRow
         )
-        title = Self.displayText(
+        let name = Self.displayText(
             track.title,
             fallback: String(localized: "Untitled Track")
         )
+        title = isMediaMissing ? name + " · " + String(localized: "Missing File") : name
+        self.isMediaMissing = isMediaMissing
         artist = Self.displayText(
             track.artist,
             fallback: String(localized: "Unknown Artist")
@@ -101,14 +105,16 @@ final class TrackRowDisplayProjectionCache {
     func resolve(
         track: LibraryTrackProjection,
         currentTrackID: UUID?,
-        isCurrentTrackPlaying: Bool
+        isCurrentTrackPlaying: Bool,
+        isMediaMissing: Bool = false
     ) -> TrackRowDisplayProjection {
         let isCurrentTrack = track.id == currentTrackID
         let isPlaying = isCurrentTrack && isCurrentTrackPlaying
         if let entry = entries[track.id],
            entry.track == track,
            entry.isCurrentTrack == isCurrentTrack,
-           entry.isPlaying == isPlaying {
+           entry.isPlaying == isPlaying,
+           entry.projection.isMediaMissing == isMediaMissing {
             probe?.recordDisplayProjectionCacheHit()
             return entry.projection
         }
@@ -116,7 +122,8 @@ final class TrackRowDisplayProjectionCache {
         let projection = TrackRowDisplayProjection(
             track: track,
             isCurrentTrack: isCurrentTrack,
-            isPlaying: isPlaying
+            isPlaying: isPlaying,
+            isMediaMissing: isMediaMissing
         )
         insert(
             Entry(

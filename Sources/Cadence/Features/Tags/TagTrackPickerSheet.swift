@@ -413,10 +413,7 @@ private extension TagTrackPickerSheet {
         case let .tag(tag):
             try await store.directlyAssignedTrackIDs(tagID: tag.id)
         case let .playlist(playlist):
-            Set(
-                store.selectedPlaylistTrackSource(for: playlist.id)?
-                    .tracks.map(\.id) ?? []
-            )
+            try await Set(store.orderedPlaylistTrackIDs(playlist.id))
         }
     }
 

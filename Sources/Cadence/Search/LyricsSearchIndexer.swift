@@ -111,11 +111,15 @@ private extension LyricsSearchIndexer {
             relativePath: metadata.relativePath,
             directoryHint: .notDirectory
         )
-        let actualHash = try await hasher.sha256(of: url)
+        try Task.checkCancellation()
+        let sourceBytes = try Data(contentsOf: url)
+        let actualHash = hasher.sha256(of: sourceBytes)
         guard actualHash == metadata.contentHash else {
             throw ManagedLyricsServiceError.contentHashMismatch
         }
-        let source = try String(contentsOf: url, encoding: .utf8)
+        guard let source = String(data: sourceBytes, encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
         let document = try LineLevelLRC.parse(
             source,
             trackID: metadata.trackID

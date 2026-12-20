@@ -68,7 +68,7 @@ enum AIFFMetadataEditor {
         guard data.count >= 12,
               data.prefix(4) == Data("FORM".utf8),
               [Data("AIFF".utf8), Data("AIFC".utf8)]
-              .contains(data.subdata(in: 8 ..< 12))
+                  .contains(data.subdata(in: 8 ..< 12))
         else {
             throw ManagedAudioMetadataEditError.malformedContainer("AIFF")
         }

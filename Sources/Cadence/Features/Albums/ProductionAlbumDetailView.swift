@@ -257,6 +257,7 @@ private extension ProductionAlbumDetailView {
     private func albumActions(
         _ album: LibraryAlbumProjection
     ) -> some View {
+        CloudOfflineMenuItem(library: model.cloudOfflineLibrary, selection: .album(album.id))
         FavoriteContextMenuItem(isFavorite: album.isFavorite) {
             Task {
                 guard let updated = await model.setProductionAlbumFavorite(

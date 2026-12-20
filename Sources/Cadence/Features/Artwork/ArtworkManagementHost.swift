@@ -67,14 +67,8 @@ private struct ArtworkManagementModifier: ViewModifier {
                     }
                 }
                 let data = try await Task.detached(priority: .userInitiated) {
-                    let data = try Data(
-                        contentsOf: url,
-                        options: [.mappedIfSafe]
-                    )
-                    guard
-                        !data.isEmpty,
-                        MetadataReader().artworkPayload(data: data) != nil
-                    else {
+                    let data = try BoundedFileReader.read(url, maximumBytes: ArtworkImageLimits.maximumBytes)
+                    guard ArtworkImageLimits.properties(of: data) != nil else {
                         throw ArtworkImportError.invalidImage
                     }
                     return data

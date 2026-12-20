@@ -126,7 +126,11 @@ struct ManagedLibraryPackage: Sendable {
     }
 
     func readIdentity() throws -> LibraryIdentity {
-        let data = try Data(contentsOf: identityURL)
+        let pathGuard = LocalCatalogPathGuard(trustedRoot: location.musicDirectory)
+        guard try pathGuard.regularFileExists(at: identityURL) else {
+            throw LocalCatalogMigrationError.unsafePath(identityURL.path)
+        }
+        let data = try BoundedFileReader.read(identityURL, maximumBytes: 16 * 1024)
         return try JSONDecoder().decode(LibraryIdentity.self, from: data)
     }
 
@@ -147,6 +151,7 @@ struct ManagedLibraryPackage: Sendable {
         fileManager: FileManager = .default
     ) throws {
         try bootstrapForConfirmedImport(fileManager: fileManager)
+        _ = try LocalCatalogPathGuard(trustedRoot: location.musicDirectory).regularFileExists(at: identityURL)
         let data = try JSONEncoder().encode(identity)
         try data.write(to: identityURL, options: .atomic)
     }

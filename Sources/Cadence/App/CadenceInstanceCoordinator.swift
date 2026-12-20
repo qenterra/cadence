@@ -2,10 +2,6 @@ import AppKit
 import Darwin
 import Foundation
 
-enum CadenceMainScenePolicy {
-    static let allowsMultipleWindows = false
-}
-
 enum CadenceInstanceClaim: Equatable, Sendable {
     case owner
     case duplicate

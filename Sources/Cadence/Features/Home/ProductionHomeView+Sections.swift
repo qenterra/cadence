@@ -27,7 +27,7 @@ extension ProductionHomeView {
 
     @ViewBuilder
     var favorites: some View {
-        let candidateTracks = HomeListeningSelection.favoriteItems(
+        let candidateTracks = HomeListeningSelection.items(
             HomeFavoriteRecencyStore.orderedTracks(store.favoriteTracks),
             limit: store.favoriteTracks.count
         )

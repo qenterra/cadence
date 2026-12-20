@@ -96,9 +96,10 @@ extension LibraryStore {
         id: UUID,
         title: String
     ) async throws -> LibraryTrackProjection {
+        let context = captureLibraryContext()
         let repository = try requireRepository()
         let renamed = try await repository.renameTrack(id: id, title: title)
-        await refreshAfterSemanticTrackMutation()
+        await refreshAfterTrackRename(renamed, repository: repository, context: context)
         return renamed
     }
 

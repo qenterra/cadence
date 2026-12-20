@@ -88,7 +88,7 @@ struct SettingsSidebarCard: View {
                 let rawValue = values.first,
                 let source = NavigationDestination(rawValue: rawValue),
                 NavigationRailConfiguration.configurableDestinations
-                .contains(source)
+                    .contains(source)
             else {
                 return false
             }

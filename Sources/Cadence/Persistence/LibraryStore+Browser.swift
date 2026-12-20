@@ -94,7 +94,8 @@ extension LibraryStore {
 
     func browseTracks(
         albumID: UUID?,
-        sort: LibraryTrackSort? = nil
+        sort: LibraryTrackSort? = nil,
+        preservingRows: Bool = false
     ) async {
         browserTrackGeneration += 1
         let generation = browserTrackGeneration
@@ -102,8 +103,10 @@ extension LibraryStore {
         if let sort {
             browserTrackSort = sort
         }
-        replaceBrowserTracksContent(with: [])
-        browserTracksState = albumID == nil ? .idle : .loading
+        if !preservingRows {
+            replaceBrowserTracksContent(with: [])
+            browserTracksState = albumID == nil ? .idle : .loading
+        }
         browserTrackCursor = nil
         isLoadingNextBrowserTracks = false
 

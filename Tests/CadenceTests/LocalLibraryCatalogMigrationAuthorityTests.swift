@@ -4,8 +4,8 @@ import Foundation
 import SwiftData
 import Testing
 
+@MainActor
 extension LocalLibraryCatalogMigrationTests {
-    @MainActor
     @Test("A durable package pointer precedes catalog source cleanup")
     func catalogPointerIsDurableBeforePackageCleanup() throws {
         let fixture = try MigrationFixture()
@@ -38,7 +38,6 @@ extension LocalLibraryCatalogMigrationTests {
         withExtendedLifetime(sourceContainer) {}
     }
 
-    @MainActor
     @Test("Losing a migrated local catalog never recreates it over retained media")
     func completedMigrationLossPreservesMediaAndDoesNotRecreateStore() throws {
         let fixture = try MigrationFixture()
@@ -75,7 +74,6 @@ extension LocalLibraryCatalogMigrationTests {
         withExtendedLifetime(sourceContainer) {}
     }
 
-    @MainActor
     @Test("Retained managed media rejects attachment when no pointer exists yet")
     func retainedMediaWithoutPointerRejectsExistingAttachment() throws {
         let fixture = try MigrationFixture()
@@ -100,7 +98,6 @@ extension LocalLibraryCatalogMigrationTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.catalogPointerURL.path))
     }
 
-    @MainActor
     @Test("A confirmed empty bootstrap creates one catalog and records its authority")
     func confirmedEmptyBootstrapCreatesStoreAndRecordsPointer() throws {
         let fixture = try MigrationFixture()
@@ -140,7 +137,6 @@ extension LocalLibraryCatalogMigrationTests {
         }
     }
 
-    @MainActor
     @Test(
         "Local SQLite sidecars without a main catalog are rejected and preserved",
         arguments: LocalOrphanSidecarSet.allCases
@@ -183,7 +179,6 @@ extension LocalLibraryCatalogMigrationTests {
         }
     }
 
-    @MainActor
     @Test(
         "An invalid package catalog pointer is preserved and rejected before open",
         arguments: CatalogPointerDamage.allCases
@@ -213,7 +208,6 @@ extension LocalLibraryCatalogMigrationTests {
         #expect(!FileManager.default.fileExists(atPath: fixture.localCatalog.storeURL.path))
     }
 
-    @MainActor
     @Test("A valid pre-pointer complete catalog records authority after reopen")
     func completeManifestBackfillsMissingPointerAfterSuccessfulOpen() throws {
         let fixture = try MigrationFixture()
@@ -246,7 +240,6 @@ extension LocalLibraryCatalogMigrationTests {
         withExtendedLifetime(sourceContainer) {}
     }
 
-    @MainActor
     @Test("Partial source cleanup is idempotent")
     func sourceCleanupIsIdempotent() throws {
         let cleanupPoints: [LocalCatalogMigrationFailurePoint] = [
@@ -288,7 +281,6 @@ extension LocalLibraryCatalogMigrationTests {
         }
     }
 
-    @MainActor
     @Test("An adopted cleanup manifest can never authorize package deletion")
     func adoptedCleanupManifestPreservesBothCatalogTrees() throws {
         let fixture = try MigrationFixture()
@@ -337,7 +329,6 @@ extension LocalLibraryCatalogMigrationTests {
         withExtendedLifetime(sourceContainer) {}
     }
 
-    @MainActor
     @Test(
         "Semantically impossible manifests fail closed before mutation",
         arguments: SemanticManifestDamage.allCases
@@ -374,7 +365,6 @@ extension LocalLibraryCatalogMigrationTests {
         withExtendedLifetime(sourceContainer) {}
     }
 
-    @MainActor
     @Test("Corrupt and future manifests fail closed without touching material")
     func corruptOrFutureManifestPreservesEverything() throws {
         for manifestKind in ManifestDamage.allCases {
@@ -428,7 +418,6 @@ extension LocalLibraryCatalogMigrationTests {
         }
     }
 
-    @MainActor
     @Test("Durability barriers precede promotion and source destruction")
     func durabilityOrderPrecedesDestruction() throws {
         let fixture = try MigrationFixture()
@@ -489,7 +478,6 @@ extension LocalLibraryCatalogMigrationTests {
         withExtendedLifetime(sourceContainer) {}
     }
 
-    @MainActor
     @Test("Every migration fixture path stays under its temporary root")
     func allFixturePathsStayUnderTemporaryRoot() throws {
         let fixture = try MigrationFixture()

@@ -26,8 +26,7 @@ enum LibraryProjectionFactory {
                 sourceMetadata: track.sourceMetadata
             ),
             customArtworkID: track.customArtworkID,
-            artworkID:
-            track.customArtworkID ?? track.album?.customArtworkID,
+            artworkID: track.customArtworkID ?? track.album?.customArtworkID,
             relativeMediaPath: track.relativeMediaPath,
             lastPlayedAt: track.lastPlayedAt,
             hasSynchronizedLyrics: track.lyrics?.parsingStatus == .valid
@@ -91,6 +90,7 @@ enum LibraryProjectionFactory {
         let artistNames = creditedArtistNames.isEmpty
             ? [track.artist?.name ?? "Unknown Artist"]
             : creditedArtistNames
+        let metadata = track.sourceMetadata.flatMap { try? JSONDecoder().decode(SourceMetadataSnapshot.self, from: $0) }
         return PlaybackTrack(
             id: track.id,
             title: track.title,
@@ -111,9 +111,12 @@ enum LibraryProjectionFactory {
             artworkID: track.customArtworkID ?? track.album?.customArtworkID,
             replayGainTrackGain: track.replayGainTrackGain,
             replayGainTrackPeak: track.replayGainTrackPeak,
+            replayGainAlbumGain: metadata?.replayGainAlbumGain,
+            replayGainAlbumPeak: metadata?.replayGainAlbumPeak,
             year: track.album?.year,
             discNumber: track.discNumber,
-            trackNumber: track.trackNumber
+            trackNumber: track.trackNumber,
+            contentHash: track.contentHash
         )
     }
 }

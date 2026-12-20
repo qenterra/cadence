@@ -38,36 +38,8 @@ struct MetadataRepairLifecycleTestContext {
 }
 
 @MainActor
-struct ResetReopenLifecycleTestContext {
-    let directory: URL
-    let location: ManagedLibraryLocation
-    let libraryBRepository: LibraryRepository
-    let failureCheckpoint = LibraryEpochResultGate(())
-    let session: LibrarySession
-    let model: CadenceAppModel
-
-    static func make() async throws -> Self {
-        let setup = try await AppModelLifecycleLibrarySetup.make(
-            label: "Reset-Reopen"
-        )
-        return Self(
-            directory: setup.directory,
-            location: setup.location,
-            libraryBRepository: setup.libraryBRepository,
-            session: setup.session,
-            model: setup.model
-        )
-    }
-
-    func removeDirectory() {
-        try? FileManager.default.removeItem(at: directory)
-    }
-}
-
-@MainActor
 private struct AppModelLifecycleLibrarySetup {
     let directory: URL
-    let location: ManagedLibraryLocation
     let libraryBRepository: LibraryRepository
     let session: LibrarySession
     let model: CadenceAppModel
@@ -104,7 +76,6 @@ private struct AppModelLifecycleLibrarySetup {
         )
         return Self(
             directory: directory,
-            location: location,
             libraryBRepository: libraryB.repository,
             session: session,
             model: model

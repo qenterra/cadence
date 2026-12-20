@@ -193,6 +193,7 @@ struct ProductionAlbumTile: View {
 
     @ViewBuilder
     private var albumActions: some View {
+        CloudOfflineMenuItem(library: model.cloudOfflineLibrary, selection: .album(album.id))
         FavoriteContextMenuItem(isFavorite: album.isFavorite) {
             Task {
                 await model.setProductionAlbumFavorite(
