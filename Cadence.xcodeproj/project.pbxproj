@@ -602,6 +602,7 @@
 		625C4E226A5AEE550ADCA4A6 /* NavigationRailConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = D2796C69514D69DE4CA5E217 /* NavigationRailConfiguration.swift */; };
 		626893D1CFB4201D1518F8C7 /* ManagedMetadataRepairService.swift in Sources */ = {isa = PBXBuildFile; fileRef = ACF791F76E451D4F8C8BD17D /* ManagedMetadataRepairService.swift */; };
 		628504581034211312979F72 /* AdvancedSettingsPreferencesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 39ECE5C4F7F8729F4BABB362 /* AdvancedSettingsPreferencesTests.swift */; };
+		628D8213CA6909389245550B /* CadenceApplicationEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAC9AE9B7CD7F771D0D4B8F /* CadenceApplicationEntry.swift */; };
 		63468904AD2FBF349BEC3565 /* PlaybackWorkspace.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3F936F8D96D7819DD8B584C9 /* PlaybackWorkspace.swift */; };
 		6399CCA72B6928EB77C5D83B /* ArtworkRecord.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2223CA55DBF5096A4F89756 /* ArtworkRecord.swift */; };
 		63D1C95901020A60ECFFF93D /* TrackPreview.swift in Sources */ = {isa = PBXBuildFile; fileRef = B221526C3DD06E87B8363AC5 /* TrackPreview.swift */; };
@@ -766,6 +767,7 @@
 		7EB981DEBAF8DC669A9DECB2 /* LibraryStore+CatalogLookups.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC41F35DC98C095517DD416B /* LibraryStore+CatalogLookups.swift */; };
 		7EDD03B6828948518F1351CD /* ManagedServiceRecoveryOutcomes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C157E1D612BD7D93666B08 /* ManagedServiceRecoveryOutcomes.swift */; };
 		7F271EC02A306060D3EF5325 /* LibrarySchemaTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A8E46757CC56DC78E591237D /* LibrarySchemaTests.swift */; };
+		7F629409769AA09FFAC40FCD /* CadenceApplicationEntry.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6DAC9AE9B7CD7F771D0D4B8F /* CadenceApplicationEntry.swift */; };
 		7F653EE62A12CC87084F443A /* CadenceAppModel+PlaybackQueue.swift in Sources */ = {isa = PBXBuildFile; fileRef = CEA0268576023D07D01DF7D6 /* CadenceAppModel+PlaybackQueue.swift */; };
 		7F912D8C62AFC521473263FD /* HomePinStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA449FD30100AC2633056E3F /* HomePinStore.swift */; };
 		7F9C6F2BBF60C3F314EA4A4C /* AudioRouteProvider.swift in Sources */ = {isa = PBXBuildFile; fileRef = 579BC077DE607E056E90DCAC /* AudioRouteProvider.swift */; };
@@ -1776,6 +1778,7 @@
 		6C2705CDE401CC8CF995C0F4 /* PlaybackBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackBackend.swift; sourceTree = "<group>"; };
 		6C7E6E929428BA068E848F44 /* DisplaySleepControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaySleepControllerTests.swift; sourceTree = "<group>"; };
 		6D5F081873D2223FE262B69A /* EmbeddedLyricsReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedLyricsReader.swift; sourceTree = "<group>"; };
+		6DAC9AE9B7CD7F771D0D4B8F /* CadenceApplicationEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceApplicationEntry.swift; sourceTree = "<group>"; };
 		6DB05278AABC6C5BC243AE1B /* SmartCollectionRuleTree.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartCollectionRuleTree.swift; sourceTree = "<group>"; };
 		6E39216D56D48326D788734C /* SystemMediaArtworkProviderTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SystemMediaArtworkProviderTests.swift; sourceTree = "<group>"; };
 		6F0D4036993A120D291FF577 /* CadenceStartupTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceStartupTests.swift; sourceTree = "<group>"; };
@@ -3120,6 +3123,7 @@
 			isa = PBXGroup;
 			children = (
 				72FF55E16B03D2449DCAD218 /* CadenceApp.swift */,
+				6DAC9AE9B7CD7F771D0D4B8F /* CadenceApplicationEntry.swift */,
 				78D2D1E4520BA69AC30BB1CB /* App */,
 				065CA0F6026389B843AEE109 /* Components */,
 				C041470AA1B522238FDB7DF3 /* DesignSystem */,
@@ -3828,6 +3832,7 @@
 				F85D9A68CAB2BFAF8B3CA44A /* CadenceAppModel+Trash.swift in Sources */,
 				7922A4EFEF30001DCBBCD0E7 /* CadenceAppModel.swift in Sources */,
 				E13FCE144BF92019A34ED8AB /* CadenceApplicationDelegate.swift in Sources */,
+				7F629409769AA09FFAC40FCD /* CadenceApplicationEntry.swift in Sources */,
 				C39BDA189963E4AEE56C0617 /* CadenceDesignSystemEnvironment.swift in Sources */,
 				7A80541A5ABFF41FCE6E27D0 /* CadenceInstanceCoordinator.swift in Sources */,
 				73ED7B1FFF8F847BC71B1715 /* CadenceInstanceMessageAuthenticator.swift in Sources */,
@@ -4244,6 +4249,7 @@
 				5249E1A3CCCDC92129ED1CE1 /* CadenceAppModel+Trash.swift in Sources */,
 				A5D8E37795488E0FACD15647 /* CadenceAppModel.swift in Sources */,
 				A40898C98C870E5C8B273E4C /* CadenceApplicationDelegate.swift in Sources */,
+				628D8213CA6909389245550B /* CadenceApplicationEntry.swift in Sources */,
 				9DF1C5D9E1D87637A36A8948 /* CadenceDesignSystemEnvironment.swift in Sources */,
 				E7908BAB6A443DD7363DD3E2 /* CadenceInstanceCoordinator.swift in Sources */,
 				54A9BAEC8ADB3FF5A8ABFAED /* CadenceInstanceMessageAuthenticator.swift in Sources */,
@@ -4966,7 +4972,6 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias Cadence=CadenceTestHost";
 				PRODUCT_BUNDLE_IDENTIFIER = com.qenterra.CadenceTests;
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CadenceTestHost.app/Contents/MacOS/CadenceTestHost";
@@ -4988,6 +4993,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.qenterra.cadence.testhost;
+				PRODUCT_MODULE_NAME = Cadence;
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CADENCE_TEST_HOST";
 			};
@@ -5075,7 +5081,6 @@
 					"@loader_path/../Frameworks",
 				);
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
-				OTHER_SWIFT_FLAGS = "$(inherited) -module-alias Cadence=CadenceTestHost";
 				PRODUCT_BUNDLE_IDENTIFIER = com.qenterra.CadenceTests;
 				SDKROOT = macosx;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/CadenceTestHost.app/Contents/MacOS/CadenceTestHost";
@@ -5097,6 +5102,7 @@
 				);
 				LOCALIZATION_PREFERS_STRING_CATALOGS = YES;
 				PRODUCT_BUNDLE_IDENTIFIER = com.qenterra.cadence.testhost;
+				PRODUCT_MODULE_NAME = Cadence;
 				SDKROOT = macosx;
 				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) CADENCE_TEST_HOST";
 			};

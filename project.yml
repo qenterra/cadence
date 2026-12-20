@@ -137,6 +137,7 @@ targets:
     sources:
       - path: Sources/Cadence
         excludes:
+          - CadenceApplicationEntry.swift
           - Resources/Info.plist
           - Resources/*.entitlements
       # The About view renders the executing bundle’s real application icon.
@@ -149,6 +150,8 @@ targets:
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.qenterra.cadence.testhost
+        # Shared logical module name keeps the product + test index unified.
+        PRODUCT_MODULE_NAME: Cadence
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Tests/TestHost/Info.plist
         INFOPLIST_KEY_LSUIElement: YES
@@ -187,7 +190,6 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        OTHER_SWIFT_FLAGS: $(inherited) -module-alias Cadence=CadenceTestHost
 
 # Build the unit-test bundle as a normal build product; Xcode's build-for-testing
 # action unconditionally grants sandboxed macOS test hosts read access to '/'.

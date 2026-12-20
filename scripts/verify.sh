@@ -122,7 +122,9 @@ if [[ "${CADENCE_SKIP_XCODEBUILD:-0}" == "1" ]]; then
     exit 0
 fi
 
-index_store="$project_root/.build/VerificationIndex/DataStore"
+# Don't mix obsolete unit files from a previous build into this check.
+index_root="$(mktemp -d "$project_root/.build/VerificationIndex.XXXXXXXX")"
+index_store="$index_root/DataStore"
 python3 -B "$project_root/scripts/check_test_isolation.py" \
     --developer-dir "$developer_dir" \
     --derived-data "$project_root/.build/DerivedData-IsolatedTests" \
