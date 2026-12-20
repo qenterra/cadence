@@ -26,7 +26,7 @@ packages:
     exactVersion: 7.11.1
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle.git
-    exactVersion: 2.9.6
+    exactVersion: 2.11.0
 
 targets:
   Cadence:
