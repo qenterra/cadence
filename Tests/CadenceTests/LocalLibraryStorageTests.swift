@@ -96,12 +96,21 @@ struct LocalLibraryStorageTests {
         #expect(copied.id == fixture.trackID)
         #expect(copied.title == "Updated")
         #expect(copied.lyrics?.track?.id == fixture.trackID)
+        #expect(copied.artist?.albums.map(\.id) == [fixture.albumID])
+        #expect(copied.album?.tracks.map(\.id) == [fixture.trackID])
+        let detachedID = fixture.detachedAlbumID
+        let detached = try #require(restoredContext.fetch(
+            FetchDescriptor<AlbumRecord>(predicate: #Predicate { $0.id == detachedID })
+        ).first)
+        #expect(detached.artist == nil)
+        #expect(detached.tracks.isEmpty)
         #expect(try restoredContext.fetch(FetchDescriptor<PlaylistRecord>()).first?.id == fixture.playlistID)
     }
 
     private struct MigrationCatalogFixture {
         let artistID: UUID
         let albumID: UUID
+        let detachedAlbumID: UUID
         let trackID: UUID
         let lyricID: UUID
         let lastPlayedAt: Date?
@@ -129,6 +138,8 @@ struct LocalLibraryStorageTests {
         let entry = PlaylistEntryRecord(playlistID: playlist.id, trackID: track.id, position: 0)
         let tag = TagRecord(displayPath: "Genre / Ambient")
         let assignment = TagAssignmentRecord(targetKind: .track, targetID: track.id, tagID: tag.id)
+        let detachedAlbum = AlbumRecord(title: "Detached")
+        original.insert(detachedAlbum)
         original.insert(track)
         original.insert(session)
         original.insert(playlist)
@@ -140,6 +151,7 @@ struct LocalLibraryStorageTests {
         return MigrationCatalogFixture(
             artistID: artist.id,
             albumID: album.id,
+            detachedAlbumID: detachedAlbum.id,
             trackID: track.id,
             lyricID: lyric.id,
             lastPlayedAt: track.lastPlayedAt,

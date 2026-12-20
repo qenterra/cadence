@@ -97,6 +97,17 @@ enum LibraryGRDBMigration {
     ) throws {
         var descriptor = FetchDescriptor<T>()
         descriptor.includePendingChanges = false
+        // DefaultStore faults are local to the legacy store; only resolved
+        // relationship identifiers can be remapped into a portable snapshot.
+        guard let entity = context.container.schema.entity(for: T.self) else {
+            throw LibraryGRDBError.incompleteMigration
+        }
+        descriptor.relationshipKeyPathsForPrefetching = try entity.relationships.map { relationship in
+            guard let path = relationship.keypath as? PartialKeyPath<T> else {
+                throw LibraryGRDBError.incompleteMigration
+            }
+            return path
+        }
         for model in try context.fetch(descriptor, batchSize: 256) {
             try Task.checkCancellation()
             guard let id = mapping[model.persistentModelID] else { throw LibraryGRDBError.incompleteMigration }
