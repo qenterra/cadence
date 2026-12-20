@@ -128,7 +128,7 @@ struct ProductionHomeView: View {
                 .background(CadenceTheme.contentBackground)
         } else if store.catalogCounts.liveTrackCount == 0 {
             VStack(spacing: 0) {
-                CadencePageHeader("Home")
+                CadencePageHeader(NavigationDestination.home.title)
                     .padding(CadenceLayout.pageInset)
                 EmptyLibraryView(
                     title: "Your Library Is Empty",
@@ -147,7 +147,7 @@ struct ProductionHomeView: View {
                     await store.refresh(.home)
                 },
                 content: {
-                    CadencePageHeader("Home")
+                    CadencePageHeader(NavigationDestination.home.title)
 
                     ForEach(visibleSections) { section in
                         switch section {
@@ -174,7 +174,7 @@ struct ProductionHomeView: View {
             limit: 6
         )
         if !tracks.isEmpty {
-            HomeShelf(title: "Recently Played") {
+            HomeShelf(title: String(localized: "Recently Played")) {
                 HomeTrackGrid(
                     model: model,
                     tracks: tracks,

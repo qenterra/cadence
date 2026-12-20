@@ -201,6 +201,16 @@
         }
       }
     },
+    "Showing %@+" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Показано: %@+"
+          }
+        }
+      }
+    },
     "Showing the first 100 missing files." : {
       "localizations" : {
         "ru" : {
@@ -707,6 +717,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Экспортировать плейлист…"
+          }
+        }
+      }
+    },
+    "Playlist" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Плейлист"
           }
         }
       }
@@ -2225,6 +2245,16 @@
         }
       }
     },
+    "Albums: %@ · Tracks: %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Альбомов: %1$@ · Треков: %2$@"
+          }
+        }
+      }
+    },
     "All" : {
       "localizations" : {
         "ru" : {
@@ -3355,11 +3385,22 @@
       }
     },
     "Clear" : {
+      "extractionState" : "stale",
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
             "value" : "Очистить"
+          }
+        }
+      }
+    },
+    "Clear Up Next" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убрать следующие треки"
           }
         }
       }
@@ -3370,6 +3411,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалить тайминг"
+          }
+        }
+      }
+    },
+    "Click" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нажатие"
           }
         }
       }
@@ -4423,6 +4474,16 @@
         }
       }
     },
+    "Drag sections to reorder them, or focus a checkbox and press Option–Up or Option–Down." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Чтобы изменить порядок разделов, перетаскивайте их или выберите флажок и нажмите ⌥↑ или ⌥↓."
+          }
+        }
+      }
+    },
     "Drag to change its sidebar position." : {
       "localizations" : {
         "ru" : {
@@ -4927,6 +4988,16 @@
         }
       }
     },
+    "Extend Selection" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Расширить выделение"
+          }
+        }
+      }
+    },
     "External File" : {
       "localizations" : {
         "ru" : {
@@ -5023,6 +5094,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Файл недоступен"
+          }
+        }
+      }
+    },
+    "Files" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Файлы"
           }
         }
       }
@@ -6342,6 +6423,16 @@
         }
       }
     },
+    "No active queue" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Нет активной очереди"
+          }
+        }
+      }
+    },
     "No Collection Selected" : {
       "localizations" : {
         "ru" : {
@@ -6533,6 +6624,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Здесь пока ничего нет"
+          }
+        }
+      }
+    },
+    "Nothing is playing." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Сейчас ничего не играет."
+          }
+        }
+      }
+    },
+    "Nothing is queued after this track." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "После этого трека ничего не запланировано."
           }
         }
       }
@@ -6993,6 +7104,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Воспроизвести или приостановить"
+          }
+        }
+      }
+    },
+    "Play Selected Track" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Воспроизвести выбранный трек"
           }
         }
       }
@@ -7573,6 +7694,16 @@
         }
       }
     },
+    "Remove Selected Tracks" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Удалить выбранные треки"
+          }
+        }
+      }
+    },
     "Remove Track Artwork" : {
       "extractionState" : "stale",
       "localizations" : {
@@ -7620,6 +7751,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Удалённый трек"
+          }
+        }
+      }
+    },
+    "Removes upcoming tracks without stopping playback." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Убирает предстоящие треки, не останавливая воспроизведение."
           }
         }
       }
@@ -7948,6 +8089,16 @@
         }
       }
     },
+    "Results for “%@”" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Результаты для «%@»"
+          }
+        }
+      }
+    },
     "Resume after audio output reconnects" : {
       "localizations" : {
         "ru" : {
@@ -8249,6 +8400,26 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Сканирование музыки"
+          }
+        }
+      }
+    },
+    "Search" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск"
+          }
+        }
+      }
+    },
+    "Search Library" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Поиск по медиатеке"
           }
         }
       }
@@ -8804,6 +8975,16 @@
         }
       }
     },
+    "Smart Collection" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Смарт-коллекция"
+          }
+        }
+      }
+    },
     "Smart Collections" : {
       "localizations" : {
         "ru" : {
@@ -8862,6 +9043,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Источник"
+          }
+        }
+      }
+    },
+    "Space" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Пробел"
           }
         }
       }
@@ -9592,6 +9783,16 @@
         }
       }
     },
+    "Toggle Selection" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Добавить в выделение или снять его"
+          }
+        }
+      }
+    },
     "Track" : {
       "localizations" : {
         "ru" : {
@@ -9872,6 +10073,16 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Далее"
+          }
+        }
+      }
+    },
+    "Up Next · %@" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Далее · %@"
           }
         }
       }

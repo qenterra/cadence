@@ -180,6 +180,7 @@ extension ProductionPlaybackQueuePanel {
                     .fill(CadenceTheme.separator)
                     .frame(height: 1)
             }
+            .accessibilityAddTraits(.isHeader)
     }
 
     func emptyMessage(
@@ -187,9 +188,9 @@ extension ProductionPlaybackQueuePanel {
     ) -> String {
         switch kind {
         case .current:
-            "Nothing is playing."
+            String(localized: "Nothing is playing.")
         case .upNext:
-            "Nothing is queued after this track."
+            String(localized: "Nothing is queued after this track.")
         }
     }
 
@@ -198,21 +199,21 @@ extension ProductionPlaybackQueuePanel {
     ) -> String {
         switch source {
         case .album:
-            "Album"
+            String(localized: "Album")
         case .artist:
-            "Artist"
+            String(localized: "Artist")
         case .smartCollection:
-            "Smart Collection"
+            String(localized: "Smart Collection")
         case .playlist:
-            "Playlist"
+            String(localized: "Playlist")
         case .favorites:
-            "Favorites"
+            String(localized: "Favorites")
         case .allTracks:
-            "Library"
+            String(localized: "Library")
         case .externalFiles:
-            "Files"
+            String(localized: "Files")
         case .adHoc:
-            "Queue"
+            String(localized: "Queue")
         }
     }
 }

@@ -85,12 +85,17 @@ struct SecondAuditPresentationTests {
         )
     }
 
-    @Test("Now Playing names the secondary panel once with user-facing language")
+    @Test("The panel labels the whole queue separately from upcoming tracks")
     func nowPlayingPanelLabels() {
         #expect(NowPlayingPanel.lyrics.title == "Lyrics")
-        #expect(NowPlayingPanel.queue.title == "Up Next")
-        #expect(!NowPlayingPanelPresentation.showsRedundantHeaderTitle)
-        #expect(!NowPlayingPanelPresentation.showsUpNextSectionTitle)
+        #expect(NowPlayingPanel.queue.title == "Queue")
+    }
+
+    @Test("The current track and upcoming tracks have separate queue headings")
+    func queueSectionLabels() {
+        #expect(ProductionQueueSectionKind.current.title(itemCount: 1) == "Now Playing")
+        #expect(ProductionQueueSectionKind.upNext.title(itemCount: 0) == "Up Next")
+        #expect(ProductionQueueSectionKind.upNext.title(itemCount: 3) == "Up Next · 3")
     }
 
     @Test("Import selection copy uses exact counts and production language")

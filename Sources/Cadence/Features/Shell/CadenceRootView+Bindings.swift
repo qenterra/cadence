@@ -25,7 +25,7 @@ extension CadenceRootView {
     }
 
     var searchHelp: String {
-        "Search Library"
+        String(localized: "Search Library")
     }
 
     var shouldPresentProductionSearch: Bool {

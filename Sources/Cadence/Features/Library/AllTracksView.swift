@@ -123,7 +123,7 @@ struct AllTracksView: View {
 
     private var header: some View {
         CadencePageHeader(
-            "Tracks",
+            NavigationDestination.allTracks.title,
             subtitle: "\(store.catalogCounts.liveTrackCount) tracks"
         ) {
             Button("Shuffle", systemImage: "shuffle") {

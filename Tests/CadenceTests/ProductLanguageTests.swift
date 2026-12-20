@@ -138,6 +138,27 @@ struct ProductLanguageTests {
         #expect(placeholderMismatches.isEmpty)
     }
 
+    @Test("Search and shortcut labels resolve in the bundled Russian localization")
+    func russianSearchAndShortcutLabels() throws {
+        let russianURL = try #require(Bundle.main.url(forResource: "ru", withExtension: "lproj"))
+        let russian = try #require(Bundle(url: russianURL))
+
+        let prompt = russian.localizedString(forKey: "Search Library", value: nil, table: nil)
+        #expect(prompt == "Поиск по медиатеке")
+
+        let resultTemplate = russian.localizedString(forKey: "Results for “%@”", value: nil, table: nil)
+        let query = "Autechre / Живой сет"
+        #expect(String(format: resultTemplate, query) == "Результаты для «\(query)»")
+        let countTemplate = russian.localizedString(forKey: "Showing %@+", value: nil, table: nil)
+        #expect(String(format: countTemplate, "30") == "Показано: 30+")
+
+        for key in ["Play Selected Track", "Extend Selection", "Toggle Selection", "Remove Selected Tracks"] {
+            #expect(russian.localizedString(forKey: key, value: nil, table: nil) != key)
+        }
+        #expect(ShortcutKey.z.glyph == "Z")
+        #expect(ShortcutKey.x.glyph == "X")
+    }
+
     private static func placeholders(in value: String) -> [String] {
         let expression = try? NSRegularExpression(
             pattern: #"%(?:\d+\$)?(?:@|lld)"#
