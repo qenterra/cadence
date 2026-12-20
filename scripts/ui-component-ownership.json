@@ -5962,6 +5962,10 @@
       "dependencies": {
         "data": [
           {
+            "symbol": "colorScheme",
+            "role": "data"
+          },
+          {
             "symbol": "dragPayload",
             "role": "data"
           },
