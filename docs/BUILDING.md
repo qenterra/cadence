@@ -137,9 +137,10 @@ archive, change `appcast.xml`, or constitute a verified public release.
 The 1.0.3 public distribution and the separate Developer ID/notarization
 workflow are documented in [Software updates](UPDATES.md).
 
-GitHub Actions runs the hosted lint and release contract checks and a separate
-native build and test job on the Xcode 27 runner. To record a release
-attestation, run `bash scripts/verify.sh --release-attestation` locally.
+GitHub Actions runs the locked Rust tests, lint, and release contract checks.
+The hosted workflow skips Xcode builds and native tests; run the full gate on
+a Mac with Xcode 27. To record a release attestation, run
+`bash scripts/verify.sh --release-attestation` locally.
 
 ## Local-only paths
 
