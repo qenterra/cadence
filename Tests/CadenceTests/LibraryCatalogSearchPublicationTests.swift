@@ -67,6 +67,25 @@ struct LibraryCatalogSearchPublicationTests {
         #expect(newResults?.tracks.map(\.id) == [track.id])
     }
 
+    @Test("Catalog search isolates facets, literal quotes and short tokens")
+    func catalogIndexScopesTermsToEachFacet() async throws {
+        let fixture = try LibraryEpochFixture(title: "Café Ёж \"Pulse\"")
+        let repository = fixture.repository
+        let index = CatalogSubstringIndex(container: fixture.container)
+        let tracks = try #require(
+            try await index.search(repository: repository, query: "CAFE ёж", group: .tracks)
+        )
+        #expect(tracks.tracks.map(\.id) == [fixture.trackID])
+        #expect(tracks.albums.isEmpty && tracks.artists.isEmpty && tracks.tags.isEmpty)
+
+        let quoted = try #require(try await index.search(repository: repository, query: "\"pulse\""))
+        #expect(quoted.tracks.map(\.id) == [fixture.trackID])
+        let wrongFacet = try #require(try await index.search(repository: repository, query: "flac", group: .artists))
+        #expect(wrongFacet.isEmpty)
+        let lyrics = try #require(try await index.search(repository: repository, query: "café", group: .lyrics))
+        #expect(lyrics.isEmpty)
+    }
+
     @Test("A stale catalog-search result cannot replace reattached results")
     func staleSearchResultCannotAffectReattachedLibrary() async throws {
         let libraryA = try LibraryEpochFixture(title: "Library A")

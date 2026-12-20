@@ -158,8 +158,7 @@ actor CatalogSubstringIndex {
                 try await database.write { db in
                     try db.execute(sql: """
                     CREATE VIRTUAL TABLE catalog_lookup USING fts5(
-                        search_key, sort_key UNINDEXED, entity_id UNINDEXED,
-                        sort_identity UNINDEXED, category UNINDEXED,
+                        tracks, albums, artists, tags, sort_key UNINDEXED, entity_id UNINDEXED, sort_identity UNINDEXED,
                         tokenize='trigram case_sensitive 1'
                     );
                     CREATE TABLE catalog_keys (key TEXT PRIMARY KEY, rowid INTEGER NOT NULL);
@@ -188,17 +187,20 @@ actor CatalogSubstringIndex {
     }
 
     private static func write(_ documents: [CatalogIndexEntry], in db: Database) throws {
-        let insert = try db.makeStatement(sql: """
-        INSERT INTO catalog_lookup(search_key, sort_key, entity_id, sort_identity, category) VALUES (?, ?, ?, ?, ?)
-        """)
+        let inserts = try Dictionary(uniqueKeysWithValues: groups.map { group in
+            let statement = try db.cachedStatement(sql: """
+            INSERT INTO catalog_lookup(\(group.rawValue), sort_key, entity_id, sort_identity) VALUES (?, ?, ?, ?)
+            """)
+            return (group, statement)
+        })
         let map = try db.makeStatement(sql: "INSERT INTO catalog_keys (key, rowid) VALUES (?, ?)")
         for (offset, document) in documents.enumerated() {
             if offset.isMultiple(of: 512) {
                 try Task.checkCancellation()
             }
+            guard let insert = inserts[document.group] else { continue }
             try insert.execute(arguments: [
-                document.searchText ?? document.key, document.key, document.id.uuidString,
-                document.identity, document.group.rawValue,
+                document.searchText ?? document.key, document.key, document.id.uuidString, document.identity,
             ])
             if let key = document.modelKey {
                 try map.execute(arguments: [key, db.lastInsertedRowID])
@@ -232,10 +234,14 @@ actor CatalogSubstringIndex {
             var matches: [CatalogSearchGroup: [CatalogIndexEntry]] = [:]
             for group in groups {
                 try Task.checkCancellation()
-                var clauses = ["catalog_lookup MATCH ?", "category = ?"]
-                var arguments: StatementArguments = [expression, group.rawValue]
+                // Match only the facet's indexed column. A shared text column forces SQLite
+                // to open every matching track merely to discard it from the other facets.
+                guard Self.groups.contains(group) else { continue }
+                let column = group.rawValue
+                var clauses = ["\(column) MATCH ?"]
+                var arguments: StatementArguments = [expression]
                 for token in short {
-                    clauses.append("instr(search_key, ?) > 0")
+                    clauses.append("instr(\(column), ?) > 0")
                     arguments += [token]
                 }
                 if let cursor {
