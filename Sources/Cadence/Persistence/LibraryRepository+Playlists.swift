@@ -242,7 +242,12 @@ extension LibraryRepository {
         let name = try validatedPlaylistName(requestedName)
         let record = PlaylistRecord(name: name)
         modelContext.insert(record)
-        try modelContext.save()
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
         return LibraryPlaylistProjection(
             id: record.id,
             name: record.name,
