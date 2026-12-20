@@ -120,16 +120,13 @@ struct ProductLanguageTests {
                 let entry = rawEntry as? [String: Any],
                 let localizations = entry["localizations"] as? [String: Any],
                 let russian = localizations["ru"] as? [String: Any],
-                let unit = russian["stringUnit"] as? [String: Any],
-                unit["state"] as? String == "translated",
-                let value = unit["value"] as? String,
-                !value.isEmpty
+                let values = Self.reviewedRussianValues(russian)
             else {
                 missing.append(key)
                 continue
             }
 
-            if Self.placeholders(in: key) != Self.placeholders(in: value) {
+            if values.contains(where: { Self.placeholders(in: key) != Self.placeholders(in: $0) }) {
                 placeholderMismatches.append(key)
             }
         }
@@ -157,6 +154,26 @@ struct ProductLanguageTests {
         }
         #expect(ShortcutKey.z.glyph == "Z")
         #expect(ShortcutKey.x.glyph == "X")
+    }
+
+    private static func reviewedRussianValues(_ entry: [String: Any]) -> [String]? {
+        if let variants = entry["variations"] as? [String: Any],
+           let plural = variants["plural"] as? [String: [String: Any]] {
+            let forms = ["one", "few", "many", "other"]
+            guard Set(plural.keys) == Set(forms) else { return nil }
+            let values = forms.compactMap { plural[$0].flatMap(reviewedString) }
+            return values.count == forms.count ? values : nil
+        }
+        return reviewedString(entry).map { [$0] }
+    }
+
+    private static func reviewedString(_ entry: [String: Any]) -> String? {
+        guard let unit = entry["stringUnit"] as? [String: Any],
+              unit["state"] as? String == "translated",
+              let value = unit["value"] as? String, !value.isEmpty else {
+            return nil
+        }
+        return value
     }
 
     private static func placeholders(in value: String) -> [String] {

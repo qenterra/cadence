@@ -175,7 +175,7 @@ extension ProductionHomeView {
                         HomeDestinationTile(
                             model: model,
                             title: playlist.name,
-                            subtitle: "\(playlist.trackCount) tracks",
+                            subtitle: CatalogCountCaption.tracks(playlist.trackCount),
                             artworkID: playlist.customArtworkID,
                             placeholder: .playlist,
                             activationTarget: CatalogActivationTarget(

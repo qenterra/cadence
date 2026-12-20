@@ -35,8 +35,8 @@ struct LibraryFavoritesView: View {
 
     private var header: some View {
         CadencePageHeader(
-            "Favorites",
-            subtitle: "\(favoriteCount) saved"
+            NavigationDestination.favorites.title,
+            subtitle: String(localized: "\(favoriteCount) saved")
         ) {
             if section == .songs, !store.favoriteTrackIDs.isEmpty {
                 Button("Shuffle", systemImage: "shuffle") {

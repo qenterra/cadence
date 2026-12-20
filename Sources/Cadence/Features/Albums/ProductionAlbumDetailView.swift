@@ -340,7 +340,7 @@ private extension ProductionAlbumDetailView {
     }
 
     func albumMetadata(_ album: LibraryAlbumProjection) -> String {
-        var parts = ["\(album.trackCount) tracks"]
+        var parts = [CatalogCountCaption.tracks(album.trackCount)]
         if let year = album.year {
             parts.append(year.formatted(.number.grouping(.never)))
         }

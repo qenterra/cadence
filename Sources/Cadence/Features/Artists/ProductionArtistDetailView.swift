@@ -240,7 +240,7 @@ private extension ProductionArtistDetailView {
                 .lineLimit(1)
             Text(
                 album.year?.formatted(.number.grouping(.never))
-                    ?? "\(album.trackCount) tracks"
+                    ?? CatalogCountCaption.tracks(album.trackCount)
             )
             .font(.caption)
             .foregroundStyle(.secondary)
@@ -296,7 +296,7 @@ private extension ProductionArtistDetailView {
                         .fixedSize(horizontal: false, vertical: true)
                 }
                 Text(
-                    "\(artist.albumCount) albums · \(artist.trackCount) tracks"
+                    CatalogCountCaption.artistMetadata(albums: artist.albumCount, tracks: artist.trackCount)
                 )
                 .foregroundStyle(.secondary)
                 HStack(spacing: 10) {
