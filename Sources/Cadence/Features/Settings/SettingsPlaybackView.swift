@@ -75,7 +75,7 @@ struct SettingsPlaybackView: View {
     }
 
     private var playbackBehaviorCard: some View {
-        SettingsCard(title: "Playback behavior", symbol: "play.circle") {
+        SettingsCard(title: String(localized: "Playback behavior"), symbol: "play.circle") {
             SettingsToggleRow("Restore queue on launch", isOn: $restoresQueue)
 
             Picker("Previous button", selection: previousBehaviorBinding) {

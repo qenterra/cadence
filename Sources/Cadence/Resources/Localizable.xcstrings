@@ -1005,6 +1005,26 @@
         }
       }
     },
+    "Playback behavior" : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Управление воспроизведением"
+          }
+        }
+      }
+    },
+    "Card size controls album and artist artwork throughout Cadence, including Home. Recently Played has its own size. Text size changes interface labels, headings, menus, and track-list text—not artwork." : {
+      "localizations" : {
+        "ru" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Размер карточек меняет обложки альбомов и фото исполнителей во всём Каденс, в том числе на Главной. У раздела «Недавно прослушанные» отдельный размер. Размер текста влияет на подписи, заголовки, меню и список треков, но не на обложки."
+          }
+        }
+      }
+    },
     "Sleep Timer" : {
       "localizations" : {
         "ru" : {

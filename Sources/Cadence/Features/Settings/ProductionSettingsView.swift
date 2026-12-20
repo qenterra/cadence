@@ -254,11 +254,11 @@ struct ProductionSettingsView: View {
                 }
             }
 
-            Text(
-                "Card size controls album and artist artwork throughout Cadence, "
-                    + "including Home. Recently Played has its own size. Text size "
-                    + "changes interface labels, headings, menus, and track-list text—not artwork."
-            )
+            Text("""
+            Card size controls album and artist artwork throughout Cadence, \
+            including Home. Recently Played has its own size. Text size \
+            changes interface labels, headings, menus, and track-list text—not artwork.
+            """)
             .font(.caption)
             .foregroundStyle(.secondary)
         }

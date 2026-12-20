@@ -156,6 +156,21 @@ struct ProductLanguageTests {
         #expect(ShortcutKey.x.glyph == "X")
     }
 
+    @Test("Playback and appearance settings copy is available in the bundled Russian localization")
+    func russianSettingsCopy() throws {
+        let russianURL = try #require(Bundle.main.url(forResource: "ru", withExtension: "lproj"))
+        let russian = try #require(Bundle(url: russianURL))
+        let help = """
+        Card size controls album and artist artwork throughout Cadence, \
+        including Home. Recently Played has its own size. Text size \
+        changes interface labels, headings, menus, and track-list text—not artwork.
+        """
+        #expect(russian.localizedString(forKey: "Playback behavior", value: nil, table: nil)
+            == "Управление воспроизведением")
+        #expect(russian.localizedString(forKey: help, value: nil, table: nil)
+            .hasPrefix("Размер карточек меняет обложки альбомов"))
+    }
+
     private static func reviewedRussianValues(_ entry: [String: Any]) -> [String]? {
         if let variants = entry["variations"] as? [String: Any],
            let plural = variants["plural"] as? [String: [String: Any]] {

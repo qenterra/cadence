@@ -76,21 +76,27 @@ struct LibraryActivitySettingsView: View {
 
     private var recovery: some View {
         SettingsCard(title: String(localized: "Library Backup"), symbol: "externaldrive.badge.timemachine") {
-            HStack {
-                Button("Create Library Backup…") { model.exportLibraryBackup() }
-                    .disabled(
-                        model.isMovingLibrary || model.pendingCloudImport
-                            || model.importPreviewStage == .importing || model.librarySession.availability != .ready
-                    )
-                Button("Connect Existing Library…") { model.connectExistingLibrary() }
-                    .disabled(model.isMovingLibrary || model.importPreviewStage == .importing)
-                Button("Restore Backup…") { model.restoreLibraryBackup() }
-                    .disabled(model.isMovingLibrary || model.importPreviewStage == .importing)
+            ViewThatFits(in: .horizontal) {
+                HStack { recoveryActions }
+                VStack(alignment: .leading) { recoveryActions }
             }
             if model.isMovingLibrary {
                 ProgressView().controlSize(.small)
             }
         }
+    }
+
+    @ViewBuilder
+    private var recoveryActions: some View {
+        Button("Create Library Backup…") { model.exportLibraryBackup() }
+            .disabled(
+                model.isMovingLibrary || model.pendingCloudImport
+                    || model.importPreviewStage == .importing || model.librarySession.availability != .ready
+            )
+        Button("Connect Existing Library…") { model.connectExistingLibrary() }
+            .disabled(model.isMovingLibrary || model.importPreviewStage == .importing)
+        Button("Restore Backup…") { model.restoreLibraryBackup() }
+            .disabled(model.isMovingLibrary || model.importPreviewStage == .importing)
     }
 
     private var inventory: some View {
