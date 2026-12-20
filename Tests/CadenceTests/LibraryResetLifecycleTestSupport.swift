@@ -101,7 +101,7 @@ struct LibraryResetLifecycleTestContext {
             runtimeEnvironment: .production,
             importRuntimeAvailability: .available,
             librarySession: session,
-            libraryResetter: ManagedLibraryResetter()
+            libraryResetter: ManagedLibraryResetter(fileManager: FixtureTrashFileManager(root: directory))
         )
         return Self(
             directory: directory,
