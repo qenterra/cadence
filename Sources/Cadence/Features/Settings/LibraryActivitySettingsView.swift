@@ -10,8 +10,13 @@ struct LibraryActivitySettingsView: View {
     @State private var cloudChoice = false
     @State private var macChoice = false
 
-    private var cloud: Bool { model.librarySession.location?.usesCloudDrive == true }
-    private var snapshot: LibraryHealthSnapshot { model.libraryHealth.snapshot }
+    private var cloud: Bool {
+        model.librarySession.location?.usesCloudDrive == true
+    }
+
+    private var snapshot: LibraryHealthSnapshot {
+        model.libraryHealth.snapshot
+    }
 
     var body: some View {
         VStack(spacing: SettingsLayoutMetrics.sectionSpacing) {
@@ -27,7 +32,9 @@ struct LibraryActivitySettingsView: View {
         }
         .task(id: model.librarySession.location?.packageURL) {
             while !Task.isCancelled {
-                if cloud { await measureCache(clean: true) }
+                if cloud {
+                    await measureCache(clean: true)
+                }
                 await model.checkLibraryHealth()
                 let interval: Duration = snapshot.pending > 0 ? .seconds(30) : .seconds(120)
                 do { try await Task.sleep(for: interval) } catch { return }
@@ -49,7 +56,11 @@ struct LibraryActivitySettingsView: View {
         }
         .alert("Library Activity", isPresented: Binding(
             get: { model.libraryHealthActionMessage != nil },
-            set: { if !$0 { model.libraryHealthActionMessage = nil } }
+            set: {
+                if !$0 {
+                    model.libraryHealthActionMessage = nil
+                }
+            }
         )) {
             Button("OK") { model.libraryHealthActionMessage = nil }
         } message: {
@@ -68,7 +79,9 @@ struct LibraryActivitySettingsView: View {
                 Button("Restore Backup…") { model.restoreLibraryBackup() }
                     .disabled(model.isMovingLibrary || model.importPreviewStage == .importing)
             }
-            if model.isMovingLibrary { ProgressView().controlSize(.small) }
+            if model.isMovingLibrary {
+                ProgressView().controlSize(.small)
+            }
         }
     }
 
@@ -80,14 +93,22 @@ struct LibraryActivitySettingsView: View {
             Button("Check Now", systemImage: "arrow.clockwise") {
                 Task {
                     model.linkedLibrarySources.refresh()
-                    if cloud, model.cloudLibrarySync.status == .synced { model.cloudLibrarySync.requestSync() }
-                    if cloud { await measureCache(clean: true) }
+                    if cloud, model.cloudLibrarySync.status == .synced {
+                        model.cloudLibrarySync.requestSync()
+                    }
+                    if cloud {
+                        await measureCache(clean: true)
+                    }
                     await model.checkLibraryHealth()
                 }
             }
             .disabled(model.libraryHealth.running)
-            if let error = model.libraryHealth.error { Text(error).font(.caption) }
-            if model.libraryHealth.running { ProgressView().controlSize(.small) }
+            if let error = model.libraryHealth.error {
+                Text(error).font(.caption)
+            }
+            if model.libraryHealth.running {
+                ProgressView().controlSize(.small)
+            }
             LabeledContent("Indexed Tracks", value: snapshot.indexed.formatted())
             LabeledContent("Available on This Mac", value: snapshot.onDevice.formatted())
             if cloud {
@@ -267,7 +288,9 @@ struct LibraryActivitySettingsView: View {
     }
 
     private func measureCache(clean: Bool = false) async {
-        if clean { _ = try? await CloudPlaybackCache.shared.clean() }
+        if clean {
+            _ = try? await CloudPlaybackCache.shared.clean()
+        }
         cacheBytes = await (try? CloudPlaybackCache.shared.bytesOnDisk()) ?? 0
     }
 }

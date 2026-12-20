@@ -200,7 +200,9 @@ private struct TagEvidenceIndex {
         var trackIndexes: [TrackPreview.ID: Int] = [:]
         var packed: [Int] = []
         self.tracks = tracks.enumerated().map { index, track in
-            if trackIndexes[track.id] == nil { trackIndexes[track.id] = index }
+            if trackIndexes[track.id] == nil {
+                trackIndexes[track.id] = index
+            }
             let album = albumIndexes[track.albumID] ?? albumIndexes.count
             if albumIndexes[track.albumID] == nil {
                 albumIndexes[track.albumID] = album

@@ -49,7 +49,9 @@ enum PlaybackEqualizerMode: String, CaseIterable, Identifiable, Sendable {
     case manual
     case headphoneCorrection
 
-    var id: Self { self }
+    var id: Self {
+        self
+    }
 
     var title: String {
         switch self {
@@ -156,7 +158,11 @@ enum HeadphoneEQImport {
 
     static func read(url: URL) throws -> HeadphoneEQPreset {
         let accessing = url.startAccessingSecurityScopedResource()
-        defer { if accessing { url.stopAccessingSecurityScopedResource() } }
+        defer {
+            if accessing {
+                url.stopAccessingSecurityScopedResource()
+            }
+        }
         let data: Data
         do {
             data = try BoundedFileReader.read(url, maximumBytes: maximumBytes)
@@ -185,7 +191,9 @@ enum HeadphoneEQImport {
                let value = Double(tokens[0]), (-60 ... 0).contains(value) {
                 preamp = value
             } else if label == "filter" || label.hasPrefix("filter ") {
-                if tokens.first?.uppercased() == "OFF" { continue }
+                if tokens.first?.uppercased() == "OFF" {
+                    continue
+                }
                 guard let band = filter(tokens) else { throw HeadphoneEQImportError.unsupportedLine(index + 1) }
                 bands.append(band)
                 guard bands.count <= HeadphoneEQPreset.maximumBands else { throw HeadphoneEQImportError.invalidPreset }

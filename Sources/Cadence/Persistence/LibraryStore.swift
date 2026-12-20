@@ -409,7 +409,9 @@ extension LibraryStore {
         let context = captureLibraryContext()
         catalogIndexWarmup = startAttachmentTask(context: context) { [weak self] in
             defer {
-                if let self, self.isCurrentLibraryContext(context) { self.catalogIndexWarmup = nil }
+                if let self, self.isCurrentLibraryContext(context) {
+                    self.catalogIndexWarmup = nil
+                }
             }
             let worker = Task.detached(priority: .utility) { await index.prepare() }
             await withTaskCancellationHandler {
@@ -440,7 +442,9 @@ extension LibraryStore {
             let index = catalogSubstringIndex
             let loader = loader ?? { repository, query in
                 try Task.checkCancellation()
-                if let indexed = try? await index?.search(repository: repository, query: query) { return indexed }
+                if let indexed = try? await index?.search(repository: repository, query: query) {
+                    return indexed
+                }
                 try Task.checkCancellation()
                 return try await repository.catalogSearch(query: query)
             }
@@ -639,7 +643,9 @@ private extension LibraryStore {
         repository: LibraryRepository,
         context: LibraryStoreContext
     ) async throws -> ResidentTrackCatalog {
-        if let task = residentTrackCatalogTask { return try await task.value }
+        if let task = residentTrackCatalogTask {
+            return try await task.value
+        }
         let generation = residentTrackCatalogGeneration
         let container = repository.modelContainer
         guard let task = startAttachmentTask(context: context, operation: {
@@ -653,7 +659,9 @@ private extension LibraryStore {
         }) else { throw CancellationError() }
         residentTrackCatalogTask = task
         do { return try await task.value } catch {
-            if generation == residentTrackCatalogGeneration { residentTrackCatalogTask = nil }
+            if generation == residentTrackCatalogGeneration {
+                residentTrackCatalogTask = nil
+            }
             throw error
         }
     }
@@ -664,7 +672,9 @@ private extension LibraryStore {
         repository: LibraryRepository,
         context: LibraryStoreContext
     ) async throws -> [UUID] {
-        if let cached = await repository.cachedTrackWindowOrder(query: query, version: version) { return cached }
+        if let cached = await repository.cachedTrackWindowOrder(query: query, version: version) {
+            return cached
+        }
         let container = repository.modelContainer
         guard let task = startAttachmentTask(context: context, operation: {
             let worker = Task.detached(priority: .utility) {

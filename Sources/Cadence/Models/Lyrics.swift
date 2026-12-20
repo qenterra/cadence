@@ -105,7 +105,9 @@ struct LyricDocument: Hashable, Sendable {
         )
     }
 
-    var timingStatus: LyricTimingStatus { timeline.status }
+    var timingStatus: LyricTimingStatus {
+        timeline.status
+    }
 
     func activeLine(at time: TimeInterval) -> LyricLine? {
         timeline.activeLineIndex(at: time).map { timeline.contentLines[$0] }
@@ -214,7 +216,9 @@ struct SynchronizedLyricTimeline: Sendable {
         for line in lines where !line.isBlank {
             ids.insert(line.id)
             content.append(line)
-            if let time = line.startTime { starts.append(time) }
+            if let time = line.startTime {
+                starts.append(time)
+            }
         }
         contentLines = content
         lineIDs = ids

@@ -84,7 +84,9 @@ private protocol LibrarySQLOptional {
 }
 
 extension Optional: LibrarySQLOptional {
-    fileprivate var unwrappedValue: Any? { map { $0 as Any } }
+    fileprivate var unwrappedValue: Any? {
+        map { $0 as Any }
+    }
 }
 
 private protocol LibrarySQLLiteral {
@@ -92,7 +94,9 @@ private protocol LibrarySQLLiteral {
 }
 
 extension PredicateExpressions.Value: LibrarySQLExpression, LibrarySQLLiteral {
-    fileprivate var literalValue: Any { value }
+    fileprivate var literalValue: Any {
+        value
+    }
 
     fileprivate func translate(in _: LibraryGRDBQuery) throws -> LibraryGRDBQuery.Fragment {
         try .init(sql: "?", arguments: StatementArguments([LibraryGRDBQuery.scalar(value)]))
@@ -113,7 +117,9 @@ private protocol LibraryRelationshipPath {
 }
 
 extension PredicateExpressions.KeyPath: LibraryRelationshipPath {
-    fileprivate var relationshipKeyPath: AnyKeyPath { keyPath }
+    fileprivate var relationshipKeyPath: AnyKeyPath {
+        keyPath
+    }
 }
 
 extension PredicateExpressions.OptionalFlatMap: LibrarySQLExpression {

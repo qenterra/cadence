@@ -38,11 +38,19 @@ extension CadenceAppModel {
         }
         Task {
             let access = selected.startAccessingSecurityScopedResource()
-            defer { if access { selected.stopAccessingSecurityScopedResource() } }
+            defer {
+                if access {
+                    selected.stopAccessingSecurityScopedResource()
+                }
+            }
             do {
                 let isCloud = CloudDriveAccess.contains(selected)
-                if cloud == true, !isCloud { throw CloudDriveError.chooseCloudFolder }
-                if cloud == false, isCloud { throw CloudDriveError.chooseLocalFolder }
+                if cloud == true, !isCloud {
+                    throw CloudDriveError.chooseCloudFolder
+                }
+                if cloud == false, isCloud {
+                    throw CloudDriveError.chooseLocalFolder
+                }
                 let parent = try isCloud ? cloudLibraryFolder(in: selected) : selected
                 await moveLibrary(to: parent)
             } catch {
@@ -67,7 +75,11 @@ extension CadenceAppModel {
         }
         Task {
             let access = selected.startAccessingSecurityScopedResource()
-            defer { if access { selected.stopAccessingSecurityScopedResource() } }
+            defer {
+                if access {
+                    selected.stopAccessingSecurityScopedResource()
+                }
+            }
             do {
                 let parent = try CloudDriveAccess.contains(selected) ? cloudLibraryFolder(in: selected) : selected
                 let location = ManagedLibraryLocation(musicDirectory: parent)
@@ -128,11 +140,17 @@ extension CadenceAppModel {
             isMoving: true
         )
         let sourceAccess = controller.retainActiveAccess()
-        defer { if let sourceAccess { controller.releaseRetainedAccess(sourceAccess) } }
+        defer {
+            if let sourceAccess {
+                controller.releaseRetainedAccess(sourceAccess)
+            }
+        }
         shutdownPlayback()
 
         do {
-            if try await importRecovery?.hasPendingCloudImport() == true { throw CloudDriveError.pendingImport }
+            if try await importRecovery?.hasPendingCloudImport() == true {
+                throw CloudDriveError.pendingImport
+            }
             if !source.usesCloudDrive, !FileManager.default.fileExists(atPath: source.packageURL.path) {
                 try await activateEmptyLibrary(
                     at: destinationParent,
@@ -235,7 +253,9 @@ private extension CadenceAppModel {
         }
         if selected.lastPathComponent == ManagedLibraryLocation.packageFilename {
             let parent = selected.deletingLastPathComponent()
-            if CloudDriveAccess.contains(parent) { return parent }
+            if CloudDriveAccess.contains(parent) {
+                return parent
+            }
         }
         let folder = selected.appending(path: "Cadence Library", directoryHint: .isDirectory)
         if !CloudDriveAccess.exists(folder) {

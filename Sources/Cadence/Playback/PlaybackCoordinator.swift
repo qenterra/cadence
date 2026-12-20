@@ -283,7 +283,7 @@ final class PlaybackCoordinator {
     func previous() async {
         if CadencePreferences.previousTrackBehavior(in: preferences)
             == .restartCurrent,
-           presentationTime() > 3 {
+            presentationTime() > 3 {
             await seek(to: 0)
         } else {
             await move(by: -1, reason: .manual)
@@ -296,7 +296,9 @@ final class PlaybackCoordinator {
         }
         var generator = SystemRandomNumberGenerator()
         queue.setShuffled(enabled, canonicalOrder: canonicalOrder, using: &generator)
-        if !enabled { canonicalOrder = queue.orderedTrackIDs }
+        if !enabled {
+            canonicalOrder = queue.orderedTrackIDs
+        }
         state.queue = queue
         publishState()
         Task {

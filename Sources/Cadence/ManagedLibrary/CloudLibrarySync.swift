@@ -45,14 +45,20 @@ final class CloudLibrarySync {
         }
         dirtyMarker = marker
         status = .idle
-        if changedLibrary { lastSyncedAt = nil }
+        if changedLibrary {
+            lastSyncedAt = nil
+        }
         guard package != nil, let container else { return }
         saveObserver = CloudCatalogSaveObserver(container: container) { [weak self] historyOnly in
             marker?.mark()
             Task { @MainActor in
                 guard let self, self.libraryGeneration == generation else { return }
-                if !historyOnly { libraryDidChange() }
-                if self.status != .paused, self.status != .conflict { self.requestSync() }
+                if !historyOnly {
+                    libraryDidChange()
+                }
+                if self.status != .paused, self.status != .conflict {
+                    self.requestSync()
+                }
             }
         }
         requestSync()
@@ -112,11 +118,15 @@ final class CloudLibrarySync {
                 let revision = dirtyMarker?.generation()
                 try await CloudLibraryCatalog.shared.keepLocalCatalog(package, identity: expectedIdentity)
                 guard let self, isCurrentSync(generation) else { return }
-                if let revision { dirtyMarker?.remove(generation: revision) }
+                if let revision {
+                    dirtyMarker?.remove(generation: revision)
+                }
                 worker = nil
                 lastSyncedAt = .now
                 status = .synced
-                if needsSync { requestSync() }
+                if needsSync {
+                    requestSync()
+                }
             } catch {
                 guard let self, isCurrentSync(generation) else { return }
                 worker = nil

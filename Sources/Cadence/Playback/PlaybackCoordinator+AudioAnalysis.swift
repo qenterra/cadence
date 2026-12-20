@@ -26,7 +26,9 @@ extension PlaybackCoordinator {
             }
             let key = track.contentHash ?? stamp.key
             let cache = AudioFeatureCache.shared
-            if let cached = await cache.analysis(for: key) { return cached }
+            if let cached = await cache.analysis(for: key) {
+                return cached
+            }
             guard let measured = try? AudioFeatureAnalyzer.analyze(
                 url: playbackURL,
                 duration: track.duration,

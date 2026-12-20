@@ -19,7 +19,9 @@ struct CloudCachePolicy: Equatable, Sendable {
         )
     }
 
-    var maxBytes: Int64 { Int64(gigabytes) * 1_000_000_000 }
+    var maxBytes: Int64 {
+        Int64(gigabytes) * 1_000_000_000
+    }
 }
 
 final class CloudCachedMedia: Sendable, Hashable {
@@ -37,8 +39,13 @@ final class CloudCachedMedia: Sendable, Hashable {
         Task { await cache.release(url) }
     }
 
-    static func == (lhs: CloudCachedMedia, rhs: CloudCachedMedia) -> Bool { lhs.url == rhs.url }
-    func hash(into hasher: inout Hasher) { hasher.combine(url) }
+    static func == (lhs: CloudCachedMedia, rhs: CloudCachedMedia) -> Bool {
+        lhs.url == rhs.url
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(url)
+    }
 }
 
 actor CloudPlaybackCache {
@@ -79,7 +86,9 @@ actor CloudPlaybackCache {
         }
         defer {
             downloads[target]?.waiters -= 1
-            if downloads[target]?.waiters == 0 { downloads[target] = nil }
+            if downloads[target]?.waiters == 0 {
+                downloads[target] = nil
+            }
             finishUse(of: target)
         }
         guard let bytes = try await worker.value else { return nil }
@@ -96,11 +105,15 @@ actor CloudPlaybackCache {
     @discardableResult
     func clean(clearing: Bool = false) throws -> Int64 {
         try reloadInventory(at: cacheRoot())
-        if clearing { pendingClear.formUnion(inventory.keys) }
+        if clearing {
+            pendingClear.formUnion(inventory.keys)
+        }
         let policy = CloudCachePolicy.current()
         let cutoff = Date().addingTimeInterval(-Double(policy.days) * 86400)
         for (url, entry) in inventory where !isInUse(url) {
-            if entry.date < cutoff || pendingClear.contains(url) { try remove(url) }
+            if entry.date < cutoff || pendingClear.contains(url) {
+                try remove(url)
+            }
         }
         try makeRoom(upTo: policy.maxBytes)
         return usedBytes
@@ -128,7 +141,9 @@ actor CloudPlaybackCache {
     }
 
     private func cacheRoot() throws -> URL {
-        if let root = loadedRoot ?? directory { return root }
+        if let root = loadedRoot ?? directory {
+            return root
+        }
         return try FileManager.default.url(
             for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
         )
@@ -195,7 +210,9 @@ actor CloudPlaybackCache {
         )
         var current: [URL: Entry] = [:]
         for url in files {
-            if let entry = try? entry(at: url) { current[url] = entry }
+            if let entry = try? entry(at: url) {
+                current[url] = entry
+            }
         }
         inventory = current
         usedBytes = current.values.reduce(0) { $0 + $1.bytes }
@@ -209,7 +226,9 @@ actor CloudPlaybackCache {
 
     private func finishUse(of url: URL) {
         guard !isInUse(url) else { return }
-        if pendingClear.contains(url) { try? remove(url) }
+        if pendingClear.contains(url) {
+            try? remove(url)
+        }
         try? makeRoom(upTo: CloudCachePolicy.current().maxBytes)
     }
 
@@ -234,7 +253,9 @@ actor CloudPlaybackCache {
         let inactive = inventory.filter { !isInUse($0.key) }.sorted { $0.value.date < $1.value.date }
         for (url, _) in inactive {
             try remove(url)
-            if usedBytes <= budget { break }
+            if usedBytes <= budget {
+                break
+            }
         }
     }
 }

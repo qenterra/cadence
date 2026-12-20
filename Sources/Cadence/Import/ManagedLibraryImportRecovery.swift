@@ -107,7 +107,9 @@ actor ManagedLibraryImportRecovery {
             do {
                 _ = try await repository.commitImport(manifest)
             } catch {
-                if destination.package.location.usesCloudDrive { throw error }
+                if destination.package.location.usesCloudDrive {
+                    throw error
+                }
                 try removeFinalAssetsOwnedBy(
                     manifest,
                     requireMissingStagedAsset: false

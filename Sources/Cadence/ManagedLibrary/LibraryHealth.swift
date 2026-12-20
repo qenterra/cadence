@@ -58,7 +58,11 @@ final class LibraryHealth {
         request = token
         running = true
         error = nil
-        defer { if request == token { running = false } }
+        defer {
+            if request == token {
+                running = false
+            }
+        }
         do {
             let entries = try await repository.libraryMediaEntries()
             let deviceID = Self.deviceID()
@@ -73,13 +77,17 @@ final class LibraryHealth {
         } catch is CancellationError {
             return
         } catch {
-            if request == token { self.error = error.localizedDescription }
+            if request == token {
+                self.error = error.localizedDescription
+            }
         }
     }
 
     private static func deviceID() -> UUID {
         let key = "libraryPresence.deviceID"
-        if let value = UserDefaults.standard.string(forKey: key), let id = UUID(uuidString: value) { return id }
+        if let value = UserDefaults.standard.string(forKey: key), let id = UUID(uuidString: value) {
+            return id
+        }
         let id = UUID()
         UserDefaults.standard.set(id.uuidString, forKey: key)
         return id
@@ -108,16 +116,24 @@ private actor LibraryHealthScanner {
         for item in entries {
             try Task.checkCancellation()
             let pinned = !offline.isEmpty && offline.contains(CloudOfflineLibrary.filename(id: item.id, hash: item.contentHash, path: item.path))
-            if pinned { result.pinned += 1 }
+            if pinned {
+                result.pinned += 1
+            }
             if let linked = LinkedMediaPath(item.path) {
                 guard let root = availableLinks[linked.sourceID] else {
                     result.unavailable += 1
-                    if pinned { result.onDevice += 1 }
+                    if pinned {
+                        result.onDevice += 1
+                    }
                     continue
                 }
                 let exists = linked.resolve(in: root).map { manager.fileExists(atPath: $0.path) } == true
-                if exists || pinned { result.onDevice += 1 }
-                if !exists { result.missing.append(item) }
+                if exists || pinned {
+                    result.onDevice += 1
+                }
+                if !exists {
+                    result.missing.append(item)
+                }
                 continue
             }
             guard let url = try? location.resolve(relativePath: item.path) else {
@@ -127,14 +143,23 @@ private actor LibraryHealthScanner {
             let state = cloud ? try? CloudDriveAccess.live.status(url, true) : nil
             let exists = manager.fileExists(atPath: url.path) || state?.isUbiquitous == true
             let cached = cloud && !cache.isEmpty && cache.contains(CloudPlaybackCache.key(for: url, hash: item.contentHash))
-            if pinned || cached || state?.isDownloaded == true || (state?.isUbiquitous != true && exists) { result.onDevice += 1 }
-            if state?.isUploaded == true { result.inCloud += 1 }
-            else if cloud, exists { result.pending += 1 }
+            if pinned || cached || state?.isDownloaded == true || (state?.isUbiquitous != true && exists) {
+                result.onDevice += 1
+            }
+            if state?.isUploaded == true {
+                result.inCloud += 1
+            } else if cloud, exists {
+                result.pending += 1
+            }
             if !exists {
                 let placeholder = url.deletingLastPathComponent().appending(path: "." + url.lastPathComponent + ".icloud")
-                if manager.fileExists(atPath: placeholder.path) { result.inCloud += 1 }
-                else if packageAvailable { result.missing.append(item) }
-                else { result.unavailable += 1 }
+                if manager.fileExists(atPath: placeholder.path) {
+                    result.inCloud += 1
+                } else if packageAvailable {
+                    result.missing.append(item)
+                } else {
+                    result.unavailable += 1
+                }
             }
         }
         if let identity = try? package.readIdentity() {

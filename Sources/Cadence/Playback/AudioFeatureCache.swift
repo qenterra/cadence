@@ -18,7 +18,9 @@ actor AudioFeatureCache {
         reader: MetadataReader = MetadataReader(),
         hasher: ContentHasher = ContentHasher()
     ) async throws -> CachedAudioInspection {
-        if let inspection = await shared.inspection(for: stamp) { return inspection }
+        if let inspection = await shared.inspection(for: stamp) {
+            return inspection
+        }
         async let metadata = reader.read(url: url)
         async let hash = hasher.sha256(of: url)
         let inspection = try await CachedAudioInspection(sha256: hash, metadata: metadata)
@@ -110,7 +112,9 @@ actor AudioFeatureCache {
     }
 
     private func open() throws -> DatabaseQueue {
-        if let database { return database }
+        if let database {
+            return database
+        }
         let url = try AudioCacheLocation.directory("Features-v1").appending(path: "Music.sqlite")
         let database = try DatabaseQueue(path: url.path)
         try database.write { db in

@@ -32,7 +32,11 @@ struct PlaylistsView: View {
         }
         .alert("Playlist File", isPresented: Binding(
             get: { model.playlistFileMessage != nil },
-            set: { if !$0 { model.playlistFileMessage = nil } }
+            set: {
+                if !$0 {
+                    model.playlistFileMessage = nil
+                }
+            }
         )) {
             Button("OK") { model.playlistFileMessage = nil }
         } message: {

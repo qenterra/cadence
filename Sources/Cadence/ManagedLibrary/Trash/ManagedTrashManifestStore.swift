@@ -53,7 +53,7 @@ struct ManagedTrashManifestStore {
         ).map { url in
             guard
                 try url.resourceValues(forKeys: [.isDirectoryKey])
-                    .isDirectory == true,
+                .isDirectory == true,
                 let operationID = UUID(uuidString: url.lastPathComponent)
             else {
                 throw LibraryTrashError.invalidManifest

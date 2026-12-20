@@ -127,7 +127,9 @@ extension LibraryStore {
                 return
             }
             availability = .ready
-            if preservingRows { trackCursor = previousCursor }
+            if preservingRows {
+                trackCursor = previousCursor
+            }
             recordOperationFailure(.trackPage, error: error)
         }
     }

@@ -67,7 +67,9 @@ extension LibraryRepository {
             }
             savedCount += try applyMetadataRepairs(repairs)
             guard !additions.isEmpty else {
-                if modelContext.hasChanges { try modelContext.save() }
+                if modelContext.hasChanges {
+                    try modelContext.save()
+                }
                 continue
             }
             let manifest = ManagedImportManifest(importID: UUID(), sourceDisplayName: sourceName, state: .filesCommitted, entries: additions)

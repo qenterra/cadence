@@ -50,7 +50,9 @@ extension LibraryStore {
         let generation = favoriteTrackPageGeneration
         isLoadingNextFavoriteTracks = true
         defer {
-            if generation == favoriteTrackPageGeneration { isLoadingNextFavoriteTracks = false }
+            if generation == favoriteTrackPageGeneration {
+                isLoadingNextFavoriteTracks = false
+            }
         }
         do {
             let repository = try requireRepository()

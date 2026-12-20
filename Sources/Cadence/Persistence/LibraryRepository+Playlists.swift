@@ -226,7 +226,9 @@ extension LibraryRepository {
         var remaining = order.filter { !moving.contains($0) }
         let index = anchor.flatMap(remaining.firstIndex) ?? remaining.endIndex
         remaining.insert(contentsOf: moved, at: index)
-        if remaining != order { try reorderPlaylist(playlistID: playlistID, orderedTrackIDs: remaining) }
+        if remaining != order {
+            try reorderPlaylist(playlistID: playlistID, orderedTrackIDs: remaining)
+        }
     }
 
     func createPlaylist(
@@ -285,7 +287,9 @@ extension LibraryRepository {
             $0.playlistID == id
         }
         let entries = try modelContext.fetch(FetchDescriptor(predicate: entryPredicate))
-        for entry in entries { modelContext.delete(entry) }
+        for entry in entries {
+            modelContext.delete(entry)
+        }
         modelContext.delete(playlist)
         try modelContext.save()
     }
@@ -338,7 +342,9 @@ extension LibraryRepository {
                 && trackIDs.contains($0.trackID)
         }
         let entries = try modelContext.fetch(FetchDescriptor(predicate: predicate))
-        for entry in entries { modelContext.delete(entry) }
+        for entry in entries {
+            modelContext.delete(entry)
+        }
         try normalizePlaylistPositions(playlistID: playlistID)
     }
 
@@ -368,7 +374,9 @@ extension LibraryRepository {
                 entry.position = position
             }
         }
-        if modelContext.hasChanges { try modelContext.save() }
+        if modelContext.hasChanges {
+            try modelContext.save()
+        }
     }
 
     func playlistTrackIDs(
@@ -455,7 +463,9 @@ private extension LibraryRepository {
         for (position, entry) in entries.enumerated() where entry.position != position {
             entry.position = position
         }
-        if modelContext.hasChanges { try modelContext.save() }
+        if modelContext.hasChanges {
+            try modelContext.save()
+        }
     }
 
     func validatedPlaylistName(

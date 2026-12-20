@@ -5,7 +5,9 @@ struct LinkedFolderChangeBatch: Sendable {
     var requiresFullScan = false
     var directories: Set<String> = []
 
-    var isEmpty: Bool { !requiresFullScan && directories.isEmpty }
+    var isEmpty: Bool {
+        !requiresFullScan && directories.isEmpty
+    }
 }
 
 private final class LinkedFolderEventInbox: @unchecked Sendable {
@@ -37,13 +39,20 @@ private final class LinkedFolderEventInbox: @unchecked Sendable {
         }
     }
 
-    func finish() { signal.finish() }
+    func finish() {
+        signal.finish()
+    }
 }
 
 @MainActor
 final class LinkedFolderEvents {
-    var events: AsyncStream<Void> { inbox.events }
-    var isWatching: Bool { stream != nil }
+    var events: AsyncStream<Void> {
+        inbox.events
+    }
+
+    var isWatching: Bool {
+        stream != nil
+    }
 
     private let inbox = LinkedFolderEventInbox()
     private var stream: FSEventStreamRef?
@@ -59,7 +68,9 @@ final class LinkedFolderEvents {
                 return UnsafeRawPointer(Unmanaged<LinkedFolderEventInbox>.fromOpaque(info).retain().toOpaque())
             },
             release: { info in
-                if let info { Unmanaged<LinkedFolderEventInbox>.fromOpaque(info).release() }
+                if let info {
+                    Unmanaged<LinkedFolderEventInbox>.fromOpaque(info).release()
+                }
             },
             copyDescription: nil
         )
@@ -90,8 +101,13 @@ final class LinkedFolderEvents {
         }
     }
 
-    func requestFullScan() { inbox.submit(paths: [], overflow: true) }
-    func takeChanges() -> LinkedFolderChangeBatch { inbox.take() }
+    func requestFullScan() {
+        inbox.submit(paths: [], overflow: true)
+    }
+
+    func takeChanges() -> LinkedFolderChangeBatch {
+        inbox.take()
+    }
 
     func stop() {
         if let stream {

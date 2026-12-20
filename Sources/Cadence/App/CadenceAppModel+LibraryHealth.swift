@@ -2,8 +2,13 @@ import AppKit
 import Foundation
 
 extension CadenceAppModel {
-    var libraryHealth: LibraryHealth { librarySession.store.libraryHealth }
-    var linkedLibrarySources: LinkedLibrarySources { librarySession.store.linkedLibrarySources }
+    var libraryHealth: LibraryHealth {
+        librarySession.store.libraryHealth
+    }
+
+    var linkedLibrarySources: LinkedLibrarySources {
+        librarySession.store.linkedLibrarySources
+    }
 
     func checkLibraryHealth() async {
         guard let location = librarySession.location, let repository = try? librarySession.store.requireRepository() else { return }
@@ -45,7 +50,11 @@ extension CadenceAppModel {
             ? cloudWrapper : selectedParent
         Task {
             let securityScope = selected.startAccessingSecurityScopedResource()
-            defer { if securityScope { selected.stopAccessingSecurityScopedResource() } }
+            defer {
+                if securityScope {
+                    selected.stopAccessingSecurityScopedResource()
+                }
+            }
             await openConflictingLibrary(at: parent)
         }
     }
@@ -89,7 +98,11 @@ extension CadenceAppModel {
         guard panel.runModal() == .OK, let parent = panel.url else { return }
         Task {
             let access = parent.startAccessingSecurityScopedResource()
-            defer { if access { parent.stopAccessingSecurityScopedResource() } }
+            defer {
+                if access {
+                    parent.stopAccessingSecurityScopedResource()
+                }
+            }
             libraryRelocationState.isMoving = true
             await linkedLibrarySources.suspend()
             defer {
@@ -171,7 +184,11 @@ extension CadenceAppModel {
         guard panel.runModal() == .OK, let source = panel.url else { return }
         Task {
             let securityScope = source.startAccessingSecurityScopedResource()
-            defer { if securityScope { source.stopAccessingSecurityScopedResource() } }
+            defer {
+                if securityScope {
+                    source.stopAccessingSecurityScopedResource()
+                }
+            }
             do {
                 try await LibraryMissingFileRepair.shared.repair(entry, from: source, location: location)
                 await checkLibraryHealth()

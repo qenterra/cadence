@@ -55,7 +55,9 @@ final class CloudOfflineLibrary {
                 selections = try JSONDecoder().decode(Set<CloudOfflineSelection>.self, from: Data(contentsOf: selectionFile))
             }
             cacheDirectory = directory
-            if !selections.isEmpty { refresh() }
+            if !selections.isEmpty {
+                refresh()
+            }
         } catch {
             status = error.localizedDescription
         }
@@ -64,7 +66,9 @@ final class CloudOfflineLibrary {
     func toggle(_ selection: CloudOfflineSelection) {
         guard let cacheDirectory else { return }
         var updated = selections
-        if updated.remove(selection) == nil { updated.insert(selection) }
+        if updated.remove(selection) == nil {
+            updated.insert(selection)
+        }
         do {
             try JSONEncoder().encode(updated).write(to: Self.selectionFile(in: cacheDirectory), options: .atomic)
             selections = updated
@@ -78,7 +82,9 @@ final class CloudOfflineLibrary {
     }
 
     func libraryDidChange() {
-        if !selections.isEmpty { refresh() }
+        if !selections.isEmpty {
+            refresh()
+        }
     }
 
     func localCopy(for track: PlaybackTrack) -> URL? {
@@ -214,10 +220,14 @@ private actor CloudOfflineCache {
             } catch is CancellationError {
                 throw CancellationError()
             } catch {
-                if firstFailure == nil { firstFailure = error }
+                if firstFailure == nil {
+                    firstFailure = error
+                }
             }
         }
-        if let firstFailure { throw firstFailure }
+        if let firstFailure {
+            throw firstFailure
+        }
     }
 
     private func install(source: URL, at destination: URL, track: PlaybackTrack, cacheDirectory: URL) async throws {

@@ -21,7 +21,9 @@ actor ManagedLibraryImportDestination {
         try package.createIdentityIfNeeded()
         if package.location.usesCloudDrive {
             try await CloudLibraryCatalog.shared.restoreIfMissing(package: package)
-            if let repository { return repository }
+            if let repository {
+                return repository
+            }
         }
         let container = try LibraryContainerFactory.persistentLocal(
             package: package
@@ -37,7 +39,9 @@ actor ManagedLibraryImportDestination {
 
     func prepareCachedCloudRepository(identity: LibraryIdentity) throws -> LibraryRepository? {
         expectedCloudIdentity = identity
-        if let repository { return repository }
+        if let repository {
+            return repository
+        }
         guard let container = try LibraryContainerFactory.cachedCloudCatalog(identity: identity) else { return nil }
         let repository = LibraryRepository(modelContainer: container)
         self.repository = repository
@@ -47,7 +51,9 @@ actor ManagedLibraryImportDestination {
     func validateCloudIdentity() async throws {
         guard package.location.usesCloudDrive else { return }
         let identity = try await CloudLibraryCatalog.shared.downloadedIdentity(package)
-        if let expectedCloudIdentity, identity != expectedCloudIdentity { throw CloudDriveError.invalidCatalog }
+        if let expectedCloudIdentity, identity != expectedCloudIdentity {
+            throw CloudDriveError.invalidCatalog
+        }
     }
 
     func duplicateEvidence(
@@ -61,7 +67,9 @@ actor ManagedLibraryImportDestination {
         for probe in probes where !evidence.exactHashes.contains(probe.contentHash) {
             try Task.checkCancellation()
             let candidates = await AudioFeatureCache.shared.acousticCandidates(for: probe)
-            if !candidates.isEmpty { matches[probe.contentHash] = candidates }
+            if !candidates.isEmpty {
+                matches[probe.contentHash] = candidates
+            }
         }
         let committed = try await repository.committedHashes(in: Array(Set(matches.values.joined())))
         evidence.acousticHashes = Set(matches.compactMap { hash, candidates in

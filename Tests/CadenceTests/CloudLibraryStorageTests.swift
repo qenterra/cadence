@@ -104,7 +104,9 @@ struct CloudLibraryStorageTests {
         let local = LocalLibraryCatalogLocation(applicationSupportDirectory: first, identity: identity)
         try fileManager.createDirectory(at: local.metadataDirectoryURL, withIntermediateDirectories: true)
         try fileManager.createDirectory(at: second, withIntermediateDirectories: true)
-        if usesGRDB { _ = try LibraryGRDBDatabase(url: local.storeURL) }
+        if usesGRDB {
+            _ = try LibraryGRDBDatabase(url: local.storeURL)
+        }
         let source = try DatabaseQueue(path: local.storeURL.path)
         try await source.writeWithoutTransaction { db in
             try db.execute(sql: "PRAGMA journal_mode=WAL")

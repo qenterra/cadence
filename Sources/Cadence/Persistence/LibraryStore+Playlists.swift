@@ -405,7 +405,9 @@ extension LibraryStore {
     }
 
     func orderedPlaylistTrackIDs(_ id: UUID) async throws -> [UUID] {
-        if let repository { return try await repository.orderedPlaylistTrackIDs(id) }
+        if let repository {
+            return try await repository.orderedPlaylistTrackIDs(id)
+        }
         return selectedPlaylistTrackSource(for: id)?.tracks.map(\.id) ?? []
     }
 

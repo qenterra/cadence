@@ -33,7 +33,9 @@ enum LibraryContainerFactory {
         package: ManagedLibraryPackage
     ) throws -> ModelContainer {
         let url = package.metadataStoreURL
-        if try LibraryGRDBDatabase.usesGRDB(at: url) { return try LibraryGRDBMigration.container(at: url) }
+        if try LibraryGRDBDatabase.usesGRDB(at: url) {
+            return try LibraryGRDBMigration.container(at: url)
+        }
         return try legacyPersistent(storeURL: url)
     }
 
@@ -124,7 +126,9 @@ enum LibraryContainerFactory {
         )
         defer { withExtendedLifetime(lock) {} }
         let opened = try LibraryGRDBMigration.open(at: local.storeURL, local: local, fileManager: .default)
-        if opened.migrated { CloudCatalogDirtyMarker(url: local.rootURL.appending(path: "CloudCatalogDirty")).mark() }
+        if opened.migrated {
+            CloudCatalogDirtyMarker(url: local.rootURL.appending(path: "CloudCatalogDirty")).mark()
+        }
         return opened.container
     }
 

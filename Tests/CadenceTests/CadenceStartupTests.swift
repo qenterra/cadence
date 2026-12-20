@@ -66,7 +66,9 @@ struct CadenceStartupTests {
 
         let clock = ContinuousClock()
         let deadline = clock.now.advanced(by: .seconds(2))
-        while await !(indexer.started), clock.now < deadline { await Task.yield() }
+        while await !(indexer.started), clock.now < deadline {
+            await Task.yield()
+        }
         #expect(await indexer.started)
         #expect(store.availability == .ready)
         await indexer.release()
@@ -121,6 +123,9 @@ private actor LaunchLyricsIndexProbe: LyricsSearchIndexing {
     }
 
     func synchronize(trackIDs _: Set<UUID>) async throws {}
-    func search(query _: String, limit _: Int) async throws -> [LyricsSearchMatch] { [] }
+    func search(query _: String, limit _: Int) async throws -> [LyricsSearchMatch] {
+        []
+    }
+
     func close() async throws {}
 }

@@ -198,7 +198,9 @@ extension PlaybackCoordinator {
         currentID: UUID,
         autoplay: Bool
     ) -> (generation: Int, intent: PlaybackIntentAuthority) {
-        if let stopID = sleepAtTrackEnd, stopID != currentID { sleepAtTrackEnd = nil }
+        if let stopID = sleepAtTrackEnd, stopID != currentID {
+            sleepAtTrackEnd = nil
+        }
         historyBaseline = nil
         historyRecordedTrackID = nil
         invalidateBassState()

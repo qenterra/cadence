@@ -235,7 +235,9 @@ extension CadenceAppModel {
         ) { [weak offline] in offline?.libraryDidChange() }
         Task {
             await updatePendingCloudImport()
-            if pendingCloudImport { startPendingCloudImport() }
+            if pendingCloudImport {
+                startPendingCloudImport()
+            }
         }
     }
 
@@ -256,7 +258,9 @@ extension CadenceAppModel {
         }
     }
 
-    var cloudOfflineLibrary: CloudOfflineLibrary { librarySession.store.cloudOfflineLibrary }
+    var cloudOfflineLibrary: CloudOfflineLibrary {
+        librarySession.store.cloudOfflineLibrary
+    }
 
     func updatePendingCloudImport() async {
         guard let recovery = importRecovery else {
@@ -264,7 +268,9 @@ extension CadenceAppModel {
             return
         }
         let pending = await (try? recovery.hasPendingCloudImport()) ?? false
-        if importRecovery === recovery { pendingCloudImport = pending }
+        if importRecovery === recovery {
+            pendingCloudImport = pending
+        }
     }
 
     func resumePendingCloudImport() async {

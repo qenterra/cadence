@@ -115,7 +115,9 @@ struct SettingsEqualizerView: View {
             set: { value in
                 var settings = ManualEqualizerSettings.read(manualSettings)
                 settings[keyPath: keyPath] = value
-                if let encoded = settings.encoded { manualSettings = encoded }
+                if let encoded = settings.encoded {
+                    manualSettings = encoded
+                }
             }
         )
     }
@@ -193,7 +195,9 @@ struct SettingsEqualizerView: View {
     }
 
     private func selectPreset(_ id: String) {
-        if storedMode.isEmpty { storedMode = PlaybackEqualizerMode.headphoneCorrection.rawValue }
+        if storedMode.isEmpty {
+            storedMode = PlaybackEqualizerMode.headphoneCorrection.rawValue
+        }
         presetID = id
     }
 }

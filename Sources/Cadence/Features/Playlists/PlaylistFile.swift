@@ -76,7 +76,9 @@ struct PlaylistFile {
             return url.standardizedFileURL
         }
         guard !path.contains("://") else { return nil }
-        if path.hasPrefix("/") { return URL(filePath: path, directoryHint: .notDirectory).standardizedFileURL }
+        if path.hasPrefix("/") {
+            return URL(filePath: path, directoryHint: .notDirectory).standardizedFileURL
+        }
         return base.appending(path: path, directoryHint: .notDirectory).standardizedFileURL
     }
 }

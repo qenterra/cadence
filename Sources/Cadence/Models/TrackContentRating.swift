@@ -9,10 +9,16 @@ enum TrackContentRating {
 
     static func isExplicit(sourceMetadata: Data?) -> Bool {
         guard let sourceMetadata else { return false }
-        if sourceMetadata.starts(with: explicitPrefix) { return true }
-        if sourceMetadata.starts(with: cleanPrefix) { return false }
+        if sourceMetadata.starts(with: explicitPrefix) {
+            return true
+        }
+        if sourceMetadata.starts(with: cleanPrefix) {
+            return false
+        }
         let key = sourceMetadata as NSData
-        if let result = cache.object(forKey: key) { return result.boolValue }
+        if let result = cache.object(forKey: key) {
+            return result.boolValue
+        }
         let rating = (try? JSONDecoder().decode(SourceMetadataSnapshot.self, from: sourceMetadata))
             .map { $0.contentRatingIsExplicit ?? isExplicit(items: $0.items) } ?? false
         cache.setObject(NSNumber(value: rating), forKey: key, cost: sourceMetadata.count + 64)

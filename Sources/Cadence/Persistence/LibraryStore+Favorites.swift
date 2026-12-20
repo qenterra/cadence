@@ -142,7 +142,9 @@ extension LibraryStore {
     ) async {
         isReplacingFavoriteTrackPage = true
         defer {
-            if generation == favoriteTrackPageGeneration { isReplacingFavoriteTrackPage = false }
+            if generation == favoriteTrackPageGeneration {
+                isReplacingFavoriteTrackPage = false
+            }
         }
         do {
             let page = try await repository.favoriteTracksPage()
@@ -195,9 +197,15 @@ private extension LibraryStore {
     }
 
     func publishTrackProjectionBatch(_ replacements: [UUID: LibraryTrackProjection]) {
-        if tracks.replaceMatchingTracks(from: replacements) { tracksContentClock.advance() }
-        if favoriteTracks.replaceMatchingTracks(from: replacements) { favoriteTracksContentClock.advance() }
-        if browserTracks.replaceMatchingTracks(from: replacements) { browserTracksContentClock.advance() }
+        if tracks.replaceMatchingTracks(from: replacements) {
+            tracksContentClock.advance()
+        }
+        if favoriteTracks.replaceMatchingTracks(from: replacements) {
+            favoriteTracksContentClock.advance()
+        }
+        if browserTracks.replaceMatchingTracks(from: replacements) {
+            browserTracksContentClock.advance()
+        }
         if selectedPlaylistTracks.replaceMatchingTracks(from: replacements) {
             selectedPlaylistTracksContentClock.advance()
         }
@@ -211,7 +219,9 @@ private extension LibraryStore {
             guard let projection = replacements[item.id] else { return item }
             return PlaybackQueueTrackProjection(id: item.id, state: .available(projection))
         }
-        if queue != playbackQueueTracks { playbackQueueTracks = queue }
+        if queue != playbackQueueTracks {
+            playbackQueueTracks = queue
+        }
         for key in Array(smartCollectionResults.keys) {
             guard var result = smartCollectionResults[key],
                   result.tracks.replaceMatchingTracks(from: replacements) else {

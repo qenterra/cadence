@@ -20,7 +20,9 @@ extension LibraryStore {
         let query = catalogSearchQuery
         loadingCatalogSearchGroups.insert(group)
         defer {
-            if generation == catalogSearchGeneration { loadingCatalogSearchGroups.remove(group) }
+            if generation == catalogSearchGeneration {
+                loadingCatalogSearchGroups.remove(group)
+            }
         }
         do {
             let repository = try requireRepository()
@@ -70,7 +72,9 @@ extension LibraryStore {
             case .tracks:
                 catalogSearchResults.tracks.append(contentsOf: page.tracks)
                 catalogSearchResults.trackCursor = page.trackCursor
-                if !page.tracks.isEmpty { catalogSearchTracksContentClock.advance() }
+                if !page.tracks.isEmpty {
+                    catalogSearchTracksContentClock.advance()
+                }
             case .albums:
                 catalogSearchResults.albums.append(contentsOf: page.albums)
                 catalogSearchResults.albumCursor = page.albumCursor

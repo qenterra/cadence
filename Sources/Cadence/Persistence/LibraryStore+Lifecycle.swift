@@ -149,7 +149,9 @@ extension LibraryStore {
     ) async {
         guard isCurrentLibraryContext(context) else { return }
         initialLibraryLoadGeneration &+= 1
-        if availability == .loading { availability = .ready }
+        if availability == .loading {
+            availability = .ready
+        }
         let wasFavorite = favoriteTrackIDs.contains(renamed.id)
         publishRenamedTrackProjection(renamed, wasFavorite: wasFavorite)
         invalidateRenamedTrackOrder(includingFavorites: wasFavorite)
@@ -507,7 +509,9 @@ private extension LibraryStore {
     }
 
     func apply(_ snapshot: InitialLibrarySnapshot) {
-        if residentTrackCatalogTask != nil { advanceAllTracksWindowContentVersion() }
+        if residentTrackCatalogTask != nil {
+            advanceAllTracksWindowContentVersion()
+        }
         trackRequestGeneration += 1
         favoriteTrackPageGeneration &+= 1
         isLoadingNextFavoriteTracks = false

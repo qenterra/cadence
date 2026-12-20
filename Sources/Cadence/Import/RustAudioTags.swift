@@ -49,10 +49,18 @@ struct RustAudioTags: Decodable, Sendable {
 
     var replayGainItems: [SourceMetadataItem] {
         var items: [SourceMetadataItem] = []
-        if let replayGain { items.append(Self.sourceItem("REPLAYGAIN_TRACK_GAIN", value: replayGain)) }
-        if let replayPeak { items.append(Self.sourceItem("REPLAYGAIN_TRACK_PEAK", value: replayPeak)) }
-        if let albumReplayGain { items.append(Self.sourceItem("REPLAYGAIN_ALBUM_GAIN", value: albumReplayGain)) }
-        if let albumReplayPeak { items.append(Self.sourceItem("REPLAYGAIN_ALBUM_PEAK", value: albumReplayPeak)) }
+        if let replayGain {
+            items.append(Self.sourceItem("REPLAYGAIN_TRACK_GAIN", value: replayGain))
+        }
+        if let replayPeak {
+            items.append(Self.sourceItem("REPLAYGAIN_TRACK_PEAK", value: replayPeak))
+        }
+        if let albumReplayGain {
+            items.append(Self.sourceItem("REPLAYGAIN_ALBUM_GAIN", value: albumReplayGain))
+        }
+        if let albumReplayPeak {
+            items.append(Self.sourceItem("REPLAYGAIN_ALBUM_PEAK", value: albumReplayPeak))
+        }
         return items
     }
 
@@ -94,12 +102,16 @@ extension SourceMetadataSnapshot {
     private func replayGainNumber(key: String) -> Double? {
         for item in items where item.canonicalKey.filter(\.isLetterOrNumber).uppercased().hasSuffix(key) {
             let fromText = item.stringValue?.split(whereSeparator: \.isWhitespace).first.flatMap { Double($0) }
-            if let value = fromText ?? item.numberValue, value.isFinite { return value }
+            if let value = fromText ?? item.numberValue, value.isFinite {
+                return value
+            }
         }
         return nil
     }
 }
 
 private extension Character {
-    var isLetterOrNumber: Bool { isLetter || isNumber }
+    var isLetterOrNumber: Bool {
+        isLetter || isNumber
+    }
 }

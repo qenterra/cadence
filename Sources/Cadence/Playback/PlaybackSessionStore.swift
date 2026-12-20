@@ -173,9 +173,9 @@ final class PlaybackSessionStore {
     func load() -> PlaybackSessionSnapshot? {
         let file = read(QueueFile.self, key: Self.queueKey, at: queueURL)
         guard let snapshot = file?.snapshot ?? read(
-                  PlaybackSessionSnapshot.self, key: CadencePreferences.Keys.playbackSession, at: nil
-              ),
-              snapshot.schemaVersion == PlaybackSessionSnapshot.currentSchemaVersion else {
+            PlaybackSessionSnapshot.self, key: CadencePreferences.Keys.playbackSession, at: nil
+        ),
+            snapshot.schemaVersion == PlaybackSessionSnapshot.currentSchemaVersion else {
             clear()
             return nil
         }
@@ -196,7 +196,9 @@ final class PlaybackSessionStore {
         for key in [Self.queueKey, Self.progressKey, CadencePreferences.Keys.playbackSession] {
             defaults.removeObject(forKey: key)
         }
-        if let queueURL { try? FileManager.default.removeItem(at: queueURL) }
+        if let queueURL {
+            try? FileManager.default.removeItem(at: queueURL)
+        }
     }
 
     private static func productionQueueURL() -> URL? {
@@ -212,7 +214,11 @@ final class PlaybackSessionStore {
     }
 
     private func read<Value: Decodable>(_ type: Value.Type, key: String, at url: URL?) -> Value? {
-        let data = if let url { try? Data(contentsOf: url) } else { defaults.data(forKey: key) }
+        let data = if let url {
+            try? Data(contentsOf: url)
+        } else {
+            defaults.data(forKey: key)
+        }
         return data.flatMap { try? JSONDecoder().decode(type, from: $0) }
     }
 

@@ -17,7 +17,9 @@ struct LinkedMediaPath: Sendable {
         relativePath = String(parts[2])
     }
 
-    var storedPath: String { "Sources/\(sourceID.uuidString)/\(relativePath)" }
+    var storedPath: String {
+        "Sources/\(sourceID.uuidString)/\(relativePath)"
+    }
 
     func resolve(in root: URL) -> URL? {
         let canonicalRoot = root.resolvingSymlinksInPath()
@@ -73,7 +75,9 @@ final class LinkedLibrarySources {
         if let settingsURL, let data = try? Data(contentsOf: settingsURL),
            let saved = try? JSONDecoder().decode([LinkedMusicFolder].self, from: data) {
             folders = saved
-            for folder in folders { open(folder) }
+            for folder in folders {
+                open(folder)
+            }
         }
         startMonitoring()
     }
@@ -81,7 +85,9 @@ final class LinkedLibrarySources {
     func stop() {
         worker?.cancel()
         worker = nil
-        for url in roots.values { url.stopAccessingSecurityScopedResource() }
+        for url in roots.values {
+            url.stopAccessingSecurityScopedResource()
+        }
         roots = [:]
         folders = []
         errors = [:]
@@ -127,7 +133,9 @@ final class LinkedLibrarySources {
         startMonitoring()
     }
 
-    func refresh() { startMonitoring() }
+    func refresh() {
+        startMonitoring()
+    }
 
     func suspend() async {
         let current = worker
@@ -184,15 +192,23 @@ extension LinkedLibrarySources {
             guard self?.roots.isEmpty == false else { return }
             for await _ in monitor.events {
                 let changes = monitor.takeChanges()
-                if Task.isCancelled || self?.identity != identity { return }
-                if !changes.isEmpty { await self?.scan(repository, identity: identity, changes: changes) }
+                if Task.isCancelled || self?.identity != identity {
+                    return
+                }
+                if !changes.isEmpty {
+                    await self?.scan(repository, identity: identity, changes: changes)
+                }
             }
         }
     }
 
     private func scan(_ repository: LibraryRepository, identity: UUID, changes: LinkedFolderChangeBatch) async {
         isScanning = true
-        defer { if !Task.isCancelled, self.identity == identity { isScanning = false } }
+        defer {
+            if !Task.isCancelled, self.identity == identity {
+                isScanning = false
+            }
+        }
         var catalogChanged = false
         var failedRoots = lastScan?.failedRoots ?? []
         do {
@@ -207,7 +223,9 @@ extension LinkedLibrarySources {
                 do {
                     var scopes = changes.requiresFullScan ? nil : changedDirectories(in: url, from: changes.directories)
                     scopes?.formUnion(folder.pendingDirectories ?? [])
-                    if scopes?.isEmpty == true { continue }
+                    if scopes?.isEmpty == true {
+                        continue
+                    }
                     let outcome = try await scanFolder(folder, at: url, scopes: scopes, repository: repository, identity: identity)
                     catalogChanged = catalogChanged || outcome.catalogChanged
                     settingsChanged = settingsChanged || outcome.settingsChanged
@@ -220,14 +238,18 @@ extension LinkedLibrarySources {
                     errors[folder.id] = error.localizedDescription
                 }
             }
-            if settingsChanged { try save() }
+            if settingsChanged {
+                try save()
+            }
             try requireCurrentLibrary(identity)
             await publishScan(catalogChanged: catalogChanged, failedRoots: failedRoots)
         } catch is CancellationError {
             return
         } catch {
             if !Task.isCancelled, self.identity == identity {
-                for id in roots.keys { errors[id] = error.localizedDescription }
+                for id in roots.keys {
+                    errors[id] = error.localizedDescription
+                }
             }
         }
     }
@@ -288,7 +310,9 @@ extension LinkedLibrarySources {
         let removedStamps = folders[index].inspected.count != previousCount
         folders[index].inspected.merge(result.stamps) { _, latest in latest }
         let completedPendingScan = result.failedCount == 0 && folders[index].pendingDirectories != nil
-        if completedPendingScan { folders[index].pendingDirectories = nil }
+        if completedPendingScan {
+            folders[index].pendingDirectories = nil
+        }
         return removedStamps || completedPendingScan || !result.stamps.isEmpty
     }
 
@@ -303,11 +327,15 @@ extension LinkedLibrarySources {
     private func changedDirectories(in root: URL, from paths: Set<String>) -> Set<String>? {
         let path = root.resolvingSymlinksInPath().path
         let prefix = path.hasSuffix("/") ? path : path + "/"
-        if paths.contains(path) { return nil }
+        if paths.contains(path) {
+            return nil
+        }
         let relative = paths.filter { $0.hasPrefix(prefix) }.map { String($0.dropFirst(prefix.count)) }.sorted()
         var scopes: Set<String> = []
         for directory in relative where !directory.isEmpty {
-            if !scopes.contains(where: { directory.hasPrefix($0 + "/") }) { scopes.insert(directory) }
+            if !scopes.contains(where: { directory.hasPrefix($0 + "/") }) {
+                scopes.insert(directory)
+            }
         }
         return scopes
     }

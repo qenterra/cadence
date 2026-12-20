@@ -101,20 +101,30 @@ struct CloudDriveAccess: Sendable {
             var waiting: [URL] = []
             var isTransferring = false
             for (index, url) in pending.enumerated() {
-                if index.isMultiple(of: 64) { try Task.checkCancellation() }
+                if index.isMultiple(of: 64) {
+                    try Task.checkCancellation()
+                }
                 let state = try status(url, true)
                 isTransferring = isTransferring || state.isTransferring
-                if let error = state.error { throw CloudDriveError.transferFailed(url.lastPathComponent, error) }
-                if !state.isUbiquitous || !state.isUploaded { waiting.append(url) }
+                if let error = state.error {
+                    throw CloudDriveError.transferFailed(url.lastPathComponent, error)
+                }
+                if !state.isUbiquitous || !state.isUploaded {
+                    waiting.append(url)
+                }
             }
             if waiting.count != pending.count {
                 await progress(total - waiting.count, total)
             }
-            if waiting.count != pending.count { lastCompletion = clock.now }
+            if waiting.count != pending.count {
+                lastCompletion = clock.now
+            }
             pending = waiting
             guard !pending.isEmpty else { return }
             let limit = isTransferring ? max(idleLimit, activeLimit) : idleLimit
-            if clock.now - lastCompletion >= limit { throw CloudDriveError.unavailable(first.lastPathComponent) }
+            if clock.now - lastCompletion >= limit {
+                throw CloudDriveError.unavailable(first.lastPathComponent)
+            }
             try await pause()
         }
     }
@@ -128,7 +138,9 @@ struct CloudDriveAccess: Sendable {
         while true {
             try Task.checkCancellation()
             let state = try status(url, false)
-            if let error = state.error { throw CloudDriveError.transferFailed(url.lastPathComponent, error) }
+            if let error = state.error {
+                throw CloudDriveError.transferFailed(url.lastPathComponent, error)
+            }
             if state.isDownloaded || (!state.isUbiquitous && FileManager.default.fileExists(atPath: url.path)) {
                 return
             }
@@ -137,12 +149,16 @@ struct CloudDriveAccess: Sendable {
                 requested = true
             }
             let limit = state.isTransferring ? max(waitLimit, activeLimit) : waitLimit
-            if clock.now - started >= limit { throw CloudDriveError.unavailable(url.lastPathComponent) }
+            if clock.now - started >= limit {
+                throw CloudDriveError.unavailable(url.lastPathComponent)
+            }
             try await pause()
         }
     }
 }
 
 extension ManagedLibraryLocation {
-    var usesCloudDrive: Bool { CloudDriveAccess.contains(musicDirectory) }
+    var usesCloudDrive: Bool {
+        CloudDriveAccess.contains(musicDirectory)
+    }
 }

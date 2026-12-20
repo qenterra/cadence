@@ -10,7 +10,11 @@ extension CadenceAppModel {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             let scope = url.startAccessingSecurityScopedResource()
-            defer { if scope { url.stopAccessingSecurityScopedResource() } }
+            defer {
+                if scope {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
             do {
                 guard let location = librarySession.location else { throw ManagedLibraryError.musicDirectoryUnavailable }
                 let store = librarySession.store
@@ -50,7 +54,11 @@ extension CadenceAppModel {
         guard panel.runModal() == .OK, let url = panel.url else { return }
         Task {
             let scope = url.startAccessingSecurityScopedResource()
-            defer { if scope { url.stopAccessingSecurityScopedResource() } }
+            defer {
+                if scope {
+                    url.stopAccessingSecurityScopedResource()
+                }
+            }
             do {
                 guard let location = librarySession.location else { throw ManagedLibraryError.musicDirectoryUnavailable }
                 let repository = try librarySession.store.requireRepository()
@@ -107,7 +115,9 @@ private actor PlaylistFileMatcher {
                 nil
             }
             if let id {
-                if seen.insert(id).inserted { matched.append(id) }
+                if seen.insert(id).inserted {
+                    matched.append(id)
+                }
             } else {
                 missing.append(item.path)
             }

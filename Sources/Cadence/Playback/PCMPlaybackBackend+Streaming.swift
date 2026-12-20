@@ -37,7 +37,9 @@ private final class PCMStreamReader: @unchecked Sendable {
 
     func recycle(_ buffer: PCMStreamBuffer) {
         lock.withLock {
-            if availableBuffers.count < 4 { availableBuffers.append(buffer) }
+            if availableBuffers.count < 4 {
+                availableBuffers.append(buffer)
+            }
         }
     }
 
@@ -50,7 +52,9 @@ private final class PCMStreamReader: @unchecked Sendable {
         let frames = cadence_pcm_stream_read_planar(
             handle, UnsafeRawPointer(planes), Int(buffer.frameCapacity), rate, Int(format.channelCount)
         )
-        if frames == 0 { return nil }
+        if frames == 0 {
+            return nil
+        }
         guard frames > 0 else { throw CocoaError(.fileReadCorruptFile) }
         buffer.frameLength = AVAudioFrameCount(frames)
         return PCMStreamBuffer(value: buffer)
@@ -74,8 +78,12 @@ extension PCMPlaybackBackend {
         let start = clock.now
         while !streamReady.contains(currentSegmentTicket) {
             guard generation == scheduleGeneration else { throw CancellationError() }
-            if let streamFailure { throw streamFailure }
-            if clock.now - start >= .seconds(60) { throw CocoaError(.fileReadUnknown) }
+            if let streamFailure {
+                throw streamFailure
+            }
+            if clock.now - start >= .seconds(60) {
+                throw CocoaError(.fileReadUnknown)
+            }
             try await Task.sleep(for: .milliseconds(15))
         }
     }
@@ -83,7 +91,9 @@ extension PCMPlaybackBackend {
     func scheduleStream(_ item: ScheduledPCMItem, generation: Int, ticket: UInt64) {
         let (slots, signal) = AsyncStream<Void>.makeStream(bufferingPolicy: .bufferingOldest(3))
         let trackID = item.resolved.track.id
-        for _ in 0 ..< 3 { signal.yield(()) }
+        for _ in 0 ..< 3 {
+            signal.yield(())
+        }
         let task = Task { [weak self] in
             defer { signal.finish() }
             do {
@@ -127,7 +137,9 @@ extension PCMPlaybackBackend {
                 guard let self, scheduleGeneration == generation else { return }
                 streamWorkers[ticket] = nil
                 streamFailure = error
-                if streamReady.contains(ticket) { emitFailure(error) }
+                if streamReady.contains(ticket) {
+                    emitFailure(error)
+                }
             }
         }
         streamWorkers[ticket] = task

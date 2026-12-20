@@ -372,7 +372,9 @@ private extension LibraryRelocator {
             let filename = url.lastPathComponent
             if isCloud, filename.hasPrefix("."), filename.hasSuffix(".icloud") {
                 url = url.deletingLastPathComponent().appending(path: String(filename.dropFirst().dropLast(7)))
-                if url != archive, !url.path.hasPrefix(derivedSearchPath) { return url }
+                if url != archive, !url.path.hasPrefix(derivedSearchPath) {
+                    return url
+                }
             }
             guard url != archive, !url.standardizedFileURL.path.hasPrefix(derivedSearchPath),
                   !url.pathComponents.dropFirst(root.pathComponents.count).contains(where: { $0.hasPrefix(".") }) else {
@@ -394,7 +396,9 @@ private extension LibraryRelocator {
         let isCloud = package.location.usesCloudDrive
         for file in files {
             try Task.checkCancellation()
-            if isCloud { try await CloudDriveAccess.live.materialize(file) }
+            if isCloud {
+                try await CloudDriveAccess.live.materialize(file)
+            }
             let values = try file.resourceValues(forKeys: [.fileSizeKey])
             let fileComponents = file.resolvingSymlinksInPath().pathComponents
             guard fileComponents.starts(with: rootComponents) else {

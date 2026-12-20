@@ -159,7 +159,9 @@ actor LibraryRepository {
             var result: Set<UUID> = []
             for record in try modelContext.fetch(catalog, batchSize: 1024) {
                 try Task.checkCancellation()
-                if requested.contains(record.id) { result.insert(record.id) }
+                if requested.contains(record.id) {
+                    result.insert(record.id)
+                }
             }
             return result
         }

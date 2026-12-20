@@ -23,7 +23,9 @@ actor LibraryBackupExporter {
         for file in [target.metadataStoreURL, target.lyricsSearchDatabaseURL, CloudLibraryCatalog.archiveURL(target)] {
             for suffix in ["", "-wal", "-shm"] {
                 let url = URL(filePath: file.path + suffix)
-                if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
+                if fm.fileExists(atPath: url.path) {
+                    try fm.removeItem(at: url)
+                }
             }
         }
         try CloudLibraryCatalog.copyDatabase(from: catalog.storeURL, to: target.metadataStoreURL)
@@ -58,10 +60,14 @@ actor LibraryBackupExporter {
         try await copyPackage(from: source, to: package, materialize: source.location.usesCloudDrive)
         for file in ["LibraryIdentity.json", "LocalCatalogPointer.json", "CadenceBackup"] {
             let url = package.metadataDirectoryURL.appending(path: file, directoryHint: .notDirectory)
-            if fm.fileExists(atPath: url.path) { try fm.removeItem(at: url) }
+            if fm.fileExists(atPath: url.path) {
+                try fm.removeItem(at: url)
+            }
         }
         let priorRelocations = package.stagingDirectoryURL.appending(path: "Relocations", directoryHint: .isDirectory)
-        if fm.fileExists(atPath: priorRelocations.path) { try fm.removeItem(at: priorRelocations) }
+        if fm.fileExists(atPath: priorRelocations.path) {
+            try fm.removeItem(at: priorRelocations)
+        }
         try package.writeIdentity(id)
         try fm.moveItem(at: temporary, to: destination)
         return destination
@@ -97,12 +103,16 @@ actor LibraryBackupExporter {
             if values.isDirectory == true {
                 try fm.createDirectory(at: destination, withIntermediateDirectories: false)
             } else {
-                if materialize { try await CloudDriveAccess.live.materialize(file) }
+                if materialize {
+                    try await CloudDriveAccess.live.materialize(file)
+                }
                 guard try sourceGuard.regularFileExists(at: file) else { throw CloudDriveError.invalidCatalog }
                 try fm.copyItem(at: file, to: destination)
                 guard try targetGuard.regularFileExists(at: destination) else { throw CloudDriveError.invalidCatalog }
             }
         }
-        if let enumerationError { throw enumerationError }
+        if let enumerationError {
+            throw enumerationError
+        }
     }
 }

@@ -18,7 +18,9 @@ final class LibraryGRDBStore: DataStore, Sendable {
     let configuration: LibraryGRDBConfiguration
     let schema: Schema
     let storage: LibraryGRDBDatabase
-    var identifier: String { storage.identifier }
+    var identifier: String {
+        storage.identifier
+    }
 
     init(_ configuration: LibraryGRDBConfiguration, migrationPlan _: (any SchemaMigrationPlan.Type)?) throws {
         self.configuration = configuration
@@ -41,7 +43,9 @@ final class LibraryGRDBStore: DataStore, Sendable {
             var referenced: [String: Set<Data>] = [:]
             let decoder = JSONDecoder()
             while let row = try rows.next() {
-                if snapshots.count.isMultiple(of: 512) { try Task.checkCancellation() }
+                if snapshots.count.isMultiple(of: 512) {
+                    try Task.checkCancellation()
+                }
                 let payload: String = row[0]
                 try snapshots.append(decoder.decode(Snapshot.self, from: Data(payload.utf8)))
                 for (offset, relation) in relations.enumerated() {

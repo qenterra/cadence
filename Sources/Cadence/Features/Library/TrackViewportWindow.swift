@@ -36,7 +36,9 @@ struct ResidentTrackRows: Sendable {
     let offsetsByIndex: [Int32]
     var overrides: [UUID: LibraryTrackProjection] = [:]
 
-    var count: Int { order.count }
+    var count: Int {
+        order.count
+    }
 
     init(rows: [LibraryTrackProjection]) {
         let catalog = ResidentTrackCatalog(rows: rows)
@@ -154,7 +156,9 @@ final class LibraryTrackWindow {
         requests = PageRequestTracker(pageSize: boundedPageSize)
     }
 
-    var hasPreparedRows: Bool { residentRows != nil }
+    var hasPreparedRows: Bool {
+        residentRows != nil
+    }
 
     var pageCount: Int {
         guard totalCount > 0 else {
@@ -312,7 +316,9 @@ final class LibraryTrackWindow {
     }
 
     func index(ofTrackID trackID: UUID) -> Int? {
-        if let residentRows { return residentRows.index(of: trackID) }
+        if let residentRows {
+            return residentRows.index(of: trackID)
+        }
         return pages.index(
             where: { $0.id == trackID },
             pageSize: pageSize
@@ -332,7 +338,9 @@ final class LibraryTrackWindow {
             // An in-flight page may have started before this edit committed.
             residentOverrides[track.id] = track
         }
-        if changed { revision &+= 1 }
+        if changed {
+            revision &+= 1
+        }
     }
 
     private func resetSnapshot(keepingRows: Bool) {

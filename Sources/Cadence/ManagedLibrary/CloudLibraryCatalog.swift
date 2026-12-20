@@ -183,11 +183,15 @@ actor CloudLibraryCatalog {
                 state.pending = nil
                 try JSONEncoder().encode(state).write(to: stateURL, options: .atomic)
                 if resolvingConflict {
-                    for version in conflicts { version.isResolved = true }
+                    for version in conflicts {
+                        version.isResolved = true
+                    }
                 }
             }
         }
-        if let coordinationError { throw coordinationError }
+        if let coordinationError {
+            throw coordinationError
+        }
         try result.get()
     }
 
@@ -217,7 +221,9 @@ actor CloudLibraryCatalog {
                 return header
             }
         }
-        if let coordinationError { throw coordinationError }
+        if let coordinationError {
+            throw coordinationError
+        }
         let header = try result.get()
         let database = try DatabaseQueue(path: staged.path)
         try database.write { db in
@@ -298,7 +304,9 @@ extension CloudLibraryCatalog {
     func keepLocalCatalog(_ package: ManagedLibraryPackage, identity: LibraryIdentity) async throws {
         guard try await downloadedIdentity(package) == identity else { throw CloudDriveError.invalidCatalog }
         let archive = try archiveURL(for: package)
-        if CloudDriveAccess.exists(archive) { try await access.materialize(archive) }
+        if CloudDriveAccess.exists(archive) {
+            try await access.materialize(archive)
+        }
         try Task.checkCancellation()
         let local = try localCatalog(for: identity)
         try writeArchive(archive, package: package, local: local, identity: identity, resolvingConflict: true)
@@ -358,7 +366,9 @@ extension CloudLibraryCatalog {
                 return header
             }
         }
-        if let coordinationError { throw coordinationError }
+        if let coordinationError {
+            throw coordinationError
+        }
         let header = try outcome.get()
         let marker = CloudReplacement(header: header, path: package.packageURL.standardizedFileURL.path, directoryName: name)
         let replacementURL = local.rootURL.appending(path: "CloudReplacement.json")
@@ -375,7 +385,9 @@ extension CloudLibraryCatalog {
                 try JSONEncoder().encode(marker).write(to: replacementURL, options: .atomic)
             }
         }
-        if let writeError { throw writeError }
+        if let writeError {
+            throw writeError
+        }
         try marked.get()
     }
 
@@ -409,7 +421,9 @@ extension CloudLibraryCatalog {
         try validateSidecars(of: local.storeURL, pathGuard: pathGuard)
         if try pathGuard.regularFileExists(at: local.storeURL) {
             let atLaunch = directory.appending(path: "Mac before restart.sqlite")
-            if try !pathGuard.regularFileExists(at: atLaunch) { try copyDatabase(from: local.storeURL, to: atLaunch) }
+            if try !pathGuard.regularFileExists(at: atLaunch) {
+                try copyDatabase(from: local.storeURL, to: atLaunch)
+            }
             let source = try readOnly(staged)
             let target = try DatabaseQueue(path: local.storeURL.path)
             try source.backup(to: target)
@@ -421,7 +435,9 @@ extension CloudLibraryCatalog {
         let state = Publication(packagePath: marker.path, published: marker.header.revision)
         try JSONEncoder().encode(state).write(to: local.rootURL.appending(path: "CloudCatalogState.json"), options: .atomic)
         let dirty = local.rootURL.appending(path: "CloudCatalogDirty")
-        if fm.fileExists(atPath: dirty.path) { try fm.removeItem(at: dirty) }
+        if fm.fileExists(atPath: dirty.path) {
+            try fm.removeItem(at: dirty)
+        }
         try fm.removeItem(at: markerURL)
     }
 }

@@ -118,16 +118,22 @@ private struct SmartCollectionProgram {
     private mutating func append(_ condition: SmartCollectionRuleCondition) {
         switch condition.field {
         case .artist, .album, .format:
-            if appendText(condition) { return }
+            if appendText(condition) {
+                return
+            }
         case .year:
-            if appendYear(condition) { return }
+            if appendYear(condition) {
+                return
+            }
         case .favorite:
             if condition.operator == .is, case let .boolean(value) = condition.value {
                 emit(.favorite, lower: value ? 1 : 0, negated: condition.isNegated)
                 return
             }
         case .tag:
-            if appendTag(condition) { return }
+            if appendTag(condition) {
+                return
+            }
         case .rating:
             emit(.never)
             return

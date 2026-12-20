@@ -101,7 +101,9 @@ struct ResolvedPlaybackTrack: Hashable, Sendable {
     var temporaryAudio: PlaybackTemporaryAudio?
     var belongsToCloudLibrary = false
 
-    var playbackURL: URL { renderedMediaURL ?? cachedMedia?.url ?? mediaURL }
+    var playbackURL: URL {
+        renderedMediaURL ?? cachedMedia?.url ?? mediaURL
+    }
 
     var needsAudioRendering: Bool {
         renderedMediaURL == nil && !streamsPCM && requiresExtendedDecoder
@@ -111,7 +113,9 @@ struct ResolvedPlaybackTrack: Hashable, Sendable {
         SupportedAudioFormat(pathExtension: mediaURL.pathExtension)?.usesExtendedDecoder == true
     }
 
-    var needsPreparation: Bool { needsCloudDownload || needsAudioRendering }
+    var needsPreparation: Bool {
+        needsCloudDownload || needsAudioRendering
+    }
 
     func preparedForPlayback(backend: PlaybackBackendKind) async throws -> Self {
         var prepared = self

@@ -68,7 +68,9 @@ private enum RustBassEnvelope {
         }
         defer { cadence_bass_free(filter) }
         let initialFrame = min(file.length, Int64(min(start, Double(file.length) / rate) * rate))
-        if initialFrame > 0 { file.framePosition = initialFrame }
+        if initialFrame > 0 {
+            file.framePosition = initialFrame
+        }
         let actualStart = Double(file.framePosition) / rate
         let frameLimit = min(max(file.length - file.framePosition, 0), Int64(duration * rate))
         guard frameLimit > 0 else {
@@ -232,7 +234,9 @@ extension PlaybackCoordinator {
         let mediaIdentity = PlaybackBassMediaIdentity(resolved: resolved)
         let cached = bassEnvelopeCache.value(for: mediaIdentity)
         let time = state.currentTime
-        if usesProgressiveBassAnalysis, analyzedBassLevel(at: time) != nil { return }
+        if usesProgressiveBassAnalysis, analyzedBassLevel(at: time) != nil {
+            return
+        }
         if let cached {
             bassEnvelope = cached
             bassEnvelopeTrackID = resolved.track.id
@@ -299,7 +303,9 @@ extension PlaybackCoordinator {
             if preview.endTime >= (bassPartialEnvelope?.endTime ?? 0) {
                 bassPartialEnvelope = preview
             }
-            if bassPreview == nil { bassPreview = preview }
+            if bassPreview == nil {
+                bassPreview = preview
+            }
         } else {
             bassPreview = preview
         }
@@ -327,7 +333,9 @@ extension PlaybackCoordinator {
             return level.isFinite ? min(max(level, 0), 1) : 0
         }
         let time = presentationTime()
-        if let level = analyzedBassLevel(at: time) { return level }
+        if let level = analyzedBassLevel(at: time) {
+            return level
+        }
         guard bassEnvelopeTrackID == state.currentTrack?.id else {
             return 0
         }

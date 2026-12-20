@@ -16,7 +16,9 @@ extension LibraryRepository {
             ids = cached.ids
         } else {
             ids = try orderedPlaylistTrackIDs(playlistID)
-            if let version { playlistWindowMembership = PlaylistWindowMembership(id: playlistID, version: version, ids: ids) }
+            if let version {
+                playlistWindowMembership = PlaylistWindowMembership(id: playlistID, version: version, ids: ids)
+            }
         }
         let predicate = #Predicate<TrackRecord> { ids.contains($0.id) }
         var descriptor = FetchDescriptor(predicate: predicate)
@@ -177,7 +179,9 @@ extension LibraryRepository {
         query: LibraryTrackQuery,
         version: TrackTableContentVersion
     ) throws -> [UUID] {
-        if let cached = cachedTrackWindowOrder(query: query, version: version) { return cached }
+        if let cached = cachedTrackWindowOrder(query: query, version: version) {
+            return cached
+        }
         let ids = try relationshipSortedRecords(query: query).map(\.id)
         if trackWindowOrders[query] == nil, trackWindowOrders.count >= 6,
            let evicted = trackWindowOrders.keys.first {

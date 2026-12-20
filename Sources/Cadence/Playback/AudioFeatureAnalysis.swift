@@ -35,7 +35,9 @@ enum AudioFeatureAnalyzer {
     static func fingerprint(url: URL, hash: String, duration: Double, stamp: AudioFileStamp) async throws
         -> AudioFingerprint? {
         let cache = AudioFeatureCache.shared
-        if let existing = await cache.fingerprint(for: hash) { return existing }
+        if let existing = await cache.fingerprint(for: hash) {
+            return existing
+        }
         guard duration >= 10 else { return nil }
         let analysis = try? analyze(url: url, duration: duration, fingerprintOnly: true)
         try Task.checkCancellation()

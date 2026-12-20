@@ -244,9 +244,9 @@ struct CadenceModeView: View {
     @ViewBuilder
     private var lyricContent: some View {
         if CadenceModeLyricContentPresentation.resolve(
-               status: lyricDocument?.timingStatus
-           ) == .synchronized,
-           let lyricDocument {
+            status: lyricDocument?.timingStatus
+        ) == .synchronized,
+            let lyricDocument {
             synchronizedLyrics(lyricDocument)
         }
     }

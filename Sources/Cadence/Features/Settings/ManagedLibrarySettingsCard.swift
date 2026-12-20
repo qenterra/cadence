@@ -80,7 +80,9 @@ struct ManagedLibrarySettingsCard: View {
             Picker("Library Storage", selection: Binding(
                 get: { usesCloudDrive },
                 set: { cloud in
-                    if cloud != usesCloudDrive { model.chooseLibraryLocation(cloud: cloud) }
+                    if cloud != usesCloudDrive {
+                        model.chooseLibraryLocation(cloud: cloud)
+                    }
                 }
             )) {
                 Text("On This Mac").tag(false)

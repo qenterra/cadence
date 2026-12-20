@@ -30,16 +30,22 @@ private final class CatalogIndexInvalidation: @unchecked Sendable {
             forName: ModelContext.didSave, object: nil, queue: nil
         ) { [weak self] notification in
             guard !CatalogSaveContext.changesOnlyListeningHistory else { return }
-            if let context = notification.object as? ModelContext, context.container !== container { return }
+            if let context = notification.object as? ModelContext, context.container !== container {
+                return
+            }
             self?.record(notification)
         }
     }
 
     deinit {
-        if let observer { NotificationCenter.default.removeObserver(observer) }
+        if let observer {
+            NotificationCenter.default.removeObserver(observer)
+        }
     }
 
-    var current: UInt64 { lock.withLock { revision } }
+    var current: UInt64 {
+        lock.withLock { revision }
+    }
 
     func pending(at generation: UInt64) -> [PersistentIdentifier: Bool]? {
         lock.withLock { generation == revision && !requiresRebuild ? changes : nil }
@@ -57,7 +63,9 @@ private final class CatalogIndexInvalidation: @unchecked Sendable {
         let keys: [ModelContext.NotificationKey] = [.insertedIdentifiers, .updatedIdentifiers, .deletedIdentifiers]
         let values = keys.map { key -> Set<PersistentIdentifier>? in
             let value = notification.userInfo?[key] ?? notification.userInfo?[key.rawValue]
-            if let set = value as? Set<PersistentIdentifier> { return set }
+            if let set = value as? Set<PersistentIdentifier> {
+                return set
+            }
             return (value as? [PersistentIdentifier]).map(Set.init)
         }
         let invalidated = ModelContext.NotificationKey.invalidatedAllIdentifiers
@@ -72,7 +80,9 @@ private final class CatalogIndexInvalidation: @unchecked Sendable {
             }
             guard !requiresRebuild else { return }
             let removed = values[2] ?? []
-            for id in identifiers { changes[id] = removed.contains(id) }
+            for id in identifiers {
+                changes[id] = removed.contains(id)
+            }
         }
     }
 }
@@ -104,7 +114,9 @@ actor CatalogSubstringIndex {
         }
         building = (generation, task)
         await task.value
-        if building?.generation == generation { building = nil }
+        if building?.generation == generation {
+            building = nil
+        }
     }
 
     private func update(generation: UInt64) async {
@@ -180,10 +192,14 @@ actor CatalogSubstringIndex {
         """)
         let map = try db.makeStatement(sql: "INSERT INTO catalog_keys (key, rowid) VALUES (?, ?)")
         for (offset, document) in documents.enumerated() {
-            if offset.isMultiple(of: 512) { try Task.checkCancellation() }
+            if offset.isMultiple(of: 512) {
+                try Task.checkCancellation()
+            }
             try insert.execute(arguments: [document.searchText ?? document.key, document.key, document.id.uuidString,
                                            document.identity, document.group.rawValue])
-            if let key = document.modelKey { try map.execute(arguments: [key, db.lastInsertedRowID]) }
+            if let key = document.modelKey {
+                try map.execute(arguments: [key, db.lastInsertedRowID])
+            }
         }
     }
 
@@ -199,7 +215,9 @@ actor CatalogSubstringIndex {
         let tokens = normalized.split(whereSeparator: \.isWhitespace).map(String.init)
         let indexed = tokens.filter { $0.unicodeScalars.count >= 3 }
         guard !indexed.isEmpty else { return nil }
-        if ready?.generation != invalidation.current { await prepare() }
+        if ready?.generation != invalidation.current {
+            await prepare()
+        }
         guard let ready, ready.generation == invalidation.current else { return nil }
         try Task.checkCancellation()
         let expression = indexed.map { "\"" + $0.replacingOccurrences(of: "\"", with: "\"\"") + "\"" }.joined(separator: " AND ")
@@ -273,11 +291,15 @@ extension LibraryRepository {
             case "TrackRecord", "AlbumRecord", "ArtistRecord", "TagRecord":
                 try keys.insert(Self.catalogModelKey(id))
                 if deleted {
-                    if id.entityName == "AlbumRecord" || id.entityName == "ArtistRecord" { return nil }
+                    if id.entityName == "AlbumRecord" || id.entityName == "ArtistRecord" {
+                        return nil
+                    }
                     continue
                 }
             case "TrackArtistCreditRecord":
-                if deleted { return nil }
+                if deleted {
+                    return nil
+                }
             default:
                 continue
             }
@@ -300,14 +322,18 @@ extension LibraryRepository {
         }
         let tracks = try trackIndexEntries(ids: Array(trackIDs))
         for track in tracks {
-            if let key = track.modelKey { keys.insert(key) }
+            if let key = track.modelKey {
+                keys.insert(key)
+            }
         }
         documents.append(contentsOf: tracks)
         return CatalogIndexDelta(keys: keys, documents: documents)
     }
 
     private func trackIndexEntries(ids: [UUID]?) throws -> [CatalogIndexEntry] {
-        if ids?.isEmpty == true { return [] }
+        if ids?.isEmpty == true {
+            return []
+        }
         var credits = if let ids {
             FetchDescriptor(predicate: #Predicate<TrackArtistCreditRecord> { ids.contains($0.trackID) })
         } else {
@@ -317,7 +343,9 @@ extension LibraryRepository {
         credits.includePendingChanges = false
         var byTrack: [UUID: [String]] = [:]
         for (offset, credit) in try modelContext.fetch(credits, batchSize: 1024).enumerated() {
-            if offset.isMultiple(of: 512) { try Task.checkCancellation() }
+            if offset.isMultiple(of: 512) {
+                try Task.checkCancellation()
+            }
             byTrack[credit.trackID, default: []].append(credit.displayArtistName)
         }
         var tracks = if let ids {
@@ -328,7 +356,9 @@ extension LibraryRepository {
         tracks.relationshipKeyPathsForPrefetching = [\.artist, \.album]
         tracks.includePendingChanges = false
         return try modelContext.fetch(tracks, batchSize: 1024).enumerated().map { offset, track in
-            if offset.isMultiple(of: 512) { try Task.checkCancellation() }
+            if offset.isMultiple(of: 512) {
+                try Task.checkCancellation()
+            }
             let names = byTrack[track.id, default: []].joined(separator: " ")
             let document = [track.normalizedTitle, track.artist?.normalizedName ?? "",
                             track.album?.normalizedTitle ?? "", names, track.originalFilename]

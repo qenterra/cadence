@@ -780,8 +780,14 @@ extension AllTracksPerformanceTests {
 private actor RenameLyricsSynchronizationProbe: LyricsSearchIndexing {
     private(set) var fullSynchronizations = 0
 
-    func synchronize() async throws { fullSynchronizations += 1 }
+    func synchronize() async throws {
+        fullSynchronizations += 1
+    }
+
     func synchronize(trackIDs _: Set<UUID>) async throws {}
-    func search(query _: String, limit _: Int) async throws -> [LyricsSearchMatch] { [] }
+    func search(query _: String, limit _: Int) async throws -> [LyricsSearchMatch] {
+        []
+    }
+
     func close() async throws {}
 }

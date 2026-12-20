@@ -50,11 +50,11 @@ extension PlaybackCoordinator {
             return
         }
         guard preferences.bool(
-                  forKey: CadencePreferences.Keys.restoresQueue
-              ),
-              let queue = state.queue,
-              queue.source != .externalFiles,
-              queue.currentTrackID != nil
+            forKey: CadencePreferences.Keys.restoresQueue
+        ),
+            let queue = state.queue,
+            queue.source != .externalFiles,
+            queue.currentTrackID != nil
         else {
             playbackSessionStore.clear()
             return
@@ -78,12 +78,12 @@ extension PlaybackCoordinator {
         }
         sessionRestoreAttempted = true
         guard preferences.bool(
-                  forKey: CadencePreferences.Keys.restoresQueue
-              ),
-              let snapshot = loadedSnapshot ?? playbackSessionStore.load(),
-              let restored = snapshot.restoredState(
-                  validTrackIDs: validTrackIDs
-              )
+            forKey: CadencePreferences.Keys.restoresQueue
+        ),
+            let snapshot = loadedSnapshot ?? playbackSessionStore.load(),
+            let restored = snapshot.restoredState(
+                validTrackIDs: validTrackIDs
+            )
         else {
             playbackSessionStore.clear()
             return false
