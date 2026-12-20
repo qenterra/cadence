@@ -6,7 +6,7 @@ runtime dependencies:
 | Package | Version | Role | License | Source |
 | --- | --- | --- | --- | --- |
 | QenTerra Design System | `1.0.2` | Shared foundations, audio analysis, design tokens, components, and media presentation | MIT | [QenTerra/design-system](https://github.com/QenTerra/design-system) |
-| GRDB.swift | `7.11.1` | Derived lyrics full-text index and catalog-migration validation | MIT | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
+| GRDB.swift | `7.12.1` | SQLite catalog, search indexes, and migration checks | MIT | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
 | Sparkle | `2.11.0` | Signed in-app software updates | MIT | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
 
 Verbatim license texts and required notices are stored in

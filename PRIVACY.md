@@ -16,7 +16,7 @@ the app. After you confirm an import, it copies managed media into:
 ```
 
 The managed folder can contain audio, artwork, lyrics, import manifests, a
-stable library identity, and recoverable Trash data. The SwiftData catalog and
+stable library identity, and recoverable Trash data. The live catalog and
 derived lyrics-search index stay in Cadence's sandboxed Application Support
 directory on this Mac. Cadence also stores interface and playback preferences
 through macOS preferences. When you select iCloud Drive in Library settings,

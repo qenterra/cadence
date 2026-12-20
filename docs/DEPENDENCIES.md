@@ -1,7 +1,7 @@
 # Dependencies
 
-Cadence uses Apple platform frameworks and the QenTerra products and two pinned third-party Swift packages at
-runtime, plus seven Homebrew tools during development and release packaging.
+Cadence uses Apple frameworks, three pinned Swift packages, and a Rust static
+library. The development and packaging tools are listed separately below.
 
 ## Runtime in current source builds
 
@@ -11,7 +11,7 @@ For a published binary, use the dependency lockfile at its release tag.
 | --- | --- | --- | --- |
 | Cadence | `1.0.3` | Application | This repository |
 | Swift and SwiftUI | Active compatible Xcode | Language and interface | Apple |
-| SwiftData | Active macOS SDK | Library persistence and migration | Apple |
+| SwiftData | Active macOS SDK | Model definitions, repository API, and legacy catalog access | Apple |
 | AVFoundation and AVFAudio | Active macOS SDK | Audio inspection and playback | Apple |
 | AppKit, Foundation, Observation | Active macOS SDK | macOS integration and app infrastructure | Apple |
 | CoreAudio and AudioToolbox | Active macOS SDK | Audio route and format services | Apple |
@@ -20,15 +20,16 @@ For a published binary, use the dependency lockfile at its release tag.
 | UniformTypeIdentifiers | Active macOS SDK | File and library package types | Apple |
 | QenTerraFoundation, QenTerraAudioAnalysis | Exactly `1.0.2` | Hashing, text, caches, pagination, images, media clock and PCM analysis | [QenTerra/design-system](https://github.com/QenTerra/design-system) |
 | QenTerraDesignTokens, QenTerraComponents, QenTerraMediaComponents | Exactly `1.0.2` | Shared native interface and media presentation | [QenTerra/design-system](https://github.com/QenTerra/design-system) |
-| GRDB.swift | Exactly `7.11.1` | Lyrics FTS5 search and SQLite catalog-migration validation | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
+| GRDB.swift | Exactly `7.12.1` | SQLite catalog, derived search indexes, and migration checks | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
 | Sparkle | Exactly `2.11.0` | Signed in-app software updates with stable and beta channels | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
 
-Design System, GRDB, and Sparkle are locked in `Package.resolved`; none introduces analytics. GRDB owns
-the rebuildable lyrics-search index and performs SQLite integrity checks and
-WAL consolidation during catalog relocation. SwiftData owns the canonical
-library models and migrations. Sparkle
-uses an EdDSA public key in the app; its private signing key remains outside the
-repository in the maintainer's Keychain.
+Design System, GRDB, and Sparkle are locked in `Package.resolved`. SwiftData
+supplies the model layer; the production catalog uses the GRDB-backed store.
+GRDB also maintains the rebuildable lyrics-search index. The Rust audio,
+metadata, and analysis dependencies are pinned in [Cargo.lock](../Rust/Cargo.lock);
+their roles and bundled notices are listed in [Third-party notices](../THIRD_PARTY_NOTICES.md).
+Sparkle uses an EdDSA public key in the app; its private signing key remains
+outside the repository in the maintainer's Keychain.
 
 ## Development tools
 
@@ -40,6 +41,7 @@ repository in the maintainer's Keychain.
 | `xcbeautify` | Homebrew-resolved | Format Xcode build output | MIT |
 | `git-lfs` | Homebrew-resolved | Materialize Git LFS assets required while Xcode checks out Design System | MIT |
 | `python@3.14` | Homebrew-resolved | Run release-contract, Finder-layout, and image tests | Python-2.0 |
+| `rust` | Homebrew-resolved; see `Rust/Cargo.toml` for the minimum compiler | Build and test the Cadence Rust library | MIT or Apache-2.0 |
 | `periphery` | Homebrew cask | Reject newly unreachable Swift declarations | MIT |
 
 `Brewfile` declares these tools. The repository does not lock Homebrew formula
@@ -58,7 +60,7 @@ runtime dependencies:
 
 | Candidate | Decision | Rationale |
 | --- | --- | --- |
-| [SFBAudioEngine](https://github.com/sbooth/SFBAudioEngine) | Not included | Its decoders, player, conversion, and writable metadata model are valuable for broader format support. Cadence currently targets formats supported by Apple's audio stack, so replacing the tested AVFoundation/AVFAudio path would expand the binary, licensing review, and playback surface without solving a confirmed playback defect. Re-evaluate only if a supported-format or gapless-playback acceptance test proves the native stack insufficient. |
+| [SFBAudioEngine](https://github.com/sbooth/SFBAudioEngine) | Not included | Its decoders, player, conversion, and writable metadata model are valuable for broader format support. Cadence combines Apple's audio stack with selected Rust decoders. Replacing both would expand the binary, licensing review, and playback surface without solving a confirmed playback defect. Re-evaluate only if a supported-format or gapless-playback acceptance test proves the native stack insufficient. |
 | [SnapshotTesting](https://github.com/pointfreeco/swift-snapshot-testing) | Keep as a later test-only option | It provides recording and image, text, and data snapshot strategies. Cadence's existing native RGBA comparator already gives deterministic macOS screenshot diffs and is integrated into the release gate. Consider a hybrid adoption when hierarchy or serialized-state snapshots become a concrete need; replacing the current image gate alone would add migration work without broader coverage. |
 
 These are deliberate boundaries, not fallback implementations. A future change

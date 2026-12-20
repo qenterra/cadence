@@ -5,6 +5,29 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ## [Unreleased]
 
+### Added
+
+- Play Ogg Vorbis, Opus, and lossless mono or stereo WavPack through the Rust decoder.
+- Choose iCloud Drive for a managed library and keep selected music on this Mac.
+
+### Changed
+
+- Clarified the queue, search, import, and library recovery controls. Russian
+  track and album counts now use the appropriate singular and plural forms.
+- Home shelves hide arrows at their limits and support keyboard navigation.
+- Moved the local catalog to a GRDB-backed store. Cadence validates a migrated
+  catalog before replacing the active store and keeps a copy of the legacy catalog.
+- Reduced repeat work when reviewing imports and searching broad catalog terms.
+  The player stops scheduling progress updates while paused.
+
+### Fixed
+
+- Refused invalid library moves before creating a replacement for a disconnected
+  library or creating a managed folder in the Trash.
+- Corrected catalog record identity after reopening an interrupted import.
+  Failed writes to a read-only legacy store no longer leave pending playlist changes.
+- Corrected the audible starting frame when seeking in Opus files.
+
 ## [1.0.3] - 2026-09-28
 
 ### Added
