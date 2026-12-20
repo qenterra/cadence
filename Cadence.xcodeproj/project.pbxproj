@@ -574,6 +574,7 @@
 		52DE40815249EFF292F6538A /* ManagedServiceRecoveryOutcomes.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0C157E1D612BD7D93666B08 /* ManagedServiceRecoveryOutcomes.swift */; };
 		53073C82DDBA9A9ED1DE978E /* NavigationModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = 00AF276DE85A55468D7D6844 /* NavigationModels.swift */; };
 		531E57614D2EE9E8381F3CD3 /* LibraryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = D85FCCD97933D7AACCA262D5 /* LibraryStore.swift */; };
+		53384C240CEE3A3F2256B8E1 /* LibraryCatalogFailureScenarioTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9CDC4F2428F808B6AC1BAFF7 /* LibraryCatalogFailureScenarioTests.swift */; };
 		5348F4CD7C7EF21B3CD26087 /* TagSuggestion.swift in Sources */ = {isa = PBXBuildFile; fileRef = B0CA1AA4F9E59614EBB8C20E /* TagSuggestion.swift */; };
 		534A236AF772F4435FAE8EC8 /* CadenceAboutConfiguration.swift in Sources */ = {isa = PBXBuildFile; fileRef = B8F8CA6F41A436E31DFAF83C /* CadenceAboutConfiguration.swift */; };
 		53651523CF5852F23A37A788 /* CadenceAppModel+Albums.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01AFC742ED2745F39B26D9EE /* CadenceAppModel+Albums.swift */; };
@@ -829,6 +830,7 @@
 		7A0B020D11F4D1DF8B18781B /* AlbumsListening.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7D354C6C3935747B57B440B7 /* AlbumsListening.swift */; };
 		7A27C4720BE9EE00AF7B6602 /* CadencePlayerAdapters.swift in Sources */ = {isa = PBXBuildFile; fileRef = 325A643617695BD12A525D76 /* CadencePlayerAdapters.swift */; };
 		7A4BA7D977D3E60306CD35D7 /* ManagedTrashManifestStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = C39DAEF3DFF042D5B4FF04AD /* ManagedTrashManifestStore.swift */; };
+		7A55B1B386CB6BAC960B65E3 /* LibraryGRDBStoreIdentityTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42895989EAB70E337F0198E3 /* LibraryGRDBStoreIdentityTests.swift */; };
 		7A80541A5ABFF41FCE6E27D0 /* CadenceInstanceCoordinator.swift in Sources */ = {isa = PBXBuildFile; fileRef = D1424050474E739E8E0D91A9 /* CadenceInstanceCoordinator.swift */; };
 		7AE3F91CF0BF31465C3CAFB3 /* AppCommandRouter.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3D33B974C95B4244BEEFDFE9 /* AppCommandRouter.swift */; };
 		7B0C4FFFB3E99B078E645C8B /* FavoriteProjectionUpdates.swift in Sources */ = {isa = PBXBuildFile; fileRef = BA0569E8CD61824496FCFE9F /* FavoriteProjectionUpdates.swift */; };
@@ -1877,6 +1879,7 @@
 		40CE48F16C9F22991E43E6BA /* LibraryFavoritesView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFavoritesView.swift; sourceTree = "<group>"; };
 		411C034BBCD015C8570344A3 /* Sources */ = {isa = PBXFileReference; lastKnownFileType = folder; path = Sources; sourceTree = SOURCE_ROOT; };
 		418170EAD7D4A8BE6051D222 /* CadenceAppModel+Startup.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CadenceAppModel+Startup.swift"; sourceTree = "<group>"; };
+		42895989EAB70E337F0198E3 /* LibraryGRDBStoreIdentityTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryGRDBStoreIdentityTests.swift; sourceTree = "<group>"; };
 		434AF6B702F6A928A22987E9 /* ProductErrorMessage.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductErrorMessage.swift; sourceTree = "<group>"; };
 		439E43564CF151DC7CC6D7CA /* TagsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TagsView.swift; sourceTree = "<group>"; };
 		43F571B9F2C2F06AF7627E92 /* ProductionTrackTableRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ProductionTrackTableRow.swift; sourceTree = "<group>"; };
@@ -2122,6 +2125,7 @@
 		9BE5DC3321A0112EE6148B9F /* ArtworkManagementHost.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ArtworkManagementHost.swift; sourceTree = "<group>"; };
 		9C23BADB770AEACBCD261C0E /* LibraryFolderIconController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryFolderIconController.swift; sourceTree = "<group>"; };
 		9C69C07B398C0729E74EA82C /* LibraryRepository+ManagedImport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "LibraryRepository+ManagedImport.swift"; sourceTree = "<group>"; };
+		9CDC4F2428F808B6AC1BAFF7 /* LibraryCatalogFailureScenarioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryCatalogFailureScenarioTests.swift; sourceTree = "<group>"; };
 		9D31A6DC87E90907F6DE451E /* MetadataRepairIsolationTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MetadataRepairIsolationTests.swift; sourceTree = "<group>"; };
 		9D4CFA7FD316DDE780430BB2 /* DocumentationScreenshotTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DocumentationScreenshotTests.swift; sourceTree = "<group>"; };
 		9E514B284DF9E9A2268B8A38 /* LibraryLocationFailureScenarioTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryLocationFailureScenarioTests.swift; sourceTree = "<group>"; };
@@ -2781,9 +2785,11 @@
 				5615C5DAE97EF6578D4E498A /* ImportPreviewTests.swift */,
 				B851D33FA45439EDB93AC980 /* InterfaceScrollPolicyTests.swift */,
 				1AAE7A6126D523D9DD79EAE9 /* LibraryActivityTests.swift */,
+				9CDC4F2428F808B6AC1BAFF7 /* LibraryCatalogFailureScenarioTests.swift */,
 				9881C8515F0164BE81D1A7C3 /* LibraryCatalogSearchPublicationTests.swift */,
 				8ED5F188ED9C80B4582EB800 /* LibraryColumnWidthsTests.swift */,
 				DAC28FC6BC3CCA0166E28233 /* LibraryFolderIconControllerTests.swift */,
+				42895989EAB70E337F0198E3 /* LibraryGRDBStoreIdentityTests.swift */,
 				AFC34A2E52077291F71ED330 /* LibraryLocationControllerTests.swift */,
 				9E514B284DF9E9A2268B8A38 /* LibraryLocationFailureScenarioTests.swift */,
 				13855D5DB8C939C7D89B92A1 /* LibraryMaintenanceTests.swift */,
@@ -5167,9 +5173,11 @@
 				F0FF7A310DDDA9149710AD0D /* ImportPreviewTests.swift in Sources */,
 				04208CF161AA15CB4C3FAF74 /* InterfaceScrollPolicyTests.swift in Sources */,
 				A44BF32DEA77E8976808233E /* LibraryActivityTests.swift in Sources */,
+				53384C240CEE3A3F2256B8E1 /* LibraryCatalogFailureScenarioTests.swift in Sources */,
 				12614ABFF0A809F695A7F8F0 /* LibraryCatalogSearchPublicationTests.swift in Sources */,
 				C0D45B4FCA6752E021EE86DF /* LibraryColumnWidthsTests.swift in Sources */,
 				6F29F54DF504B0F8A98F2150 /* LibraryFolderIconControllerTests.swift in Sources */,
+				7A55B1B386CB6BAC960B65E3 /* LibraryGRDBStoreIdentityTests.swift in Sources */,
 				C3A534FADEFF9EED3036E9F3 /* LibraryLocationControllerTests.swift in Sources */,
 				6AED16522BA060D60E51D2B4 /* LibraryLocationFailureScenarioTests.swift in Sources */,
 				9F83BF4227F0E1374FECBEA9 /* LibraryMaintenanceTests.swift in Sources */,
