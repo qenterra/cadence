@@ -154,7 +154,8 @@ actor LibraryRepository {
         let requested = Set(ids)
         var catalog = FetchDescriptor<TrackRecord>()
         catalog.propertiesToFetch = [\.id]
-        if requested.count >= 4096, !modelContext.hasChanges, try modelContext.fetchCount(catalog) / 2 <= requested.count {
+        if requested.count >= 4096, !modelContext.hasChanges,
+           try modelContext.fetchCount(catalog) / 2 <= requested.count {
             catalog.includePendingChanges = false
             var result: Set<UUID> = []
             for record in try modelContext.fetch(catalog, batchSize: 1024) {

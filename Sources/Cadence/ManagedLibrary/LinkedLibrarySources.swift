@@ -24,7 +24,8 @@ struct LinkedMediaPath: Sendable {
     func resolve(in root: URL) -> URL? {
         let canonicalRoot = root.resolvingSymlinksInPath()
         let url = canonicalRoot.appending(path: relativePath, directoryHint: .notDirectory)
-        guard url.resolvingSymlinksInPath().pathComponents.starts(with: canonicalRoot.pathComponents) else { return nil }
+        guard url.resolvingSymlinksInPath().pathComponents.starts(with: canonicalRoot.pathComponents)
+        else { return nil }
         return url
     }
 }
@@ -60,7 +61,8 @@ final class LinkedLibrarySources {
     }
 
     func configure(
-        identity: LibraryIdentity, repository: LibraryRepository, scanned: @escaping @MainActor @Sendable (Bool) async -> Void
+        identity: LibraryIdentity, repository: LibraryRepository,
+        scanned: @escaping @MainActor @Sendable (Bool) async -> Void
     ) {
         self.repository = repository
         self.scanned = scanned
@@ -99,7 +101,11 @@ final class LinkedLibrarySources {
     }
 
     func connect(_ url: URL, replacing sourceID: UUID? = nil) throws {
-        let bookmark = try url.bookmarkData(options: [.withSecurityScope], includingResourceValuesForKeys: nil, relativeTo: nil)
+        let bookmark = try url.bookmarkData(
+            options: [.withSecurityScope],
+            includingResourceValuesForKeys: nil,
+            relativeTo: nil
+        )
         let id = sourceID ?? UUID()
         let old = folders
         let folder = LinkedMusicFolder(id: id, name: url.lastPathComponent, bookmark: bookmark)
@@ -153,7 +159,12 @@ final class LinkedLibrarySources {
         guard let bookmark = folder.bookmark else { return }
         do {
             var stale = false
-            let url = try URL(resolvingBookmarkData: bookmark, options: [.withSecurityScope, .withoutUI], relativeTo: nil, bookmarkDataIsStale: &stale)
+            let url = try URL(
+                resolvingBookmarkData: bookmark,
+                options: [.withSecurityScope, .withoutUI],
+                relativeTo: nil,
+                bookmarkDataIsStale: &stale
+            )
             guard !stale, url.startAccessingSecurityScopedResource() else {
                 throw ManagedLibraryError.musicDirectoryUnavailable
             }
@@ -221,12 +232,17 @@ extension LinkedLibrarySources {
             for folder in folders {
                 guard let url = roots[folder.id] else { continue }
                 do {
-                    var scopes = changes.requiresFullScan ? nil : changedDirectories(in: url, from: changes.directories)
-                    scopes?.formUnion(folder.pendingDirectories ?? [])
+                    let scopes = affectedDirectories(for: folder, root: url, changes: changes)
                     if scopes?.isEmpty == true {
                         continue
                     }
-                    let outcome = try await scanFolder(folder, at: url, scopes: scopes, repository: repository, identity: identity)
+                    let outcome = try await scanFolder(
+                        folder,
+                        at: url,
+                        scopes: scopes,
+                        repository: repository,
+                        identity: identity
+                    )
                     catalogChanged = catalogChanged || outcome.catalogChanged
                     settingsChanged = settingsChanged || outcome.settingsChanged
                     failedRoots.remove(folder.id)
@@ -246,12 +262,23 @@ extension LinkedLibrarySources {
         } catch is CancellationError {
             return
         } catch {
-            if !Task.isCancelled, self.identity == identity {
-                for id in roots.keys {
-                    errors[id] = error.localizedDescription
-                }
-            }
+            recordScanFailure(error, identity: identity)
         }
+    }
+
+    private func recordScanFailure(_ error: Error, identity: UUID) {
+        guard !Task.isCancelled, self.identity == identity else { return }
+        for id in roots.keys {
+            errors[id] = error.localizedDescription
+        }
+    }
+
+    private func affectedDirectories(
+        for folder: LinkedMusicFolder, root: URL, changes: LinkedFolderChangeBatch
+    ) -> Set<String>? {
+        var scopes = changes.requiresFullScan ? nil : changedDirectories(in: root, from: changes.directories)
+        scopes?.formUnion(folder.pendingDirectories ?? [])
+        return scopes
     }
 
     private func requireCurrentLibrary(_ identity: UUID) throws {
@@ -282,7 +309,11 @@ extension LinkedLibrarySources {
         let paths = updatedPaths(for: folder.id, in: scopes, scanned: result.paths)
         var count = 0
         if !result.entries.isEmpty {
-            count = try await repository.commitLinkedMusic(result.entries, sourceName: folder.name, presentPaths: paths)
+            count = try await repository.commitLinkedMusic(
+                result.entries,
+                sourceName: folder.name,
+                presentPaths: paths
+            )
         }
         try requireCurrentLibrary(identity)
         knownPaths[folder.id] = paths
@@ -338,89 +369,5 @@ extension LinkedLibrarySources {
             }
         }
         return scopes
-    }
-}
-
-private actor LinkedFolderScanner {
-    static let shared = LinkedFolderScanner()
-
-    struct Result: Sendable {
-        var entries: [ManagedImportManifest.Entry] = []
-        var stamps: [String: String] = [:]
-        var paths: Set<String> = []
-        var failedCount = 0
-    }
-
-    func scan(_ folder: LinkedMusicFolder, root: URL, directories: Set<String>?) async throws -> Result {
-        var result = Result()
-        let scanner = SourceScanner()
-        for directory in directories?.sorted() ?? [""] {
-            let scanRoot: URL
-            if directory.isEmpty {
-                scanRoot = root
-            } else {
-                guard let url = try scopedDirectory(directory, under: root) else { continue }
-                scanRoot = url
-            }
-            let files = try await scanner.scan(source: ImportSource(urls: [scanRoot]))
-            let prefix = directory.isEmpty ? "" : directory + "/"
-            try await collect(files, prefix: prefix, folder: folder, result: &result)
-        }
-        return result
-    }
-
-    private func scopedDirectory(_ relativePath: String, under root: URL) throws -> URL? {
-        var current = root
-        let keys: Set<URLResourceKey> = [.isDirectoryKey, .isHiddenKey, .isSymbolicLinkKey]
-        for component in relativePath.split(separator: "/", omittingEmptySubsequences: false) {
-            guard !component.isEmpty, component != ".", component != "..", !component.hasPrefix("."),
-                  component.caseInsensitiveCompare(ManagedLibraryLocation.packageFilename) != .orderedSame else { return nil }
-            current.append(path: String(component), directoryHint: .isDirectory)
-            let values: URLResourceValues
-            do {
-                values = try current.resourceValues(forKeys: keys)
-            } catch let error as CocoaError where error.code == .fileReadNoSuchFile || error.code == .fileNoSuchFile {
-                return nil
-            }
-            guard values.isDirectory == true, values.isHidden != true, values.isSymbolicLink != true else { return nil }
-        }
-        return current
-    }
-
-    private func collect(
-        _ files: [ScannedSourceFile], prefix: String, folder: LinkedMusicFolder, result: inout Result
-    ) async throws {
-        for file in files {
-            try Task.checkCancellation()
-            let relative = "Sources/\(folder.id.uuidString)/\(prefix)\(file.relativePath)"
-            guard case .audio = file.kind,
-                  let path = LinkedMediaPath(relative) else { continue }
-            result.paths.insert(path.storedPath)
-            guard let stamp = try? AudioFileStamp(url: file.url) else {
-                result.failedCount += 1
-                continue
-            }
-            guard folder.inspected[path.relativePath] != stamp.key else { continue }
-            do {
-                let inspection = try await AudioFeatureCache.inspect(file.url, stamp: stamp)
-                guard try AudioFileStamp(url: file.url) == stamp else {
-                    result.failedCount += 1
-                    continue
-                }
-                let ext = file.url.pathExtension.lowercased()
-                result.entries.append(.init(
-                    trackID: UUID(), sourceAudioPath: file.url.path, sourceLyricPath: nil,
-                    originalFilename: file.url.lastPathComponent, originalExtension: ext,
-                    metadata: .init(inspection.metadata), expectedAudioHash: inspection.sha256, sizeInBytes: stamp.size,
-                    relativeMediaPath: path.storedPath, lyric: nil, artwork: nil,
-                    state: .copied, failureReason: nil
-                ))
-                result.stamps[path.relativePath] = stamp.key
-            } catch is CancellationError {
-                throw CancellationError()
-            } catch {
-                result.failedCount += 1
-            }
-        }
     }
 }

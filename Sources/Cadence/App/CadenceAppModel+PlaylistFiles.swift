@@ -16,7 +16,9 @@ extension CadenceAppModel {
                 }
             }
             do {
-                guard let location = librarySession.location else { throw ManagedLibraryError.musicDirectoryUnavailable }
+                guard let location = librarySession.location else {
+                    throw ManagedLibraryError.musicDirectoryUnavailable
+                }
                 let store = librarySession.store
                 let repository = try store.requireRepository()
                 let context = store.captureLibraryContext()
@@ -26,7 +28,7 @@ extension CadenceAppModel {
                 guard store.isCurrentLibraryContext(context) else { throw CancellationError() }
                 let missing = match.missing.count
                 guard !match.ids.isEmpty else {
-                    playlistFileMessage = String(localized: "No tracks from this playlist matched your library (\(missing) unmatched).")
+                    playlistFileMessage = unmatchedPlaylistMessage(missing)
                     return
                 }
                 let name = file.name.flatMap { $0.isEmpty ? nil : $0 } ?? url.deletingPathExtension().lastPathComponent
@@ -34,7 +36,7 @@ extension CadenceAppModel {
                 await store.loadPlaylists()
                 await store.selectPlaylist(playlistID)
                 if missing > 0 {
-                    playlistFileMessage = String(localized: "Imported \(match.ids.count) tracks. \(missing) entries could not be matched.") +
+                    playlistFileMessage = partialPlaylistImportMessage(matched: match.ids.count, missing: missing) +
                         "\n" + match.missing.prefix(8).joined(separator: "\n")
                 } else {
                     playlistFileMessage = String(localized: "Imported \(match.ids.count) playlist tracks.")
@@ -60,7 +62,9 @@ extension CadenceAppModel {
                 }
             }
             do {
-                guard let location = librarySession.location else { throw ManagedLibraryError.musicDirectoryUnavailable }
+                guard let location = librarySession.location else {
+                    throw ManagedLibraryError.musicDirectoryUnavailable
+                }
                 let repository = try librarySession.store.requireRepository()
                 let entries = try await repository.playlistMediaEntries(id: playlist.id)
                 let paths = resolvedPlaylistPaths(entries, location: location)
@@ -68,7 +72,8 @@ extension CadenceAppModel {
                 try PlaylistFile.encode(name: playlist.name, tracks: rows, relativeTo: url.deletingLastPathComponent())
                     .write(to: url, options: .atomic)
                 if rows.count < entries.count {
-                    playlistFileMessage = String(localized: "Exported \(rows.count) tracks. \(entries.count - rows.count) had unavailable locations.")
+                    let missing = entries.count - rows.count
+                    playlistFileMessage = partialPlaylistExportMessage(exported: rows.count, missing: missing)
                 }
             } catch {
                 playlistFileMessage = error.localizedDescription
@@ -76,7 +81,21 @@ extension CadenceAppModel {
         }
     }
 
-    private func resolvedPlaylistPaths(_ entries: [LibraryMediaEntry], location: ManagedLibraryLocation) -> [UUID: URL] {
+    private func unmatchedPlaylistMessage(_ missing: Int) -> String {
+        String(localized: "No tracks from this playlist matched your library (\(missing) unmatched).")
+    }
+
+    private func partialPlaylistImportMessage(matched: Int, missing: Int) -> String {
+        String(localized: "Imported \(matched) tracks. \(missing) entries could not be matched.")
+    }
+
+    private func partialPlaylistExportMessage(exported: Int, missing: Int) -> String {
+        String(localized: "Exported \(exported) tracks. \(missing) had unavailable locations.")
+    }
+
+    private func resolvedPlaylistPaths(
+        _ entries: [LibraryMediaEntry], location: ManagedLibraryLocation
+    ) -> [UUID: URL] {
         Dictionary(uniqueKeysWithValues: entries.compactMap { entry in
             let url = if let link = LinkedMediaPath(entry.path) {
                 linkedLibrarySources.sourceURL(for: link)

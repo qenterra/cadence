@@ -96,6 +96,9 @@
     "qa-settings-library-dark.png",
     "qa-settings-library-light.png",
     "qa-settings-library-system.png",
+    "qa-settings-libraryActivity-dark.png",
+    "qa-settings-libraryActivity-light.png",
+    "qa-settings-libraryActivity-system.png",
     "qa-settings-playback-dark.png",
     "qa-settings-playback-light.png",
     "qa-settings-playback-system.png",
@@ -107,5 +110,19 @@
     "qa-settings-updates-system.png",
     "qa-smart-collection-editor-invalid-ideal-dark.png",
     "qa-smart-collection-editor-valid-ideal-dark.png"
-  ]
+  ],
+  "expectedSizes": {
+    "qa-settings-libraryActivity-dark.png": [
+      1680,
+      1424
+    ],
+    "qa-settings-libraryActivity-light.png": [
+      1680,
+      1424
+    ],
+    "qa-settings-libraryActivity-system.png": [
+      1680,
+      1424
+    ]
+  }
 }

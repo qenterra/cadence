@@ -113,18 +113,12 @@ extension PCMPlaybackBackend {
                     let buffer = currentBuffer.value
                     streamFrameCounts[ticket, default: 0] += AVAudioFramePosition(buffer.frameLength)
                     if next == nil {
-                        streamReady.insert(ticket)
-                        playerNode.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataPlayedBack) { [weak self] _ in
-                            Task { @MainActor in
-                                guard let self, self.scheduleGeneration == generation else { return }
-                                self.streamWorkers[ticket] = nil
-                                self.handleFinished(trackID: trackID, generation: generation, segmentTicket: ticket)
-                            }
-                        }
-                        finishSchedulingStream(generation: generation, ticket: ticket)
+                        scheduleLastStreamBuffer(buffer, trackID: trackID, generation: generation, ticket: ticket)
                         return
                     }
-                    playerNode.scheduleBuffer(buffer, at: nil, options: [], completionCallbackType: .dataConsumed) { _ in
+                    playerNode.scheduleBuffer(
+                        buffer, at: nil, options: [], completionCallbackType: .dataConsumed
+                    ) { _ in
                         reader.recycle(currentBuffer)
                         signal.yield(())
                     }
@@ -145,6 +139,22 @@ extension PCMPlaybackBackend {
         streamWorkers[ticket] = task
     }
 
+    private func scheduleLastStreamBuffer(
+        _ buffer: AVAudioPCMBuffer, trackID: UUID, generation: Int, ticket: UInt64
+    ) {
+        streamReady.insert(ticket)
+        playerNode.scheduleBuffer(
+            buffer, at: nil, options: [], completionCallbackType: .dataPlayedBack
+        ) { [weak self] _ in
+            Task { @MainActor in
+                guard let self, self.scheduleGeneration == generation else { return }
+                self.streamWorkers[ticket] = nil
+                self.handleFinished(trackID: trackID, generation: generation, segmentTicket: ticket)
+            }
+        }
+        finishSchedulingStream(generation: generation, ticket: ticket)
+    }
+
     private func finishSchedulingStream(generation: Int, ticket: UInt64) {
         streamFinalized.insert(ticket)
         guard currentSegmentTicket == ticket, let frames = streamFrameCounts[ticket] else { return }
@@ -153,8 +163,10 @@ extension PCMPlaybackBackend {
             pendingStreamSuccessor = nil
             preparedItem = next
             preparedSegmentTicket = makeSegmentTicket()
-            bassAnalyzer.scheduleSuccessorBoundary(at: currentScheduledEndSample,
-                                                   scheduleGeneration: UInt64(truncatingIfNeeded: generation), predecessorTicket: ticket)
+            bassAnalyzer.scheduleSuccessorBoundary(
+                at: currentScheduledEndSample, scheduleGeneration: UInt64(truncatingIfNeeded: generation),
+                predecessorTicket: ticket
+            )
             schedule(next, generation: generation, segmentTicket: preparedSegmentTicket,
                      startingSampleTime: currentScheduledEndSample)
         }

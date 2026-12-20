@@ -88,7 +88,7 @@ struct ManualEqualizerSettings: Codable, Equatable, Sendable {
     }
 
     var encoded: String? {
-        (try? JSONEncoder().encode(self)).map { String(decoding: $0, as: UTF8.self) }
+        (try? JSONEncoder().encode(self)).flatMap { String(bytes: $0, encoding: .utf8) }
     }
 
     var configuration: PlaybackEqualizerConfiguration? {

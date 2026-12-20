@@ -346,18 +346,8 @@ extension LibraryStore {
         selectedPlaylistTracksState = .loading
         if let repository, let playlist = playlists.first(where: { $0.id == selectedPlaylistID }),
            playlist.trackCount >= 1000 {
-            let existing = selectedPlaylistWindow
-            let window = existing ?? LibraryTrackWindow(versionedLoader: { query, offset, limit, version in
-                try await repository.playlistTracksWindow(
-                    selectedPlaylistID, sort: query.sort, offset: offset, limit: limit, version: version
-                )
-            })
-            replaceSelectedPlaylistTracksContent(with: [], ownerID: selectedPlaylistID)
-            selectedPlaylistTracksContentClock.advance()
-            selectedPlaylistWindow = window
-            await window.configure(
-                totalCount: playlist.trackCount, query: existing?.query ?? .allTracks,
-                contentVersion: selectedPlaylistTracksVersion
+            await configureSelectedPlaylistWindow(
+                playlist, repository: repository, selectedPlaylistID: selectedPlaylistID
             )
             if ownsPlaylistLoad(context, client: playlistClient), self.selectedPlaylistID == selectedPlaylistID,
                selectedPlaylistTracksGeneration == generation {
@@ -365,6 +355,15 @@ extension LibraryStore {
             }
             return
         }
+        await loadPlaylistTracksSnapshot(
+            playlistClient, selectedPlaylistID: selectedPlaylistID, context: context, generation: generation
+        )
+    }
+
+    private func loadPlaylistTracksSnapshot(
+        _ playlistClient: LibraryPlaylistClient, selectedPlaylistID: UUID,
+        context: LibraryStoreContext, generation: UInt64
+    ) async {
         selectedPlaylistWindow = nil
         do {
             let loadedTracks = try await playlistClient.playlistTracks(
@@ -394,6 +393,24 @@ extension LibraryStore {
             selectedPlaylistTracksState = .failed(failure)
             recordOperationFailure(.playlistTracks, error: error)
         }
+    }
+
+    private func configureSelectedPlaylistWindow(
+        _ playlist: LibraryPlaylistProjection, repository: LibraryRepository, selectedPlaylistID: UUID
+    ) async {
+        let existing = selectedPlaylistWindow
+        let window = existing ?? LibraryTrackWindow(versionedLoader: { query, offset, limit, version in
+            try await repository.playlistTracksWindow(
+                selectedPlaylistID, sort: query.sort, offset: offset, limit: limit, version: version
+            )
+        })
+        replaceSelectedPlaylistTracksContent(with: [], ownerID: selectedPlaylistID)
+        selectedPlaylistTracksContentClock.advance()
+        selectedPlaylistWindow = window
+        await window.configure(
+            totalCount: playlist.trackCount, query: existing?.query ?? .allTracks,
+            contentVersion: selectedPlaylistTracksVersion
+        )
     }
 
     func sortSelectedPlaylistWindow(id: UUID, sort: LibraryTrackSort) async {

@@ -354,6 +354,7 @@ struct SettingsVisualAcceptanceTests {
 
         let fixture = try await DocumentationScreenshotFixture.make()
         do {
+            try await fixture.captureSettings("cadence-settings.png", recordsOnly: true)
             try await fixture.captureSettingsMatrix(recordsOnly: true)
         } catch {
             try? await fixture.cleanup()

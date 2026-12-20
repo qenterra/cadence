@@ -66,6 +66,52 @@ struct LocalLibraryStorageTests {
 
         let old = try LibraryContainerFactory.persistent(package: package)
         let original = ModelContext(old)
+        let fixture = try seedMigrationCatalog(original)
+
+        let migrated = try LibraryContainerFactory.persistentLocal(
+            package: package, applicationSupportDirectory: support
+        )
+        let context = ModelContext(migrated)
+        let artistID = fixture.artistID
+        let query = FetchDescriptor<TrackRecord>(predicate: #Predicate { $0.artist?.id == artistID })
+        let restored = try #require(context.fetch(query).first)
+        #expect(restored.id == fixture.trackID)
+        #expect(restored.album?.id == fixture.albumID)
+        #expect(restored.lyrics?.id == fixture.lyricID)
+        #expect(restored.lastPlayedAt == fixture.lastPlayedAt)
+        #expect(restored.isFavorite)
+        #expect(try context.fetch(FetchDescriptor<TagAssignmentRecord>()).first?.tagID == fixture.tagID)
+        let restoredEntry = try #require(context.fetch(FetchDescriptor<PlaylistEntryRecord>()).first)
+        #expect(restoredEntry.id == fixture.entryID)
+        #expect(restoredEntry.playlistID == fixture.playlistID)
+        #expect(restoredEntry.trackID == fixture.trackID)
+        restored.rename(to: "Updated")
+        try context.save()
+
+        let snapshot = directory.appending(path: "Backup.sqlite")
+        try CloudLibraryCatalog.copyDatabase(from: local.storeURL, to: snapshot)
+        let reopened = try LibraryGRDBMigration.container(at: snapshot)
+        let restoredContext = ModelContext(reopened)
+        let copied = try #require(restoredContext.fetch(query).first)
+        #expect(copied.id == fixture.trackID)
+        #expect(copied.title == "Updated")
+        #expect(copied.lyrics?.track?.id == fixture.trackID)
+        #expect(try restoredContext.fetch(FetchDescriptor<PlaylistRecord>()).first?.id == fixture.playlistID)
+    }
+
+    private struct MigrationCatalogFixture {
+        let artistID: UUID
+        let albumID: UUID
+        let trackID: UUID
+        let lyricID: UUID
+        let lastPlayedAt: Date?
+        let playlistID: UUID
+        let entryID: UUID
+        let tagID: UUID
+    }
+
+    @MainActor
+    private func seedMigrationCatalog(_ original: ModelContext) throws -> MigrationCatalogFixture {
         let artist = ArtistRecord(name: "Artist")
         let album = AlbumRecord(title: "Album", artist: artist, year: 2000)
         let session = ImportSessionRecord(sourceDisplayName: "Import", state: .complete)
@@ -91,34 +137,15 @@ struct LocalLibraryStorageTests {
         original.insert(assignment)
         try original.save()
 
-        let migrated = try LibraryContainerFactory.persistentLocal(
-            package: package, applicationSupportDirectory: support
+        return MigrationCatalogFixture(
+            artistID: artist.id,
+            albumID: album.id,
+            trackID: track.id,
+            lyricID: lyric.id,
+            lastPlayedAt: track.lastPlayedAt,
+            playlistID: playlist.id,
+            entryID: entry.id,
+            tagID: tag.id
         )
-        let context = ModelContext(migrated)
-        let artistID = artist.id
-        let query = FetchDescriptor<TrackRecord>(predicate: #Predicate { $0.artist?.id == artistID })
-        let restored = try #require(context.fetch(query).first)
-        #expect(restored.id == track.id)
-        #expect(restored.album?.id == album.id)
-        #expect(restored.lyrics?.id == lyric.id)
-        #expect(restored.lastPlayedAt == track.lastPlayedAt)
-        #expect(restored.isFavorite)
-        #expect(try context.fetch(FetchDescriptor<TagAssignmentRecord>()).first?.tagID == tag.id)
-        let restoredEntry = try #require(context.fetch(FetchDescriptor<PlaylistEntryRecord>()).first)
-        #expect(restoredEntry.id == entry.id)
-        #expect(restoredEntry.playlistID == playlist.id)
-        #expect(restoredEntry.trackID == track.id)
-        restored.rename(to: "Updated")
-        try context.save()
-
-        let snapshot = directory.appending(path: "Backup.sqlite")
-        try CloudLibraryCatalog.copyDatabase(from: local.storeURL, to: snapshot)
-        let reopened = try LibraryGRDBMigration.container(at: snapshot)
-        let restoredContext = ModelContext(reopened)
-        let copied = try #require(restoredContext.fetch(query).first)
-        #expect(copied.id == track.id)
-        #expect(copied.title == "Updated")
-        #expect(copied.lyrics?.track?.id == track.id)
-        #expect(try restoredContext.fetch(FetchDescriptor<PlaylistRecord>()).first?.id == playlist.id)
     }
 }

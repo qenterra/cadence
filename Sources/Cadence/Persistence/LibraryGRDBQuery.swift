@@ -227,9 +227,12 @@ extension PredicateExpressions.SequenceContains: LibrarySQLExpression {
             default: NSNull() as Any
             }
         })
+        guard let encoded = String(bytes: json, encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
         return .init(
             sql: "(\(target.sql) IN (SELECT value FROM json_each(?)))",
-            arguments: target.arguments + [String(decoding: json, as: UTF8.self)]
+            arguments: target.arguments + [encoded]
         )
     }
 }

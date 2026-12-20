@@ -52,7 +52,10 @@ final class CloudOfflineLibrary {
                 .ensureDirectoryChain(to: directory, fileManager: .default)
             let selectionFile = Self.selectionFile(in: directory)
             if FileManager.default.fileExists(atPath: selectionFile.path) {
-                selections = try JSONDecoder().decode(Set<CloudOfflineSelection>.self, from: Data(contentsOf: selectionFile))
+                selections = try JSONDecoder().decode(
+                    Set<CloudOfflineSelection>.self,
+                    from: Data(contentsOf: selectionFile)
+                )
             }
             cacheDirectory = directory
             if !selections.isEmpty {
@@ -102,7 +105,8 @@ final class CloudOfflineLibrary {
         for selection in selections {
             guard !Task.isCancelled, self.generation == generation else { return }
             let tracks = await (try? repository.offlinePlaybackTracks(for: [selection])) ?? []
-            let title = await (try? repository.offlineSelectionName(selection)) ?? String(localized: "Unavailable Selection")
+            let title = await (try? repository.offlineSelectionName(selection)) ??
+                String(localized: "Unavailable Selection")
             let available = await CloudOfflineCache.shared.availableCount(for: tracks, filenames: files)
             list.append(CloudOfflineDownload(id: selection, title: title, available: available, tracks: tracks.count))
         }
@@ -124,12 +128,18 @@ final class CloudOfflineLibrary {
                     try await Task.sleep(for: .milliseconds(500))
                     let selections = selections
                     let tracks = try await repository.offlinePlaybackTracks(for: selections)
-                    try await CloudOfflineCache.shared.update(tracks, package: package, cacheDirectory: directory, linkedRoots: linkedRoots) {
-                        [weak self] completed, total in
+                    try await CloudOfflineCache.shared.update(
+                        tracks,
+                        package: package,
+                        cacheDirectory: directory,
+                        linkedRoots: linkedRoots
+                    ) { [weak self] completed, total in
                         await MainActor.run {
                             guard let self, self.generation == generation else { return }
                             if completed < total {
-                                self.status = String(localized: "Downloading music for offline playback (\(completed) of \(total))")
+                                self.status = String(
+                                    localized: "Downloading music for offline playback (\(completed) of \(total))"
+                                )
                             }
                         }
                     }

@@ -79,11 +79,17 @@ final class CloudLibrarySync {
                     needsSync = false
                     try await Task.sleep(for: .milliseconds(750))
                     if let dirtyMarker, let revision = dirtyMarker.generation() {
-                        try await CloudLibraryCatalog.shared.publishAndWait(package, expectedIdentity: expectedIdentity)
+                        try await CloudLibraryCatalog.shared.publishAndWait(
+                            package,
+                            expectedIdentity: expectedIdentity
+                        )
                         guard isCurrentSync(generation) else { return }
                         dirtyMarker.remove(generation: revision)
                     } else {
-                        try await CloudLibraryCatalog.shared.checkPublication(package, expectedIdentity: expectedIdentity)
+                        try await CloudLibraryCatalog.shared.checkPublication(
+                            package,
+                            expectedIdentity: expectedIdentity
+                        )
                         guard isCurrentSync(generation) else { return }
                     }
                 }
@@ -146,8 +152,11 @@ private final class CloudCatalogSaveObserver {
     private let token: any NSObjectProtocol
 
     init(container: ModelContainer, didSave: @escaping @Sendable (Bool) -> Void) {
-        token = NotificationCenter.default.addObserver(forName: ModelContext.didSave, object: nil, queue: nil) {
-            notification in
+        token = NotificationCenter.default.addObserver(
+            forName: ModelContext.didSave,
+            object: nil,
+            queue: nil
+        ) { notification in
             guard let context = notification.object as? ModelContext, context.container === container else { return }
             didSave(CatalogSaveContext.changesOnlyListeningHistory)
         }

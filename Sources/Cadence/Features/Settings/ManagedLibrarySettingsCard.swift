@@ -90,11 +90,17 @@ struct ManagedLibrarySettingsCard: View {
             }
             .pickerStyle(.segmented)
             .disabled(model.isMovingLibrary || model.isResumingCloudImport || model.importPreviewStage == .importing)
-            Text(usesCloudDrive
-                ? String(localized: "Media and playlists are saved in Cadence Library. Music downloads when you play it.")
-                : String(localized: "Media and playlists are stored on this Mac. Changing storage moves the managed library."))
+            Text(storageLocationDescription(usesCloudDrive: usesCloudDrive))
                 .font(.caption)
                 .foregroundStyle(.secondary)
+        }
+    }
+
+    private func storageLocationDescription(usesCloudDrive: Bool) -> String {
+        if usesCloudDrive {
+            String(localized: "Media and playlists are saved in Cadence Library. Music downloads when you play it.")
+        } else {
+            String(localized: "Media and playlists are stored on this Mac. Changing storage moves the managed library.")
         }
     }
 

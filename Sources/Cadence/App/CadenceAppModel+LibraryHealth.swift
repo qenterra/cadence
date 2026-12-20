@@ -11,14 +11,18 @@ extension CadenceAppModel {
     }
 
     func checkLibraryHealth() async {
-        guard let location = librarySession.location, let repository = try? librarySession.store.requireRepository() else { return }
+        guard let location = librarySession.location,
+              let repository = try? librarySession.store.requireRepository()
+        else { return }
         await libraryHealth.refresh(
             location: location, repository: repository,
             offlineDirectory: cloudOfflineLibrary.cacheDirectory, links: linkedLibrarySources.roots
         )
     }
 
-    func configureLinkedMusic(location: ManagedLibraryLocation, repository: LibraryRepository, identity: LibraryIdentity?) {
+    func configureLinkedMusic(
+        location: ManagedLibraryLocation, repository: LibraryRepository, identity: LibraryIdentity?
+    ) {
         guard let identity = identity ?? (try? ManagedLibraryPackage(location: location).readIdentity()) else { return }
         libraryHealth.clear()
         linkedLibrarySources.configure(identity: identity, repository: repository) { [weak self] changed in
@@ -46,8 +50,10 @@ extension CadenceAppModel {
         let selectedParent = selected.lastPathComponent == ManagedLibraryLocation.packageFilename
             ? selected.deletingLastPathComponent() : selected
         let cloudWrapper = selectedParent.appending(path: "Cadence Library", directoryHint: .isDirectory)
-        let parent = CloudDriveAccess.exists(cloudWrapper.appending(path: ManagedLibraryLocation.packageFilename, directoryHint: .isDirectory))
-            ? cloudWrapper : selectedParent
+        let wrappedPackage = cloudWrapper.appending(
+            path: ManagedLibraryLocation.packageFilename, directoryHint: .isDirectory
+        )
+        let parent = CloudDriveAccess.exists(wrappedPackage) ? cloudWrapper : selectedParent
         Task {
             let securityScope = selected.startAccessingSecurityScopedResource()
             defer {
@@ -127,7 +133,9 @@ extension CadenceAppModel {
         guard panel.runModal() == .OK, let root = panel.url else { return }
         Task {
             do {
-                guard let location = librarySession.location else { throw ManagedLibraryError.musicDirectoryUnavailable }
+                guard let location = librarySession.location else {
+                    throw ManagedLibraryError.musicDirectoryUnavailable
+                }
                 let managedPath = location.packageURL.resolvingSymlinksInPath().path
                 let sourcePath = root.resolvingSymlinksInPath().path
                 guard managedPath != sourcePath,
@@ -163,7 +171,9 @@ extension CadenceAppModel {
         Task {
             do {
                 cloudLibrarySync.pause()
-                try await CloudLibraryCatalog.shared.stageCloudCatalog(ManagedLibraryPackage(location: location), identity: identity)
+                try await CloudLibraryCatalog.shared.stageCloudCatalog(
+                    ManagedLibraryPackage(location: location), identity: identity
+                )
                 NSApplication.shared.terminate(nil)
             } catch {
                 libraryHealthActionMessage = error.localizedDescription

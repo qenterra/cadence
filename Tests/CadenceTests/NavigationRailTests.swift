@@ -298,7 +298,9 @@ struct NavigationRailTests {
             in: tagsBeforeAlbums
         )
 
-        #expect(try #require(tagsBeforeAlbums.firstIndex(of: .tags)) < #require(tagsBeforeAlbums.firstIndex(of: .albums)))
+        let tagsIndex = try #require(tagsBeforeAlbums.firstIndex(of: .tags))
+        let albumsIndex = try #require(tagsBeforeAlbums.firstIndex(of: .albums))
+        #expect(tagsIndex < albumsIndex)
         #expect(artistsAfterImport.first == .home)
         #expect(artistsAfterImport.last == .artists)
         #expect(Set(artistsAfterImport).count == original.count)

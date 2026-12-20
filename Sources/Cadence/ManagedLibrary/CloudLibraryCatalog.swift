@@ -2,7 +2,7 @@ import Foundation
 import GRDB
 import Synchronization
 
-private final class FileCoordinationResult<Value: Sendable>: Sendable {
+final class FileCoordinationResult<Value: Sendable>: Sendable {
     private let result = Mutex<Result<Value, Error>?>(nil)
 
     func capture(_ operation: () throws -> Value) {
@@ -22,19 +22,19 @@ actor CloudLibraryCatalog {
     static let shared = CloudLibraryCatalog()
     static let archiveName = "Cadence Catalog.sqlite"
 
-    private struct Header: Codable, Equatable, Sendable {
+    struct Header: Codable, Equatable, Sendable {
         let version: Int
         let libraryID: UUID
         let revision: UUID
     }
 
-    private struct Publication: Codable, Sendable {
+    struct Publication: Codable, Sendable {
         let packagePath: String
         var published: UUID?
         var pending: UUID?
     }
 
-    private static let headerTable = "cadence_cloud_catalog_header"
+    static let headerTable = "cadence_cloud_catalog_header"
     private let access: CloudDriveAccess
     private let applicationSupportDirectory: URL?
 
@@ -104,8 +104,12 @@ actor CloudLibraryCatalog {
         }
         let revision = try Self.readHeader(archive)
         let local = try localCatalog(for: identity)
-        let state = try? JSONDecoder().decode(Publication.self, from: Data(contentsOf: local.rootURL.appending(path: "CloudCatalogState.json")))
-        guard revision.libraryID == identity.id, revision.revision == state?.published || revision.revision == state?.pending else {
+        let state = try? JSONDecoder().decode(
+            Publication.self,
+            from: Data(contentsOf: local.rootURL.appending(path: "CloudCatalogState.json"))
+        )
+        guard revision.libraryID == identity.id,
+              revision.revision == state?.published || revision.revision == state?.pending else {
             throw CloudDriveError.conflictingCatalog
         }
         try await access.waitForUploads([package.identityURL, archive])
@@ -117,13 +121,19 @@ actor CloudLibraryCatalog {
 
     private func localCatalog(for identity: LibraryIdentity) throws -> LocalLibraryCatalogLocation {
         if let applicationSupportDirectory {
-            return LocalLibraryCatalogLocation(applicationSupportDirectory: applicationSupportDirectory, identity: identity)
+            return LocalLibraryCatalogLocation(
+                applicationSupportDirectory: applicationSupportDirectory,
+                identity: identity
+            )
         }
         return try LocalLibraryCatalogLocation.currentUser(identity: identity)
     }
 
     private func archiveURL(for package: ManagedLibraryPackage) throws -> URL {
-        let archive = try package.location.resolve(relativePath: "Metadata/" + Self.archiveName, directoryHint: .notDirectory)
+        let archive = try package.location.resolve(
+            relativePath: "Metadata/" + Self.archiveName,
+            directoryHint: .notDirectory
+        )
         _ = try LocalCatalogPathGuard(trustedRoot: package.packageURL).regularFileExists(at: archive)
         return archive
     }
@@ -151,37 +161,25 @@ actor CloudLibraryCatalog {
             result.capture {
                 let pathGuard = LocalCatalogPathGuard(trustedRoot: package.packageURL)
                 let destinationExists = try pathGuard.regularFileExists(at: destination)
-                var state = previousState
                 let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: destination) ?? []
                 if !conflicts.isEmpty, !resolvingConflict {
                     throw CloudDriveError.conflictingCatalog
                 }
                 if destinationExists {
                     let current = try Self.readHeader(destination)
-                    guard current.libraryID == identity.id, resolvingConflict || current.revision == previous?.published
-                        || current.revision == previous?.pending else {
+                    guard current.libraryID == identity.id,
+                          resolvingConflict || current.revision == previous?.published
+                          || current.revision == previous?.pending else {
                         throw CloudDriveError.conflictingCatalog
                     }
-                } else if state.published != nil, !resolvingConflict {
+                } else if previousState.published != nil, !resolvingConflict {
                     throw CloudDriveError.conflictingCatalog
                 }
                 if resolvingConflict {
                     try Self.preserveCloudVersions(destination, conflicts: conflicts, local: local)
                 }
-                let temporary = destination.deletingLastPathComponent()
-                    .appending(path: ".Catalog-\(UUID().uuidString).tmp", directoryHint: .notDirectory)
-                defer { try? fm.removeItem(at: temporary) }
-                try fm.copyItem(at: staged, to: temporary)
-                state.pending = header.revision
-                try JSONEncoder().encode(state).write(to: stateURL, options: .atomic)
-                if destinationExists {
-                    _ = try fm.replaceItemAt(destination, withItemAt: temporary)
-                } else {
-                    try fm.moveItem(at: temporary, to: destination)
-                }
-                state.published = header.revision
-                state.pending = nil
-                try JSONEncoder().encode(state).write(to: stateURL, options: .atomic)
+                try StagedArchive(file: staged, revision: header.revision, publicationURL: stateURL)
+                    .install(at: destination, replacing: destinationExists, state: previousState)
                 if resolvingConflict {
                     for version in conflicts {
                         version.isResolved = true
@@ -194,108 +192,31 @@ actor CloudLibraryCatalog {
         }
         try result.get()
     }
+}
 
-    private func restore(
-        archive: URL, package: ManagedLibraryPackage, local: LocalLibraryCatalogLocation, identity: LibraryIdentity
-    ) throws {
-        let fm = FileManager.default
-        let guardPath = LocalCatalogPathGuard(trustedRoot: local.applicationSupportDirectoryURL)
-        try guardPath.ensureDirectoryChain(to: local.metadataDirectoryURL, fileManager: fm)
-        let staged = local.metadataDirectoryURL.appending(path: "CloudRestore-\(UUID().uuidString).sqlite")
-        defer { try? fm.removeItem(at: staged) }
-        let result = FileCoordinationResult<Header>()
-        var coordinationError: NSError?
-        NSFileCoordinator(filePresenter: nil).coordinate(
-            readingItemAt: archive, options: [], error: &coordinationError
-        ) { source in
-            result.capture {
-                guard try LocalCatalogPathGuard(trustedRoot: package.packageURL).regularFileExists(at: source) else {
-                    throw CloudDriveError.invalidCatalog
-                }
-                guard NSFileVersion.unresolvedConflictVersionsOfItem(at: source)?.isEmpty != false else {
-                    throw CloudDriveError.conflictingCatalog
-                }
-                try Self.copyDatabase(from: source, to: staged, verify: false)
-                let header = try Self.readHeader(staged)
-                guard header.libraryID == identity.id else { throw CloudDriveError.invalidCatalog }
-                return header
+private extension CloudLibraryCatalog {
+    struct StagedArchive {
+        let file: URL
+        let revision: UUID
+        let publicationURL: URL
+
+        func install(at destination: URL, replacing destinationExists: Bool, state previous: Publication) throws {
+            let fm = FileManager.default
+            var state = previous
+            let temporary = destination.deletingLastPathComponent()
+                .appending(path: ".Catalog-\(UUID().uuidString).tmp", directoryHint: .notDirectory)
+            defer { try? fm.removeItem(at: temporary) }
+            try fm.copyItem(at: file, to: temporary)
+            state.pending = revision
+            try JSONEncoder().encode(state).write(to: publicationURL, options: .atomic)
+            if destinationExists {
+                _ = try fm.replaceItemAt(destination, withItemAt: temporary)
+            } else {
+                try fm.moveItem(at: temporary, to: destination)
             }
-        }
-        if let coordinationError {
-            throw coordinationError
-        }
-        let header = try result.get()
-        let database = try DatabaseQueue(path: staged.path)
-        try database.write { db in
-            guard try String.fetchOne(db, sql: "PRAGMA quick_check") == "ok" else {
-                throw CloudDriveError.invalidCatalog
-            }
-            try db.execute(sql: "DROP TABLE " + Self.headerTable)
-        }
-        try database.close()
-        let publication = Publication(packagePath: package.packageURL.standardizedFileURL.path, published: header.revision)
-        let stateURL = local.rootURL.appending(path: "CloudCatalogState.json")
-        try JSONEncoder().encode(publication).write(to: stateURL, options: .atomic)
-        try fm.moveItem(at: staged, to: local.storeURL)
-    }
-
-    private static func makeSnapshot(from sourceURL: URL, to destination: URL, header: Header) throws {
-        try copyDatabase(from: sourceURL, to: destination, verify: false)
-        let target = try DatabaseQueue(path: destination.path)
-        let data = try JSONEncoder().encode(header)
-        try target.write { db in
-            try db.execute(sql: "CREATE TABLE " + Self.headerTable + " (payload BLOB NOT NULL)")
-            try db.execute(sql: "INSERT INTO " + Self.headerTable + " VALUES (?)", arguments: [data])
-        }
-        try target.close()
-    }
-
-    nonisolated static func copyDatabase(from sourceURL: URL, to destination: URL, verify: Bool = true) throws {
-        let source = try readOnly(sourceURL)
-        let target = try DatabaseQueue(path: destination.path)
-        try source.backup(to: target)
-        try target.writeWithoutTransaction { db in
-            try db.execute(sql: "PRAGMA journal_mode=DELETE")
-            if verify {
-                guard try String.fetchOne(db, sql: "PRAGMA quick_check") == "ok" else {
-                    throw CloudDriveError.invalidCatalog
-                }
-            }
-        }
-        try target.close()
-        try source.close()
-    }
-
-    private static func readHeader(_ url: URL) throws -> Header {
-        let database = try readOnly(url)
-        let header = try database.read { db in
-            guard try db.tableExists(headerTable),
-                  let data = try Data.fetchOne(
-                      db, sql: "SELECT payload FROM " + headerTable + " WHERE typeof(payload) = 'blob' AND length(payload) <= 4096"
-                  ),
-                  let header = try? JSONDecoder().decode(Header.self, from: data),
-                  try header.version == (db.tableExists("cadence_catalog") ? 2 : 1) else {
-                throw CloudDriveError.invalidCatalog
-            }
-            return header
-        }
-        try database.close()
-        return header
-    }
-
-    private static func readOnly(_ url: URL) throws -> DatabaseQueue {
-        let pathGuard = LocalCatalogPathGuard(trustedRoot: url.deletingLastPathComponent())
-        guard try pathGuard.regularFileExists(at: url) else { throw CloudDriveError.invalidCatalog }
-        try validateSidecars(of: url, pathGuard: pathGuard)
-        var config = Configuration()
-        config.readonly = true
-        config.busyMode = .timeout(5)
-        return try DatabaseQueue(path: url.path, configuration: config)
-    }
-
-    private static func validateSidecars(of url: URL, pathGuard: LocalCatalogPathGuard) throws {
-        for suffix in ["-wal", "-shm", "-journal"] {
-            _ = try pathGuard.regularFileExists(at: URL(filePath: url.path + suffix, directoryHint: .notDirectory))
+            state.published = revision
+            state.pending = nil
+            try JSONEncoder().encode(state).write(to: publicationURL, options: .atomic)
         }
     }
 }
@@ -321,123 +242,25 @@ extension CloudLibraryCatalog {
         try Self.stageCloudCatalog(archive, package: package, local: local, identity: identity)
     }
 
-    private struct CloudReplacement: Codable, Sendable {
-        let header: Header
-        let path: String
-        let directoryName: String
-    }
-
-    private static func preserveCloudVersions(_ archive: URL, conflicts: [NSFileVersion], local: LocalLibraryCatalogLocation) throws {
+    private static func preserveCloudVersions(
+        _ archive: URL,
+        conflicts: [NSFileVersion],
+        local: LocalLibraryCatalogLocation
+    ) throws {
         let fm = FileManager.default
-        let folder = local.rootURL.appending(path: "Catalog Recovery/\(UUID().uuidString)", directoryHint: .isDirectory)
-        try LocalCatalogPathGuard(trustedRoot: local.applicationSupportDirectoryURL).ensureDirectoryChain(to: folder, fileManager: fm)
+        let folder = local.rootURL.appending(
+            path: "Catalog Recovery/\(UUID().uuidString)",
+            directoryHint: .isDirectory
+        )
+        try LocalCatalogPathGuard(trustedRoot: local.applicationSupportDirectoryURL).ensureDirectoryChain(
+            to: folder,
+            fileManager: fm
+        )
         if fm.fileExists(atPath: archive.path) {
             try fm.copyItem(at: archive, to: folder.appending(path: "iCloud.sqlite"))
         }
         for (index, conflict) in conflicts.enumerated() {
             try fm.copyItem(at: conflict.url, to: folder.appending(path: "iCloud conflict \(index + 1).sqlite"))
         }
-    }
-
-    private static func stageCloudCatalog(
-        _ archive: URL, package: ManagedLibraryPackage, local: LocalLibraryCatalogLocation, identity: LibraryIdentity
-    ) throws {
-        let fm = FileManager.default
-        let name = UUID().uuidString
-        let directory = local.rootURL.appending(path: "Catalog Recovery/\(name)", directoryHint: .isDirectory)
-        try LocalCatalogPathGuard(trustedRoot: local.applicationSupportDirectoryURL).ensureDirectoryChain(to: directory, fileManager: fm)
-        let localBackup = directory.appending(path: "Mac.sqlite")
-        try copyDatabase(from: local.storeURL, to: localBackup)
-        let selected = directory.appending(path: "iCloud.sqlite")
-        let outcome = FileCoordinationResult<Header>()
-        var coordinationError: NSError?
-        NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: archive, options: [], error: &coordinationError) { url in
-            outcome.capture {
-                guard try LocalCatalogPathGuard(trustedRoot: package.packageURL).regularFileExists(at: url) else {
-                    throw CloudDriveError.invalidCatalog
-                }
-                try copyDatabase(from: url, to: selected)
-                let header = try readHeader(selected)
-                guard header.libraryID == identity.id else { throw CloudDriveError.invalidCatalog }
-                let conflicts = NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? []
-                for (index, conflict) in conflicts.enumerated() {
-                    try fm.copyItem(at: conflict.url, to: directory.appending(path: "iCloud conflict \(index + 1).sqlite"))
-                }
-                return header
-            }
-        }
-        if let coordinationError {
-            throw coordinationError
-        }
-        let header = try outcome.get()
-        let marker = CloudReplacement(header: header, path: package.packageURL.standardizedFileURL.path, directoryName: name)
-        let replacementURL = local.rootURL.appending(path: "CloudReplacement.json")
-        let marked = FileCoordinationResult<Void>()
-        var writeError: NSError?
-        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: archive, options: .forMerging, error: &writeError) { url in
-            marked.capture {
-                guard try LocalCatalogPathGuard(trustedRoot: package.packageURL).regularFileExists(at: url),
-                      try readHeader(url) == header else { throw CloudDriveError.conflictingCatalog }
-                for (index, conflict) in (NSFileVersion.unresolvedConflictVersionsOfItem(at: url) ?? []).enumerated() {
-                    try fm.copyItem(at: conflict.url, to: directory.appending(path: "iCloud resolved \(index + 1)-\(UUID().uuidString).sqlite"))
-                    conflict.isResolved = true
-                }
-                try JSONEncoder().encode(marker).write(to: replacementURL, options: .atomic)
-            }
-        }
-        if let writeError {
-            throw writeError
-        }
-        try marked.get()
-    }
-
-    /// This runs during launch, before the catalog opens a connection for this library.
-    nonisolated static func installStagedReplacement(identity: LibraryIdentity, applicationSupportDirectory: URL? = nil) throws {
-        let fm = FileManager.default
-        let local = if let applicationSupportDirectory {
-            LocalLibraryCatalogLocation(applicationSupportDirectory: applicationSupportDirectory, identity: identity)
-        } else {
-            try LocalLibraryCatalogLocation.currentUser(identity: identity)
-        }
-        let markerURL = local.rootURL.appending(path: "CloudReplacement.json")
-        guard fm.fileExists(atPath: markerURL.path) else { return }
-        let pathGuard = LocalCatalogPathGuard(trustedRoot: local.applicationSupportDirectoryURL)
-        guard try pathGuard.regularFileExists(at: markerURL) else { throw CloudDriveError.invalidCatalog }
-        let marker = try JSONDecoder().decode(CloudReplacement.self, from: BoundedFileReader.read(markerURL, maximumBytes: 16 * 1024))
-        guard marker.header.libraryID == identity.id, UUID(uuidString: marker.directoryName) != nil else {
-            throw CloudDriveError.invalidCatalog
-        }
-        let directory = local.rootURL.appending(path: "Catalog Recovery/" + marker.directoryName)
-        let incoming = directory.appending(path: "iCloud.sqlite")
-        guard try pathGuard.regularFileExists(at: incoming) else { throw CloudDriveError.invalidCatalog }
-        try pathGuard.validateDirectoryChain(to: local.metadataDirectoryURL)
-        let staged = local.metadataDirectoryURL.appending(path: ".Adopt-\(UUID().uuidString).sqlite")
-        defer { try? fm.removeItem(at: staged) }
-        try copyDatabase(from: incoming, to: staged)
-        guard try readHeader(staged) == marker.header else { throw CloudDriveError.invalidCatalog }
-        let clean = try DatabaseQueue(path: staged.path)
-        try clean.write { db in try db.execute(sql: "DROP TABLE " + headerTable) }
-        try clean.close()
-        try validateSidecars(of: local.storeURL, pathGuard: pathGuard)
-        if try pathGuard.regularFileExists(at: local.storeURL) {
-            let atLaunch = directory.appending(path: "Mac before restart.sqlite")
-            if try !pathGuard.regularFileExists(at: atLaunch) {
-                try copyDatabase(from: local.storeURL, to: atLaunch)
-            }
-            let source = try readOnly(staged)
-            let target = try DatabaseQueue(path: local.storeURL.path)
-            try source.backup(to: target)
-            try target.close()
-            try source.close()
-        } else {
-            try fm.moveItem(at: staged, to: local.storeURL)
-        }
-        let state = Publication(packagePath: marker.path, published: marker.header.revision)
-        try JSONEncoder().encode(state).write(to: local.rootURL.appending(path: "CloudCatalogState.json"), options: .atomic)
-        let dirty = local.rootURL.appending(path: "CloudCatalogDirty")
-        if fm.fileExists(atPath: dirty.path) {
-            try fm.removeItem(at: dirty)
-        }
-        try fm.removeItem(at: markerURL)
     }
 }

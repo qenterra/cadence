@@ -17,10 +17,7 @@ enum DocumentationScreenshotCatalog {
     static let appearances = ["system", "light", "dark"]
     static let viewports = ["min", "ideal", "wide"]
     static let matrixScenes = ["home", "library", "album", "now-playing", "import-review"]
-    static let settingsTabs = [
-        "general", "playback", "library", "interface",
-        "shortcuts", "updates", "advanced", "about",
-    ]
+    static let settingsTabs = CadenceSettingsTab.allCases.map(\.rawValue)
 
     static let topLevelDestinations = NavigationDestination.allCases.map(\.rawValue)
 

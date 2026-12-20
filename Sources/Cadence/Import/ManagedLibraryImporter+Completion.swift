@@ -61,11 +61,7 @@ extension ManagedLibraryImporter {
             try manifestStore.save(manifest)
             try failureInjector(.afterStoreCommitted)
 
-            try await repository.completeImport(importID: manifest.importID)
-            if destination.package.location.usesCloudDrive {
-                await progress(.init(phase: .uploading, completedCount: 0, totalCount: 0))
-                try await CloudLibraryCatalog.shared.publishAndWait(destination.package)
-            }
+            try await completeCatalogCommit(manifest, repository: repository, progress: progress)
             manifest = try manifest.advancing(to: .complete)
             try manifestStore.save(manifest)
             try manifestStore.remove(importID: manifest.importID)
@@ -88,6 +84,17 @@ extension ManagedLibraryImporter {
                 candidates: candidates,
                 selected: selected
             )
+        }
+    }
+
+    private func completeCatalogCommit(
+        _ manifest: ManagedImportManifest, repository: LibraryRepository,
+        progress: @escaping @Sendable (ManagedImportProgress) async -> Void
+    ) async throws {
+        try await repository.completeImport(importID: manifest.importID)
+        if destination.package.location.usesCloudDrive {
+            await progress(.init(phase: .uploading, completedCount: 0, totalCount: 0))
+            try await CloudLibraryCatalog.shared.publishAndWait(destination.package)
         }
     }
 

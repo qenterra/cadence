@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct LibraryActivitySettingsView: View {
+    @Environment(\.visualRegressionPreservesFixtureState) private var preservesFixtureState
     @Bindable var model: CadenceAppModel
     @AppStorage(CloudCachePolicy.sizeKey) private var cacheLimit = 5
     @AppStorage(CloudCachePolicy.retentionKey) private var cacheRetention = 14
@@ -15,7 +16,11 @@ struct LibraryActivitySettingsView: View {
     }
 
     private var snapshot: LibraryHealthSnapshot {
-        model.libraryHealth.snapshot
+        preservesFixtureState ? LibraryHealthSnapshot() : model.libraryHealth.snapshot
+    }
+
+    private var isCheckingLibrary: Bool {
+        !preservesFixtureState && model.libraryHealth.running
     }
 
     var body: some View {
@@ -31,6 +36,7 @@ struct LibraryActivitySettingsView: View {
             devices
         }
         .task(id: model.librarySession.location?.packageURL) {
+            guard !preservesFixtureState else { return }
             while !Task.isCancelled {
                 if cloud {
                     await measureCache(clean: true)
@@ -40,8 +46,8 @@ struct LibraryActivitySettingsView: View {
                 do { try await Task.sleep(for: interval) } catch { return }
             }
         }
-        .onChange(of: cacheLimit) { Task { await measureCache(clean: true) } }
-        .onChange(of: cacheRetention) { Task { await measureCache(clean: true) } }
+        .onChange(of: cacheLimit) { refreshCachePolicy() }
+        .onChange(of: cacheRetention) { refreshCachePolicy() }
         .confirmationDialog("Use the iCloud catalog?", isPresented: $cloudChoice) {
             Button("Use iCloud and Quit") { model.useCloudCatalogAfterRestart() }
             Button("Cancel", role: .cancel) {}
@@ -69,11 +75,13 @@ struct LibraryActivitySettingsView: View {
     }
 
     private var recovery: some View {
-        SettingsCard(title: "Library Backup", symbol: "externaldrive.badge.timemachine") {
+        SettingsCard(title: String(localized: "Library Backup"), symbol: "externaldrive.badge.timemachine") {
             HStack {
                 Button("Create Library Backup…") { model.exportLibraryBackup() }
-                    .disabled(model.isMovingLibrary || model.pendingCloudImport || model.importPreviewStage == .importing
-                        || model.librarySession.availability != .ready)
+                    .disabled(
+                        model.isMovingLibrary || model.pendingCloudImport
+                            || model.importPreviewStage == .importing || model.librarySession.availability != .ready
+                    )
                 Button("Connect Existing Library…") { model.connectExistingLibrary() }
                     .disabled(model.isMovingLibrary || model.importPreviewStage == .importing)
                 Button("Restore Backup…") { model.restoreLibraryBackup() }
@@ -86,11 +94,12 @@ struct LibraryActivitySettingsView: View {
     }
 
     private var inventory: some View {
-        SettingsCard(title: "File Availability", symbol: "checkmark.circle") {
+        SettingsCard(title: String(localized: "File Availability"), symbol: "checkmark.circle") {
             if let date = snapshot.checkedAt {
                 LabeledContent("Last Checked") { Text(date, style: .relative) }
             }
             Button("Check Now", systemImage: "arrow.clockwise") {
+                guard !preservesFixtureState else { return }
                 Task {
                     model.linkedLibrarySources.refresh()
                     if cloud, model.cloudLibrarySync.status == .synced {
@@ -102,11 +111,11 @@ struct LibraryActivitySettingsView: View {
                     await model.checkLibraryHealth()
                 }
             }
-            .disabled(model.libraryHealth.running)
-            if let error = model.libraryHealth.error {
+            .disabled(isCheckingLibrary)
+            if !preservesFixtureState, let error = model.libraryHealth.error {
                 Text(error).font(.caption)
             }
-            if model.libraryHealth.running {
+            if isCheckingLibrary {
                 ProgressView().controlSize(.small)
             }
             LabeledContent("Indexed Tracks", value: snapshot.indexed.formatted())
@@ -142,7 +151,7 @@ struct LibraryActivitySettingsView: View {
     }
 
     private var offlineDownloads: some View {
-        SettingsCard(title: "Offline Downloads", symbol: "arrow.down.circle") {
+        SettingsCard(title: String(localized: "Offline Downloads"), symbol: "arrow.down.circle") {
             if model.cloudOfflineLibrary.selections.isEmpty {
                 Text("Use Keep on This Mac to download a track, album, or playlist.")
                     .font(.caption)
@@ -160,6 +169,7 @@ struct LibraryActivitySettingsView: View {
                     LabeledContent("Kept on This Mac", value: model.cloudOfflineLibrary.selections.count.formatted())
                 }
                 .task(id: offlineExpanded ? model.cloudOfflineLibrary.selections : []) {
+                    guard !preservesFixtureState else { return }
                     while offlineExpanded, !Task.isCancelled {
                         await model.cloudOfflineLibrary.refreshDownloadList()
                         do { try await Task.sleep(for: .seconds(5)) } catch { return }
@@ -170,7 +180,10 @@ struct LibraryActivitySettingsView: View {
     }
 
     private var synchronization: some View {
-        SettingsCard(title: "iCloud Synchronization", symbol: "arrow.triangle.2.circlepath.icloud") {
+        SettingsCard(
+            title: String(localized: "iCloud Synchronization"),
+            symbol: "arrow.triangle.2.circlepath.icloud"
+        ) {
             switch model.cloudLibrarySync.status {
             case .idle, .paused:
                 Button("Resume Catalog Sync") { model.cloudLibrarySync.requestSync() }
@@ -211,9 +224,35 @@ struct LibraryActivitySettingsView: View {
         }
     }
 
+    private var linkedFolders: some View {
+        SettingsCard(title: String(localized: "Linked Folders"), symbol: "folder.badge.plus") {
+            Button("Connect Music Folder…") { model.chooseLinkedFolder() }
+                .disabled(model.isMovingLibrary || model.importPreviewStage == .importing)
+            ForEach(model.linkedLibrarySources.folders) { folder in
+                VStack(alignment: .leading, spacing: 4) {
+                    LabeledContent(folder.name) {
+                        if model.linkedLibrarySources.roots[folder.id] == nil {
+                            Button("Reconnect…") { model.chooseLinkedFolder(replacing: folder.id) }
+                        } else {
+                            Button("Disconnect") { model.disconnectLinkedFolder(folder.id) }
+                        }
+                    }
+                    if let error = model.linkedLibrarySources.errors[folder.id] {
+                        Text(error).font(.caption).foregroundStyle(.secondary)
+                    }
+                }
+            }
+        }
+    }
+}
+
+extension LibraryActivitySettingsView {
     private var cache: some View {
-        SettingsCard(title: "Playback Cache", symbol: "internaldrive") {
-            LabeledContent("Temporary Cache", value: ByteCountFormatter.string(fromByteCount: cacheBytes, countStyle: .file))
+        SettingsCard(title: String(localized: "Playback Cache"), symbol: "internaldrive") {
+            LabeledContent(
+                "Temporary Cache",
+                value: ByteCountFormatter.string(fromByteCount: cacheBytes, countStyle: .file)
+            )
             Picker("Cache Limit", selection: $cacheLimit) {
                 ForEach(CloudCachePolicy.sizeChoices, id: \.self) { size in
                     Text("\(size) GB").tag(size)
@@ -240,31 +279,13 @@ struct LibraryActivitySettingsView: View {
         }
     }
 
-    private var linkedFolders: some View {
-        SettingsCard(title: "Linked Folders", symbol: "folder.badge.plus") {
-            Button("Connect Music Folder…") { model.chooseLinkedFolder() }
-                .disabled(model.isMovingLibrary || model.importPreviewStage == .importing)
-            ForEach(model.linkedLibrarySources.folders) { folder in
-                VStack(alignment: .leading, spacing: 4) {
-                    LabeledContent(folder.name) {
-                        if model.linkedLibrarySources.roots[folder.id] == nil {
-                            Button("Reconnect…") { model.chooseLinkedFolder(replacing: folder.id) }
-                        } else {
-                            Button("Disconnect") { model.disconnectLinkedFolder(folder.id) }
-                        }
-                    }
-                    if let error = model.linkedLibrarySources.errors[folder.id] {
-                        Text(error).font(.caption).foregroundStyle(.secondary)
-                    }
-                }
-            }
-        }
-    }
-
     @ViewBuilder
     private var devices: some View {
         if cloud {
-            SettingsCard(title: "Library Devices", symbol: "laptopcomputer.and.iphone") {
+            SettingsCard(
+                title: String(localized: "Library Devices"),
+                symbol: "laptopcomputer.and.iphone"
+            ) {
                 if snapshot.devices.isEmpty {
                     Text("Device activity appears after a library check.")
                         .font(.caption)
@@ -272,7 +293,10 @@ struct LibraryActivitySettingsView: View {
                 }
                 ForEach(snapshot.devices) { device in
                     VStack(alignment: .leading, spacing: 5) {
-                        Label(device.id == snapshot.currentDeviceID ? String(localized: "This Mac") : device.name, systemImage: "laptopcomputer")
+                        Label(
+                            device.id == snapshot.currentDeviceID ? String(localized: "This Mac") : device.name,
+                            systemImage: "laptopcomputer"
+                        )
                         HStack {
                             Text("\(device.indexed) indexed")
                             Text("\(device.available) available")
@@ -285,6 +309,11 @@ struct LibraryActivitySettingsView: View {
                 }
             }
         }
+    }
+
+    private func refreshCachePolicy() {
+        guard !preservesFixtureState else { return }
+        Task { await measureCache(clean: true) }
     }
 
     private func measureCache(clean: Bool = false) async {

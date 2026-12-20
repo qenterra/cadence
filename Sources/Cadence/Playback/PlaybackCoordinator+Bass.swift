@@ -39,6 +39,12 @@ struct PlaybackBassPreview: Sendable {
 }
 
 private enum RustBassEnvelope {
+    private struct ScanBounds {
+        let frameLimit: Int64
+        let framesPerLevel: Int
+        let levelLimit: Int
+    }
+
     static func analyze(
         url: URL,
         onProgress: ((PlaybackBassPreview) -> Void)? = nil
@@ -87,9 +93,7 @@ private enum RustBassEnvelope {
             file: file,
             buffer: buffer,
             filter: filter,
-            frameLimit: frameLimit,
-            framesPerLevel: framesPerLevel,
-            levelLimit: count,
+            bounds: ScanBounds(frameLimit: frameLimit, framesPerLevel: framesPerLevel, levelLimit: count),
             onProgress: onProgress
         )
         return PlaybackBassPreview(startTime: actualStart, envelope: envelope)
@@ -99,18 +103,16 @@ private enum RustBassEnvelope {
         file: AVAudioFile,
         buffer: AVAudioPCMBuffer,
         filter: OpaquePointer,
-        frameLimit: Int64,
-        framesPerLevel: Int,
-        levelLimit: Int,
+        bounds: ScanBounds,
         onProgress: ((PlaybackBassPreview) -> Void)?
     ) throws -> PlaybackBassEnvelope {
-        var levels = [Float](repeating: 0, count: levelLimit)
-        var remaining = frameLimit
+        var levels = [Float](repeating: 0, count: bounds.levelLimit)
+        var remaining = bounds.frameLimit
         var written = 0
-        let samplesPerSecond = file.processingFormat.sampleRate / Double(framesPerLevel)
+        let samplesPerSecond = file.processingFormat.sampleRate / Double(bounds.framesPerLevel)
         let progressInterval = max(Int(samplesPerSecond * 8), 1)
         var nextProgress = progressInterval
-        while remaining > 0, written < levelLimit {
+        while remaining > 0, written < bounds.levelLimit {
             try Task.checkCancellation()
             buffer.frameLength = 0
             try file.read(into: buffer, frameCount: AVAudioFrameCount(min(remaining, Int64(buffer.frameCapacity))))
@@ -121,9 +123,9 @@ private enum RustBassEnvelope {
                     filter,
                     UnsafeRawPointer(channels),
                     Int(frames),
-                    framesPerLevel,
+                    bounds.framesPerLevel,
                     output.baseAddress?.advanced(by: written),
-                    levelLimit - written
+                    bounds.levelLimit - written
                 )
             }
             remaining -= frames
@@ -200,6 +202,13 @@ struct PlaybackBassEnvelopeCache {
     }
 }
 
+private struct BassWorkerAuthority {
+    let generation: Int
+    let media: PlaybackBassMediaIdentity
+    let backend: PlaybackBackendKind
+    let transport: PlaybackTransportState
+}
+
 extension PlaybackCoordinator {
     func invalidateBassState(resetBackend: Bool = true) {
         bassPresentationIsActive = false
@@ -245,10 +254,9 @@ extension PlaybackCoordinator {
             }
         }
 
-        let generation = bassGeneration
-        let trackID = resolved.track.id
-        let backendKind = backend.kind
-        let intendedTransport = state.transport
+        let authority = BassWorkerAuthority(
+            generation: bassGeneration, media: mediaIdentity, backend: backend.kind, transport: state.transport
+        )
         let loader = bassEnvelopeLoader
         let url = resolved.playbackURL
         let progressive = usesProgressiveBassAnalysis
@@ -265,24 +273,33 @@ extension PlaybackCoordinator {
             return await loader(url)
         }
         bassEnvelopeWorker = worker
+        observeBassWorker(worker, updates: updates, authority: authority)
+    }
 
+    private func observeBassWorker(
+        _ worker: Task<PlaybackBassEnvelope?, Never>, updates: AsyncStream<PlaybackBassPreview>,
+        authority: BassWorkerAuthority
+    ) {
+        let trackID = authority.media.trackID
         Task { @MainActor [weak self] in
             for await preview in updates {
                 guard !worker.isCancelled else { break }
-                self?.publishBassPreview(preview, generation: generation, trackID: trackID, backend: backendKind)
+                self?.publishBassPreview(
+                    preview, generation: authority.generation, trackID: trackID, backend: authority.backend
+                )
             }
             let envelope = await worker.value
             guard let self,
                   !worker.isCancelled,
-                  generation == bassGeneration,
+                  authority.generation == bassGeneration,
                   state.currentTrack?.id == trackID,
-                  state.activeBackend == backendKind,
-                  state.transport == intendedTransport,
-                  intendedTransport == .playing else {
+                  state.activeBackend == authority.backend,
+                  state.transport == authority.transport,
+                  authority.transport == .playing else {
                 return
             }
             if let envelope {
-                bassEnvelopeCache.insert(envelope, for: mediaIdentity)
+                bassEnvelopeCache.insert(envelope, for: authority.media)
             }
             bassEnvelope = envelope
             bassPartialEnvelope = nil

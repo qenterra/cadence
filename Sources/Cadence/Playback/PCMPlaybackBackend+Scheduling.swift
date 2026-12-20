@@ -2,75 +2,6 @@ import AVFAudio
 import Foundation
 import QenTerraAudioAnalysis
 
-enum PCMGainAutomation {
-    static let silenceDecibels: Float = -96
-
-    static func decibels(for scalar: Float) -> Float {
-        let scalar = min(max(scalar, 0), 1)
-        guard scalar > 0 else {
-            return silenceDecibels
-        }
-        return max(20 * log10(scalar), silenceDecibels)
-    }
-
-    static func stepCount(for duration: Duration) -> Int {
-        let components = duration.components
-        let seconds = Double(components.seconds)
-            + Double(components.attoseconds) / 1e18
-        return max(Int(ceil(seconds * 60)), 1)
-    }
-}
-
-enum PCMCrossfadeTrebleAutomation {
-    static let shelfFrequency: Float = 7000
-    static let closedGainDecibels: Float = -6
-
-    static func gain(for openness: Float) -> Float {
-        let openness = min(max(openness, 0), 1)
-        return closedGainDecibels * (1 - openness)
-    }
-}
-
-struct PCMPlaybackStartTracker {
-    let generation: Int
-    private var firstSample: AVAudioFramePosition?
-    private var observedRenderTime = false
-
-    mutating func observe(
-        engineRunning: Bool,
-        nodePlaying: Bool,
-        sampleTime: AVAudioFramePosition?,
-        generation: Int
-    ) -> PlaybackStartObservation? {
-        guard generation == self.generation else {
-            return .failed(.staleGeneration)
-        }
-        guard engineRunning else {
-            return .failed(.engineStopped)
-        }
-        guard nodePlaying else {
-            return .failed(.nodeStopped)
-        }
-        guard let sampleTime else {
-            return nil
-        }
-        observedRenderTime = true
-        if let firstSample, sampleTime > firstSample {
-            return .started
-        }
-        firstSample = firstSample ?? sampleTime
-        return nil
-    }
-
-    func timedOut() -> PlaybackStartObservation {
-        .failed(
-            observedRenderTime
-                ? .renderDidNotAdvance
-                : .renderTimeUnavailable
-        )
-    }
-}
-
 extension PCMPlaybackBackend {
     var currentPlayerSampleTime: AVAudioFramePosition? {
         guard
@@ -202,13 +133,17 @@ extension PCMPlaybackBackend {
             let count = resolved.track.channelCount
             guard rate.isFinite, rate > 0, (1 ... 2).contains(count),
                   resolved.track.duration.isFinite,
-                  let format = AVAudioFormat(standardFormatWithSampleRate: rate, channels: AVAudioChannelCount(count)) else {
+                  let format = AVAudioFormat(
+                      standardFormatWithSampleRate: rate, channels: AVAudioChannelCount(count)
+                  ) else {
                 throw CocoaError(.fileReadCorruptFile)
             }
             let frames = min(max(resolved.track.duration * rate, 1), Double(UInt32.max))
             let start = min(max(startTime * rate, 0), frames - 1)
-            return ScheduledPCMItem(resolved: resolved, file: nil, format: format,
-                                    startingFrame: AVAudioFramePosition(start), frameCount: AVAudioFrameCount(frames - start))
+            return ScheduledPCMItem(
+                resolved: resolved, file: nil, format: format,
+                startingFrame: AVAudioFramePosition(start), frameCount: AVAudioFrameCount(frames - start)
+            )
         }
         let file = try AVAudioFile(forReading: resolved.playbackURL)
         guard file.length > 0 else {

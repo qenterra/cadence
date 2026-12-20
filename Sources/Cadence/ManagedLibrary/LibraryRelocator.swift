@@ -279,30 +279,6 @@ actor LibraryRelocator {
         }
     }
 
-    private func finalize(
-        context: RelocationContext
-    ) throws {
-        try fileManager.moveItem(
-            at: context.stagingURL,
-            to: context.destinationPackage.packageURL
-        )
-    }
-
-    private func validatedRepository(
-        package: ManagedLibraryPackage
-    ) throws -> LibraryRepository {
-        do {
-            try package.bootstrapForConfirmedImport()
-            return try LibraryRepository(
-                modelContainer: validate(package)
-            )
-        } catch {
-            throw LibraryRelocationError.invalidDestination(
-                error.localizedDescription
-            )
-        }
-    }
-
     func finishSwitch(
         _ prepared: PreparedLibraryRelocation,
         progress: @escaping @Sendable (LibraryRelocationProgress) async -> Void = { _ in }
@@ -351,6 +327,30 @@ actor LibraryRelocator {
 }
 
 private extension LibraryRelocator {
+    func finalize(
+        context: RelocationContext
+    ) throws {
+        try fileManager.moveItem(
+            at: context.stagingURL,
+            to: context.destinationPackage.packageURL
+        )
+    }
+
+    func validatedRepository(
+        package: ManagedLibraryPackage
+    ) throws -> LibraryRepository {
+        do {
+            try package.bootstrapForConfirmedImport()
+            return try LibraryRepository(
+                modelContainer: validate(package)
+            )
+        } catch {
+            throw LibraryRelocationError.invalidDestination(
+                error.localizedDescription
+            )
+        }
+    }
+
     func regularFiles(
         in package: ManagedLibraryPackage
     ) throws -> [URL] {
@@ -377,11 +377,13 @@ private extension LibraryRelocator {
                 }
             }
             guard url != archive, !url.standardizedFileURL.path.hasPrefix(derivedSearchPath),
-                  !url.pathComponents.dropFirst(root.pathComponents.count).contains(where: { $0.hasPrefix(".") }) else {
+                  !url.pathComponents.dropFirst(root.pathComponents.count).contains(where: { $0.hasPrefix(".") })
+            else {
                 return nil
             }
             let values = try url.resourceValues(forKeys: [.isRegularFileKey, .isUbiquitousItemKey, .isDirectoryKey])
-            return values.isRegularFile == true || (isCloud && values.isUbiquitousItem == true && values.isDirectory != true)
+            return values
+                .isRegularFile == true || (isCloud && values.isUbiquitousItem == true && values.isDirectory != true)
                 ? url : nil
         }
         return Set(files).sorted { $0.path < $1.path }

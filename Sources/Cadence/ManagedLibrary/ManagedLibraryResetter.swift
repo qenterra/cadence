@@ -58,7 +58,10 @@ actor ManagedLibraryResetter {
         let stagedLocation = ManagedLibraryLocation(musicDirectory: stagingParent)
         let stagedPackage = ManagedLibraryPackage(location: stagedLocation)
         let identity = LibraryIdentity()
-        let catalog = try LocalLibraryCatalogLocation.currentUser(identity: originalIdentity, fileManager: fileManager)
+        let catalog = try LocalLibraryCatalogLocation.currentUser(
+            identity: originalIdentity,
+            fileManager: fileManager
+        )
         let snapshot = stagingParent.appending(path: "Library.store")
 
         do {
@@ -73,30 +76,10 @@ actor ManagedLibraryResetter {
                 at: activePackage.packageURL,
                 to: backupURL
             )
-            do {
-                if fileManager.fileExists(atPath: snapshot.path) {
-                    let archivedStore = backupURL.appending(path: "Metadata/Library.store")
-                    if fileManager.fileExists(atPath: archivedStore.path) {
-                        _ = try fileManager.replaceItemAt(archivedStore, withItemAt: snapshot)
-                    } else {
-                        try fileManager.moveItem(at: snapshot, to: archivedStore)
-                    }
-                }
-                let marker = backupURL.appending(path: "Metadata/CadenceBackup")
-                try Data(originalIdentity.id.uuidString.utf8).write(to: marker, options: .atomic)
-                try fileManager.moveItem(
-                    at: stagedPackage.packageURL,
-                    to: activePackage.packageURL
-                )
-                try validate(activePackage)
-            } catch {
-                try? fileManager.removeItem(at: activePackage.packageURL)
-                try fileManager.moveItem(
-                    at: backupURL,
-                    to: activePackage.packageURL
-                )
-                throw error
-            }
+            try installStagedPackage(
+                stagedPackage, at: activePackage, backupURL: backupURL,
+                snapshot: snapshot, originalIdentity: originalIdentity
+            )
 
             try? fileManager.removeItem(at: stagingParent)
             return PreparedLibraryReset(
@@ -110,6 +93,36 @@ actor ManagedLibraryResetter {
             throw ManagedLibraryResetError.invalidPackage(
                 error.localizedDescription
             )
+        }
+    }
+
+    private func installStagedPackage(
+        _ stagedPackage: ManagedLibraryPackage, at activePackage: ManagedLibraryPackage,
+        backupURL: URL, snapshot: URL, originalIdentity: LibraryIdentity
+    ) throws {
+        do {
+            if fileManager.fileExists(atPath: snapshot.path) {
+                let archivedStore = backupURL.appending(path: "Metadata/Library.store")
+                if fileManager.fileExists(atPath: archivedStore.path) {
+                    _ = try fileManager.replaceItemAt(archivedStore, withItemAt: snapshot)
+                } else {
+                    try fileManager.moveItem(at: snapshot, to: archivedStore)
+                }
+            }
+            let marker = backupURL.appending(path: "Metadata/CadenceBackup")
+            try Data(originalIdentity.id.uuidString.utf8).write(to: marker, options: .atomic)
+            try fileManager.moveItem(
+                at: stagedPackage.packageURL,
+                to: activePackage.packageURL
+            )
+            try validate(activePackage)
+        } catch {
+            try? fileManager.removeItem(at: activePackage.packageURL)
+            try fileManager.moveItem(
+                at: backupURL,
+                to: activePackage.packageURL
+            )
+            throw error
         }
     }
 

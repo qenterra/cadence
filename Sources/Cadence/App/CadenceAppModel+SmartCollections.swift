@@ -166,7 +166,9 @@ extension CadenceAppModel {
     }
 
     func loadPersistedSmartCollections() async {
-        guard librarySession.availability != .preview, let persisted = await librarySession.store.persistedSmartCollections() else {
+        guard librarySession.availability != .preview,
+              let persisted = await librarySession.store.persistedSmartCollections()
+        else {
             return
         }
         smartCollections = persisted

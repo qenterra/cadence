@@ -10,7 +10,9 @@ struct CloudLibraryStorageTests {
         let fm = FileManager.default
         let root = fm.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? fm.removeItem(at: root) }
-        let source = ManagedLibraryPackage(location: ManagedLibraryLocation(musicDirectory: root.appending(path: "Backup")))
+        let source = ManagedLibraryPackage(
+            location: ManagedLibraryLocation(musicDirectory: root.appending(path: "Backup"))
+        )
         try source.bootstrapForConfirmedImport()
         let identity = LibraryIdentity()
         try source.writeIdentity(identity)
@@ -92,6 +94,80 @@ struct CloudLibraryStorageTests {
         let fileManager = FileManager.default
         let root = fileManager.temporaryDirectory.appending(path: UUID().uuidString)
         defer { try? fileManager.removeItem(at: root) }
+        let fixture = try await makeCloudCatalogFixture(in: root, usesGRDB: usesGRDB)
+        let package = fixture.package
+        let publisher = fixture.publisher
+        let receiver = fixture.receiver
+        let source = fixture.source
+        try await publisher.publishAndWait(package)
+        let archive = CloudLibraryCatalog.archiveURL(package)
+        #expect(!fileManager.fileExists(atPath: archive.path + "-wal"))
+        let firstRevision = root.appending(path: "First revision.sqlite")
+        try fileManager.copyItem(at: archive, to: firstRevision)
+
+        try await receiver.restoreIfMissing(package: package)
+        let database = try DatabaseQueue(path: fixture.restored.storeURL.path)
+        #expect(try LibraryGRDBDatabase.usesGRDB(at: fixture.restored.storeURL) == usesGRDB)
+        #expect(try await database.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
+        #expect(try await database.read { try !$0.tableExists("cadence_cloud_catalog_header") })
+        try await database.write { db in
+            try db.execute(sql: "UPDATE playlist SET name = 'Road trip'")
+        }
+        try await receiver.publishAndWait(package)
+        await #expect(throws: CloudDriveError.self) {
+            try await publisher.publishAndWait(package)
+        }
+        #expect(try await source.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
+        let saved = try DatabaseQueue(path: archive.path)
+        #expect(try await saved.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Road trip")
+        try saved.close()
+        try await verifyStagedRecovery(fixture, earlierRevision: firstRevision)
+    }
+
+    private func verifyStagedRecovery(_ fixture: CloudCatalogFixture, earlierRevision: URL) async throws {
+        let fileManager = FileManager.default
+        let package = fixture.package
+        let publisher = fixture.publisher
+        let source = fixture.source
+        try await publisher.stageCloudCatalog(package, identity: fixture.identity)
+        let recovery = fixture.local.rootURL.appending(path: "Catalog Recovery")
+        let revisions = try fileManager.contentsOfDirectory(at: recovery, includingPropertiesForKeys: nil)
+        let revisionDirectory = try #require(revisions.first)
+        let incoming = revisionDirectory.appending(path: "iCloud.sqlite")
+        let selectedRevision = revisionDirectory.appending(path: "Selected revision.sqlite")
+        try fileManager.moveItem(at: incoming, to: selectedRevision)
+        try fileManager.copyItem(at: earlierRevision, to: incoming)
+        #expect(throws: CloudDriveError.self) {
+            try CloudLibraryCatalog.installStagedReplacement(
+                identity: fixture.identity,
+                applicationSupportDirectory: fixture.local.applicationSupportDirectoryURL
+            )
+        }
+        #expect(try await source.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
+        try fileManager.removeItem(at: incoming)
+        try fileManager.moveItem(at: selectedRevision, to: incoming)
+        try source.close()
+        try CloudLibraryCatalog.installStagedReplacement(
+            identity: fixture.identity,
+            applicationSupportDirectory: fixture.local.applicationSupportDirectoryURL
+        )
+        try await publisher.checkPublication(package, expectedIdentity: fixture.identity)
+        let replacement = try DatabaseQueue(path: fixture.local.storeURL.path)
+        #expect(try await replacement.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Road trip")
+    }
+
+    private struct CloudCatalogFixture {
+        let package: ManagedLibraryPackage
+        let identity: LibraryIdentity
+        let local: LocalLibraryCatalogLocation
+        let restored: LocalLibraryCatalogLocation
+        let source: DatabaseQueue
+        let publisher: CloudLibraryCatalog
+        let receiver: CloudLibraryCatalog
+    }
+
+    private func makeCloudCatalogFixture(in root: URL, usesGRDB: Bool) async throws -> CloudCatalogFixture {
+        let fileManager = FileManager.default
         let parent = root.appending(path: "Mobile Documents/com~apple~CloudDocs/Cadence Library")
         try fileManager.createDirectory(at: parent, withIntermediateDirectories: true)
         let package = ManagedLibraryPackage(location: ManagedLibraryLocation(musicDirectory: parent))
@@ -122,47 +198,16 @@ struct CloudLibraryStorageTests {
             pause: {}
         )
         let publisher = CloudLibraryCatalog(access: access, applicationSupportDirectory: first)
-        try await publisher.publishAndWait(package)
-        let archive = CloudLibraryCatalog.archiveURL(package)
-        #expect(!fileManager.fileExists(atPath: archive.path + "-wal"))
-        let firstRevision = root.appending(path: "First revision.sqlite")
-        try fileManager.copyItem(at: archive, to: firstRevision)
-
         let receiver = CloudLibraryCatalog(access: access, applicationSupportDirectory: second)
-        try await receiver.restoreIfMissing(package: package)
         let restored = LocalLibraryCatalogLocation(applicationSupportDirectory: second, identity: identity)
-        let database = try DatabaseQueue(path: restored.storeURL.path)
-        #expect(try LibraryGRDBDatabase.usesGRDB(at: restored.storeURL) == usesGRDB)
-        #expect(try await database.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
-        #expect(try await database.read { try !$0.tableExists("cadence_cloud_catalog_header") })
-        try await database.write { db in
-            try db.execute(sql: "UPDATE playlist SET name = 'Road trip'")
-        }
-        try await receiver.publishAndWait(package)
-        await #expect(throws: CloudDriveError.self) {
-            try await publisher.publishAndWait(package)
-        }
-        #expect(try await source.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
-        let saved = try DatabaseQueue(path: archive.path)
-        #expect(try await saved.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Road trip")
-        try saved.close()
-        try await publisher.stageCloudCatalog(package, identity: identity)
-        let recovery = local.rootURL.appending(path: "Catalog Recovery")
-        let revisionDirectory = try #require(fileManager.contentsOfDirectory(at: recovery, includingPropertiesForKeys: nil).first)
-        let incoming = revisionDirectory.appending(path: "iCloud.sqlite")
-        let selectedRevision = revisionDirectory.appending(path: "Selected revision.sqlite")
-        try fileManager.moveItem(at: incoming, to: selectedRevision)
-        try fileManager.copyItem(at: firstRevision, to: incoming)
-        #expect(throws: CloudDriveError.self) {
-            try CloudLibraryCatalog.installStagedReplacement(identity: identity, applicationSupportDirectory: first)
-        }
-        #expect(try await source.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Favorites")
-        try fileManager.removeItem(at: incoming)
-        try fileManager.moveItem(at: selectedRevision, to: incoming)
-        try source.close()
-        try CloudLibraryCatalog.installStagedReplacement(identity: identity, applicationSupportDirectory: first)
-        try await publisher.checkPublication(package, expectedIdentity: identity)
-        let replacement = try DatabaseQueue(path: local.storeURL.path)
-        #expect(try await replacement.read { try String.fetchOne($0, sql: "SELECT name FROM playlist") } == "Road trip")
+        return CloudCatalogFixture(
+            package: package,
+            identity: identity,
+            local: local,
+            restored: restored,
+            source: source,
+            publisher: publisher,
+            receiver: receiver
+        )
     }
 }

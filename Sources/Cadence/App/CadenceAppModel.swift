@@ -349,12 +349,16 @@ final class CadenceAppModel {
         favoriteTrackIDs = Set(initialTracks.filter(\.isFavorite).map(\.id))
         prepareInitialSmartCollection()
         resetImportPreviewCandidates()
+        bindPlaybackAndImportObservers()
+    }
+
+    private func bindPlaybackAndImportObservers() {
         importCoordinator?.onStateChange = { [weak self] state in
             self?.applyImportCoordinatorState(state)
         }
         playbackCoordinator?.onAudibleTrack = { [weak self] id in
             guard let self, !self.isCurrentPlaybackExternal else { return }
-            let store = self.librarySession.store
+            let store = librarySession.store
             let context = store.captureLibraryContext()
             Task {
                 guard store.isCurrentLibraryContext(context) else { return }

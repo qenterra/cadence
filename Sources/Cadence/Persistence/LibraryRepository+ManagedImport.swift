@@ -30,7 +30,9 @@ struct ManagedImportStoreResult: Equatable, Sendable {
 }
 
 extension LibraryRepository {
-    func commitLinkedMusic(_ candidates: [ManagedImportManifest.Entry], sourceName: String, presentPaths: Set<String>) throws -> Int {
+    func commitLinkedMusic(
+        _ candidates: [ManagedImportManifest.Entry], sourceName: String, presentPaths: Set<String>
+    ) throws -> Int {
         var savedCount = 0
         for start in stride(from: 0, to: candidates.count, by: 100) {
             try Task.checkCancellation()
@@ -39,8 +41,10 @@ extension LibraryRepository {
             let hashes = batch.map(\.expectedAudioHash)
             let pathPredicate = #Predicate<TrackRecord> { paths.contains($0.relativeMediaPath) }
             let hashPredicate = #Predicate<TrackRecord> { hashes.contains($0.contentHash) }
-            let byPath = try Dictionary(grouping: modelContext.fetch(FetchDescriptor(predicate: pathPredicate)), by: \.relativeMediaPath)
-            let byHash = try Dictionary(grouping: modelContext.fetch(FetchDescriptor(predicate: hashPredicate)), by: \.contentHash)
+            let tracksAtPaths = try modelContext.fetch(FetchDescriptor(predicate: pathPredicate))
+            let byPath = Dictionary(grouping: tracksAtPaths, by: \.relativeMediaPath)
+            let tracksWithHashes = try modelContext.fetch(FetchDescriptor(predicate: hashPredicate))
+            let byHash = Dictionary(grouping: tracksWithHashes, by: \.contentHash)
             var known = Set(byHash.keys)
             var additions: [ManagedImportManifest.Entry] = []
             var repairs: [ManagedMetadataRepair] = []
@@ -58,7 +62,8 @@ extension LibraryRepository {
                 } else if let prior = byHash[entry.expectedAudioHash]?.first,
                           let previousSource = LinkedMediaPath(prior.relativeMediaPath),
                           let newSource = LinkedMediaPath(entry.relativeMediaPath),
-                          previousSource.sourceID == newSource.sourceID, !presentPaths.contains(prior.relativeMediaPath) {
+                          previousSource.sourceID == newSource.sourceID,
+                          !presentPaths.contains(prior.relativeMediaPath) {
                     prior.relativeMediaPath = entry.relativeMediaPath
                     prior.originalFilename = entry.originalFilename
                     prior.originalExtension = entry.originalExtension
@@ -66,23 +71,31 @@ extension LibraryRepository {
                 }
             }
             savedCount += try applyMetadataRepairs(repairs)
-            guard !additions.isEmpty else {
-                if modelContext.hasChanges {
-                    try modelContext.save()
-                }
-                continue
-            }
-            let manifest = ManagedImportManifest(importID: UUID(), sourceDisplayName: sourceName, state: .filesCommitted, entries: additions)
-            do {
-                try insertImportRecords(entries: additions, manifest: manifest, sessionState: .complete)
-                try modelContext.save()
-                savedCount += additions.count
-            } catch {
-                modelContext.rollback()
-                throw error
-            }
+            savedCount += try commitLinkedAdditions(additions, sourceName: sourceName)
         }
         return savedCount
+    }
+
+    private func commitLinkedAdditions(
+        _ additions: [ManagedImportManifest.Entry], sourceName: String
+    ) throws -> Int {
+        guard !additions.isEmpty else {
+            if modelContext.hasChanges {
+                try modelContext.save()
+            }
+            return 0
+        }
+        let manifest = ManagedImportManifest(
+            importID: UUID(), sourceDisplayName: sourceName, state: .filesCommitted, entries: additions
+        )
+        do {
+            try insertImportRecords(entries: additions, manifest: manifest, sessionState: .complete)
+            try modelContext.save()
+            return additions.count
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
 
     func commitImport(

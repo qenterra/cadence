@@ -7045,6 +7045,10 @@
           {
             "symbol": "model",
             "role": "data"
+          },
+          {
+            "symbol": "preservesFixtureState",
+            "role": "data"
           }
         ],
         "actions": [

@@ -17,11 +17,18 @@ enum CloudDriveError: LocalizedError, Sendable {
         case .chooseLocalFolder:
             String(localized: "Choose a local folder outside iCloud Drive.")
         case let .unavailable(name):
-            String(localized: "Waiting for iCloud Drive to make “\(name)” available. Check iCloud Drive and try again.")
+            String(
+                localized: "Waiting for iCloud Drive to make “\(name)” available. Check iCloud Drive and try again."
+            )
         case let .transferFailed(name, reason):
             String(localized: "iCloud Drive could not transfer “\(name)”: \(reason)")
         case .conflictingCatalog:
-            String(localized: "The iCloud catalog changed on another device. Cadence kept both copies. Reconnect the library before making further changes.")
+            String(
+                localized: """
+                The iCloud catalog changed on another device. Cadence kept both copies. \
+                Reconnect the library before making further changes.
+                """
+            )
         case .invalidCatalog:
             String(localized: "The iCloud catalog copy is unreadable or belongs to a different library.")
         case .importInProgress:
@@ -62,7 +69,8 @@ struct CloudDriveAccess: Sendable {
                 isUploaded: values.ubiquitousItemIsUploaded == true && values.ubiquitousItemIsUploading != true,
                 isDownloaded: values.ubiquitousItemDownloadingStatus == .current,
                 error: failure?.localizedDescription,
-                isTransferring: upload ? values.ubiquitousItemIsUploading == true : values.ubiquitousItemIsDownloading == true
+                isTransferring: upload ? values.ubiquitousItemIsUploading == true : values
+                    .ubiquitousItemIsDownloading == true
             )
         },
         requestDownload: { url in try FileManager.default.startDownloadingUbiquitousItem(at: url) },

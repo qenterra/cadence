@@ -137,7 +137,10 @@ actor CloudPlaybackCache {
             encoded.append(hexDigits[Int(byte >> 4)])
             encoded.append(hexDigits[Int(byte & 0x0F)])
         }
-        return String(decoding: encoded, as: UTF8.self) + "." + source.pathExtension.lowercased()
+        guard let digest = String(bytes: encoded, encoding: .ascii) else {
+            preconditionFailure("Hex digits must be ASCII.")
+        }
+        return digest + "." + source.pathExtension.lowercased()
     }
 
     private func cacheRoot() throws -> URL {

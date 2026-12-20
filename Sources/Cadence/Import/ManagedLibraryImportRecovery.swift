@@ -54,28 +54,12 @@ actor ManagedLibraryImportRecovery {
         var recovered: [UUID] = []
         var discarded: [UUID] = []
         for manifest in manifests {
-            if deferCloudTransfers, destination.package.location.usesCloudDrive,
-               manifest.state == .filesCommitted || manifest.state == .storeCommitted {
+            if shouldDeferCloudTransfer(manifest, deferCloudTransfers: deferCloudTransfers) {
                 continue
             }
-            switch manifest.state {
-            case .prepared, .copied:
-                try await discardUncommitted(manifest)
-                discarded.append(manifest.importID)
-            case .filesCommitted:
-                if try await recoverFilesCommitted(manifest) {
-                    recovered.append(manifest.importID)
-                } else {
-                    discarded.append(manifest.importID)
-                }
-            case .storeCommitted:
-                try await finalizeStoreCommitted(manifest)
+            if try await recoverManifest(manifest) {
                 recovered.append(manifest.importID)
-            case .complete:
-                try manifestStore.remove(importID: manifest.importID)
-                recovered.append(manifest.importID)
-            case .rollbackRequired:
-                try await discardRollbackRequired(manifest)
+            } else {
                 discarded.append(manifest.importID)
             }
         }
@@ -286,5 +270,31 @@ actor ManagedLibraryImportRecovery {
             return
         }
         try FileManager.default.removeItem(at: url)
+    }
+}
+
+private extension ManagedLibraryImportRecovery {
+    func recoverManifest(_ manifest: ManagedImportManifest) async throws -> Bool {
+        switch manifest.state {
+        case .prepared, .copied:
+            try await discardUncommitted(manifest)
+            return false
+        case .filesCommitted:
+            return try await recoverFilesCommitted(manifest)
+        case .storeCommitted:
+            try await finalizeStoreCommitted(manifest)
+            return true
+        case .complete:
+            try manifestStore.remove(importID: manifest.importID)
+            return true
+        case .rollbackRequired:
+            try await discardRollbackRequired(manifest)
+            return false
+        }
+    }
+
+    func shouldDeferCloudTransfer(_ manifest: ManagedImportManifest, deferCloudTransfers: Bool) -> Bool {
+        deferCloudTransfers && destination.package.location.usesCloudDrive
+            && (manifest.state == .filesCommitted || manifest.state == .storeCommitted)
     }
 }

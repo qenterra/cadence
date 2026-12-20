@@ -18,21 +18,26 @@ struct LibraryActivityTests {
 
     @Test("Switching off shuffle preserves history, removals and manually queued tracks")
     func preservesQueue() {
-        let a = UUID()
-        let b = UUID()
-        let c = UUID()
-        let d = UUID()
+        let playedTrack = UUID()
+        let removedTrack = UUID()
+        let upcomingTrack = UUID()
+        let currentTrack = UUID()
         let manual = UUID()
-        var queue = PlaybackQueueState(source: .allTracks, orderedTrackIDs: [a, d, c, b], startingAt: d, isShuffled: true)
-        let removed = queue.removeUpNext([b])
+        var queue = PlaybackQueueState(
+            source: .allTracks,
+            orderedTrackIDs: [playedTrack, currentTrack, upcomingTrack, removedTrack],
+            startingAt: currentTrack,
+            isShuffled: true
+        )
+        let removed = queue.removeUpNext([removedTrack])
         let queued = queue.playNext([manual])
         #expect(removed)
         #expect(queued)
         var random = SystemRandomNumberGenerator()
-        queue.setShuffled(false, canonicalOrder: [a, d, manual, c], using: &random)
-        #expect(queue.previouslyPlayedTrackIDs == [a])
-        #expect(queue.upNextTrackIDs == [manual, c])
-        #expect(queue.currentTrackID == d)
+        queue.setShuffled(false, canonicalOrder: [playedTrack, currentTrack, manual, upcomingTrack], using: &random)
+        #expect(queue.previouslyPlayedTrackIDs == [playedTrack])
+        #expect(queue.upNextTrackIDs == [manual, upcomingTrack])
+        #expect(queue.currentTrackID == currentTrack)
     }
 
     @Test("A stuck provider cannot extend the transfer deadline")

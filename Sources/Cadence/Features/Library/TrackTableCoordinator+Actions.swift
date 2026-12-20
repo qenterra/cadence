@@ -733,9 +733,12 @@ extension TrackTableCore.Coordinator {
             let selection = CloudOfflineSelection.track(trackID)
             if offline.cacheDirectory != nil {
                 let pinned = offline.selections.contains(selection)
+                let title = pinned
+                    ? String(localized: "Remove Offline Download")
+                    : String(localized: "Keep on This Mac")
                 appendMenuItem(
                     to: menu,
-                    title: pinned ? String(localized: "Remove Offline Download") : String(localized: "Keep on This Mac"),
+                    title: title,
                     symbol: pinned ? "arrow.down.circle.fill" : "arrow.down.circle"
                 ) { [weak offline] in
                     offline?.toggle(selection)

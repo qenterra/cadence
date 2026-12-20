@@ -118,10 +118,7 @@ struct ImportInspectionService: Sendable {
             let clock = ContinuousClock()
             var nextPublication = clock.now
 
-            let initialTaskCount = min(
-                audioFiles.count,
-                maximumConcurrentFiles
-            )
+            let initialTaskCount = min(audioFiles.count, maximumConcurrentFiles)
             while nextIndex < initialTaskCount {
                 addInspectionTask(
                     at: nextIndex,
@@ -156,9 +153,7 @@ struct ImportInspectionService: Sendable {
                 }
             }
 
-            return audioFiles.indices.compactMap {
-                indexedDrafts[$0]
-            }
+            return audioFiles.indices.compactMap { indexedDrafts[$0] }
         }
     }
 

@@ -439,15 +439,7 @@ extension LibraryStore {
         isCatalogSearching = true
         do {
             let repository = try requireRepository()
-            let index = catalogSubstringIndex
-            let loader = loader ?? { repository, query in
-                try Task.checkCancellation()
-                if let indexed = try? await index?.search(repository: repository, query: query) {
-                    return indexed
-                }
-                try Task.checkCancellation()
-                return try await repository.catalogSearch(query: query)
-            }
+            let loader = loader ?? fallbackCatalogSearchLoader()
             warmCatalogSubstringIndex()
             async let catalog = loader(repository, query)
             async let lyricMatches = lyricsCatalogResults(
@@ -481,6 +473,18 @@ extension LibraryStore {
                 .catalogSearch,
                 error: error
             )
+        }
+    }
+
+    private func fallbackCatalogSearchLoader() -> LibraryCatalogSearchLoader {
+        let index = catalogSubstringIndex
+        return { repository, query in
+            try Task.checkCancellation()
+            if let indexed = try? await index?.search(repository: repository, query: query) {
+                return indexed
+            }
+            try Task.checkCancellation()
+            return try await repository.catalogSearch(query: query)
         }
     }
 

@@ -202,7 +202,9 @@ final class ImportCoordinator {
         _ progress: ManagedImportProgress,
         importID: UUID
     ) {
-        guard activeScanID == importID, scanTask?.isCancelled == false, importProgressPolicy.shouldPublish(progress) else {
+        guard activeScanID == importID, scanTask?.isCancelled == false,
+              importProgressPolicy.shouldPublish(progress)
+        else {
             return
         }
         state = .importing(progress)

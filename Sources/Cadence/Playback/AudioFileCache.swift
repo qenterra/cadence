@@ -44,6 +44,12 @@ struct AudioFileStamp: Codable, Equatable, Sendable {
 }
 
 enum AudioCacheLocation {
+    private struct Entry {
+        let url: URL
+        let date: Date
+        let size: Int64
+    }
+
     static func directory(_ name: String) throws -> URL {
         let root = try FileManager.default.url(
             for: .cachesDirectory, in: .userDomainMask, appropriateFor: nil, create: true
@@ -60,11 +66,12 @@ enum AudioCacheLocation {
         guard let entries = try? FileManager.default.contentsOfDirectory(
             at: directory, includingPropertiesForKeys: Array(keys), options: .skipsHiddenFiles
         ) else { return }
-        let files = entries.compactMap { url -> (url: URL, date: Date, size: Int64)? in
+        let files = entries.compactMap { url -> Entry? in
             guard url.pathExtension == fileExtension, let values = try? url.resourceValues(forKeys: keys) else {
                 return nil
             }
-            return (url, values.contentModificationDate ?? .distantPast, Int64(values.fileSize ?? 0))
+            return Entry(url: url, date: values.contentModificationDate ?? .distantPast,
+                         size: Int64(values.fileSize ?? 0))
         }.sorted { $0.date > $1.date }
         var used: Int64 = files.first { $0.url == newest }?.size ?? 0
         var count = 1

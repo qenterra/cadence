@@ -135,13 +135,18 @@ extension LibraryRepository {
     func playlistMediaEntries(id: UUID) throws -> [LibraryMediaEntry] {
         _ = try requiredPlaylistRecord(id: id)
         let predicate = #Predicate<PlaylistEntryRecord> { $0.playlistID == id }
-        let order = try modelContext.fetch(FetchDescriptor(predicate: predicate, sortBy: [SortDescriptor(\.position)])).map(\.trackID)
+        let descriptor = FetchDescriptor(predicate: predicate, sortBy: [SortDescriptor(\.position)])
+        let order = try modelContext.fetch(descriptor).map(\.trackID)
         var media: [LibraryMediaEntry] = []
         for start in stride(from: 0, to: order.count, by: 100) {
             let batch = Array(order[start ..< min(start + 100, order.count)])
             let tracks = try Dictionary(uniqueKeysWithValues: trackRecords(ids: batch).map { ($0.id, $0) })
             media.append(contentsOf: batch.compactMap { id in
-                tracks[id].map { LibraryMediaEntry(id: $0.id, title: $0.title, path: $0.relativeMediaPath, contentHash: $0.contentHash) }
+                tracks[id].map {
+                    LibraryMediaEntry(
+                        id: $0.id, title: $0.title, path: $0.relativeMediaPath, contentHash: $0.contentHash
+                    )
+                }
             })
         }
         return media

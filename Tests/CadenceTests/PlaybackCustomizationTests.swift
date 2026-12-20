@@ -227,7 +227,9 @@ struct PlaybackCustomizationTests {
         #expect(coordinator.state.duration == second.track.duration)
         #expect(coordinator.state.audioPath?.codec == second.track.codec)
     }
+}
 
+extension PlaybackCustomizationTests {
     @Test("A managed queue restores paused at the saved item and position")
     func queueRestoration() async throws {
         let (defaults, suite) = try isolatedDefaults()

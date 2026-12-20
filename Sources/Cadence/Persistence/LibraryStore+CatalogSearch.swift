@@ -68,71 +68,69 @@ extension LibraryStore {
             after: cursor
         ) {
             guard isCurrentCatalogSearch(query, generation: generation) else { return }
-            switch group {
-            case .tracks:
-                catalogSearchResults.tracks.append(contentsOf: page.tracks)
-                catalogSearchResults.trackCursor = page.trackCursor
-                if !page.tracks.isEmpty {
-                    catalogSearchTracksContentClock.advance()
-                }
-            case .albums:
-                catalogSearchResults.albums.append(contentsOf: page.albums)
-                catalogSearchResults.albumCursor = page.albumCursor
-            case .artists:
-                catalogSearchResults.artists.append(contentsOf: page.artists)
-                catalogSearchResults.artistCursor = page.artistCursor
-            case .tags:
-                catalogSearchResults.tags.append(contentsOf: page.tags)
-                catalogSearchResults.tagCursor = page.tagCursor
-            case .lyrics:
-                break
-            }
+            appendIndexedCatalogSearchPage(page, group: group)
             return
         }
         switch group {
         case .artists:
-            let page = try await repository.artistsPage(
-                after: cursor,
-                search: query
-            )
+            let page = try await repository.artistsPage(after: cursor, search: query)
             guard isCurrentCatalogSearch(query, generation: generation) else {
                 return
             }
             catalogSearchResults.artists.append(contentsOf: page.items)
             catalogSearchResults.artistCursor = page.nextCursor
         case .albums:
-            let page = try await repository.albumsPage(
-                after: cursor,
-                search: query
-            )
+            let page = try await repository.albumsPage(after: cursor, search: query)
             guard isCurrentCatalogSearch(query, generation: generation) else {
                 return
             }
             catalogSearchResults.albums.append(contentsOf: page.items)
             catalogSearchResults.albumCursor = page.nextCursor
         case .tags:
-            let page = try await repository.tagsPage(
-                after: cursor,
-                search: query
-            )
+            let page = try await repository.tagsPage(after: cursor, search: query)
             guard isCurrentCatalogSearch(query, generation: generation) else {
                 return
             }
             catalogSearchResults.tags.append(contentsOf: page.items)
             catalogSearchResults.tagCursor = page.nextCursor
         case .tracks:
-            let page = try await repository.tracksPage(
-                after: cursor,
-                search: query
-            )
-            guard isCurrentCatalogSearch(query, generation: generation) else {
-                return
-            }
-            if !page.items.isEmpty {
-                catalogSearchResults.tracks.append(contentsOf: page.items)
+            try await appendFallbackTrackPage(repository, query: query, cursor: cursor, generation: generation)
+        case .lyrics:
+            break
+        }
+    }
+
+    private func appendFallbackTrackPage(
+        _ repository: LibraryRepository, query: String, cursor: LibraryPageCursor, generation: Int
+    ) async throws {
+        let page = try await repository.tracksPage(after: cursor, search: query)
+        guard isCurrentCatalogSearch(query, generation: generation) else {
+            return
+        }
+        if !page.items.isEmpty {
+            catalogSearchResults.tracks.append(contentsOf: page.items)
+            catalogSearchTracksContentClock.advance()
+        }
+        catalogSearchResults.trackCursor = page.nextCursor
+    }
+
+    private func appendIndexedCatalogSearchPage(_ page: CatalogSearchResults, group: CatalogSearchGroup) {
+        switch group {
+        case .tracks:
+            catalogSearchResults.tracks.append(contentsOf: page.tracks)
+            catalogSearchResults.trackCursor = page.trackCursor
+            if !page.tracks.isEmpty {
                 catalogSearchTracksContentClock.advance()
             }
-            catalogSearchResults.trackCursor = page.nextCursor
+        case .albums:
+            catalogSearchResults.albums.append(contentsOf: page.albums)
+            catalogSearchResults.albumCursor = page.albumCursor
+        case .artists:
+            catalogSearchResults.artists.append(contentsOf: page.artists)
+            catalogSearchResults.artistCursor = page.artistCursor
+        case .tags:
+            catalogSearchResults.tags.append(contentsOf: page.tags)
+            catalogSearchResults.tagCursor = page.tagCursor
         case .lyrics:
             break
         }

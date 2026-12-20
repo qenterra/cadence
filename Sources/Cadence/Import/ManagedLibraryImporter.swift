@@ -131,24 +131,11 @@ actor ManagedLibraryImporter {
         }
 
         let package = destination.package
-        if package.location.usesCloudDrive {
-            try await destination.validateCloudIdentity()
-            let pending = try manifestStore.loadRecoverableManifests().filter {
-                $0.state == .filesCommitted || $0.state == .storeCommitted
-            }
-            if !pending.isEmpty {
-                let selectedIDs = Set(selected.map(\.id))
-                guard let matching = pending.first(where: { Set($0.entries.map(\.trackID)) == selectedIDs }) else {
-                    throw CloudDriveError.pendingImport
-                }
-                try await waitForCloudAssets(matching, progress: progress)
-                await progress(.init(phase: .uploading, completedCount: 0, totalCount: 0))
-                let result = try await ManagedLibraryImportRecovery(destination: destination).recover()
-                guard result.recoveredImportIDs.contains(matching.importID) else {
-                    throw CloudDriveError.pendingImport
-                }
-                return recoveredCompletion(manifest: matching, candidates: candidates, selected: selected)
-            }
+        if package.location.usesCloudDrive,
+           let completion = try await resumeCloudImport(
+               candidates: candidates, selected: selected, progress: progress
+           ) {
+            return completion
         }
         try await revalidate(selected)
         try package.bootstrapForConfirmedImport()
@@ -169,6 +156,31 @@ actor ManagedLibraryImporter {
             selected: selected,
             progress: progress
         )
+    }
+
+    private func resumeCloudImport(
+        candidates: [ImportInspectionCandidate],
+        selected: [ImportInspectionCandidate],
+        progress: @escaping @Sendable (ManagedImportProgress) async -> Void
+    ) async throws -> ManagedImportCompletion? {
+        try await destination.validateCloudIdentity()
+        let pending = try manifestStore.loadRecoverableManifests().filter {
+            $0.state == .filesCommitted || $0.state == .storeCommitted
+        }
+        if !pending.isEmpty {
+            let selectedIDs = Set(selected.map(\.id))
+            guard let matching = pending.first(where: { Set($0.entries.map(\.trackID)) == selectedIDs }) else {
+                throw CloudDriveError.pendingImport
+            }
+            try await waitForCloudAssets(matching, progress: progress)
+            await progress(.init(phase: .uploading, completedCount: 0, totalCount: 0))
+            let result = try await ManagedLibraryImportRecovery(destination: destination).recover()
+            guard result.recoveredImportIDs.contains(matching.importID) else {
+                throw CloudDriveError.pendingImport
+            }
+            return recoveredCompletion(manifest: matching, candidates: candidates, selected: selected)
+        }
+        return nil
     }
 
     private func revalidate(

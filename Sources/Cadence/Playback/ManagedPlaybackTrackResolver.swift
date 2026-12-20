@@ -45,7 +45,8 @@ final class ManagedPlaybackTrackResolver: PlaybackTrackResolving {
                 if let url = librarySession.store.linkedLibrarySources.sourceURL(for: link),
                    CloudDriveAccess.exists(url) {
                     resolved.append(.init(
-                        track: track, mediaURL: url, needsCloudDownload: CloudDriveAccess.contains(url.deletingLastPathComponent()),
+                        track: track, mediaURL: url,
+                        needsCloudDownload: CloudDriveAccess.contains(url.deletingLastPathComponent()),
                         belongsToCloudLibrary: cloud
                     ))
                 }
@@ -57,7 +58,9 @@ final class ManagedPlaybackTrackResolver: PlaybackTrackResolving {
             ),
                 cloud || fileManager.fileExists(atPath: url.path) {
                 resolved.append(
-                    ResolvedPlaybackTrack(track: track, mediaURL: url, needsCloudDownload: cloud, belongsToCloudLibrary: cloud)
+                    ResolvedPlaybackTrack(
+                        track: track, mediaURL: url, needsCloudDownload: cloud, belongsToCloudLibrary: cloud
+                    )
                 )
             }
         }

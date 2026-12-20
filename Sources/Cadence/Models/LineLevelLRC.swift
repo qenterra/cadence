@@ -64,20 +64,19 @@ enum LineLevelLRC {
         var lines: [LyricLine] = []
         var metadataLines: [String] = []
         for entry in UnsafeBufferPointer(start: result, count: count) {
-            let text = String(decoding: bytes[entry.offset ..< entry.offset + entry.length], as: UTF8.self)
+            guard entry.offset >= 0, entry.offset <= bytes.count,
+                  entry.length >= 0, entry.length <= bytes.count - entry.offset,
+                  let text = String(bytes: bytes[entry.offset ..< entry.offset + entry.length], encoding: .utf8)
+            else { return nil }
             if entry.kind == 2 {
                 metadataLines.append(text)
             } else {
                 lines.append(LyricLine(text: text, startTime: entry.kind == 1 ? entry.timestamp : nil))
             }
         }
-        guard lines.contains(where: { !$0.isBlank }) else {
-            throw Error.emptyDocument
-        }
-        return ParsedContent(lines: lines, metadataLines: metadataLines)
+        return try requireNonemptyContent(lines, metadataLines: metadataLines)
     }
 
-    // swiftlint:disable:next function_body_length
     private static func parseContent(
         _ source: String
     ) throws -> ParsedContent {
@@ -85,31 +84,11 @@ enum LineLevelLRC {
         if let prepared = try preparedContent(source) {
             return prepared
         }
-        let timestampPattern = try NSRegularExpression(
-            pattern: #"^\[(\d{1,3}):(\d{2})(?:[\.:](\d{1,3}))?\]"#
-        )
-        let metadataPattern = try NSRegularExpression(
-            pattern: #"^\[[A-Za-z]+:.*\]$"#
-        )
-        let timestampLikePattern = try NSRegularExpression(
-            pattern: #"^\[\d{1,3}:"#
-        )
-
-        let normalizedSource = source
-            .replacingOccurrences(of: "\r\n", with: "\n")
-            .replacingOccurrences(of: "\r", with: "\n")
-        var sourceLines = normalizedSource.split(
-            separator: "\n",
-            omittingEmptySubsequences: false
-        )
-        if normalizedSource.hasSuffix("\n"),
-           sourceLines.last?.isEmpty == true {
-            sourceLines.removeLast()
-        }
+        let patterns = try LinePatterns()
         var lines: [LyricLine] = []
         var metadataLines: [String] = []
 
-        for (index, substring) in sourceLines.enumerated() {
+        for (index, substring) in normalizedLines(source).enumerated() {
             guard lines.count + metadataLines.count < maximumLines else { throw Error.documentTooLarge }
             let line = String(substring)
             if line.isEmpty {
@@ -121,7 +100,7 @@ enum LineLevelLRC {
                 line.startIndex ..< line.endIndex,
                 in: line
             )
-            if metadataPattern.firstMatch(
+            if patterns.metadata.firstMatch(
                 in: line,
                 range: fullRange
             ) != nil {
@@ -129,59 +108,14 @@ enum LineLevelLRC {
                 continue
             }
 
-            var remainder = line
-            var timestamps: [TimeInterval] = []
-            while !remainder.isEmpty {
-                let remainderRange = NSRange(
-                    remainder.startIndex ..< remainder.endIndex,
-                    in: remainder
-                )
-                guard
-                    let match = timestampPattern.firstMatch(
-                        in: remainder,
-                        range: remainderRange
-                    ),
-                    match.range.location == 0
-                else {
-                    break
-                }
-                guard
-                    let minutes = integerCapture(
-                        1,
-                        match: match,
-                        source: remainder
-                    ),
-                    let seconds = integerCapture(
-                        2,
-                        match: match,
-                        source: remainder
-                    ),
-                    seconds < 60,
-                    let matchedRange = Range(
-                        match.range,
-                        in: remainder
-                    )
-                else {
-                    throw Error.malformedLine(index + 1)
-                }
-                let fraction = fractionCapture(
-                    3,
-                    match: match,
-                    source: remainder
-                )
-                guard timestamps.count < maximumTimestampsPerLine,
-                      lines.count + metadataLines.count + timestamps.count < maximumLines
-                else {
-                    throw Error.documentTooLarge
-                }
-                timestamps.append(
-                    TimeInterval(minutes * 60 + seconds) + fraction
-                )
-                remainder.removeSubrange(matchedRange)
-            }
+            let (remainder, timestamps) = try parseTimestamps(
+                in: line, lineNumber: index + 1,
+                availableLines: maximumLines - lines.count - metadataLines.count,
+                pattern: patterns.timestamp
+            )
 
             if timestamps.isEmpty {
-                if timestampLikePattern.firstMatch(
+                if patterns.timestampLike.firstMatch(
                     in: line,
                     range: fullRange
                 ) != nil {
@@ -195,13 +129,66 @@ enum LineLevelLRC {
             }
         }
 
-        guard lines.contains(where: { !$0.isBlank }) else {
-            throw Error.emptyDocument
+        return try requireNonemptyContent(lines, metadataLines: metadataLines)
+    }
+
+    private static func requireNonemptyContent(
+        _ lines: [LyricLine], metadataLines: [String]
+    ) throws -> ParsedContent {
+        guard lines.contains(where: { !$0.isBlank }) else { throw Error.emptyDocument }
+        return ParsedContent(lines: lines, metadataLines: metadataLines)
+    }
+
+    private struct LinePatterns {
+        let timestamp: NSRegularExpression
+        let metadata: NSRegularExpression
+        let timestampLike: NSRegularExpression
+
+        init() throws {
+            timestamp = try NSRegularExpression(pattern: #"^\[(\d{1,3}):(\d{2})(?:[\.:](\d{1,3}))?\]"#)
+            metadata = try NSRegularExpression(pattern: #"^\[[A-Za-z]+:.*\]$"#)
+            timestampLike = try NSRegularExpression(pattern: #"^\[\d{1,3}:"#)
         }
-        return ParsedContent(
-            lines: lines,
-            metadataLines: metadataLines
+    }
+
+    private static func normalizedLines(_ source: String) -> [Substring] {
+        let normalizedSource = source
+            .replacingOccurrences(of: "\r\n", with: "\n")
+            .replacingOccurrences(of: "\r", with: "\n")
+        var sourceLines = normalizedSource.split(
+            separator: "\n",
+            omittingEmptySubsequences: false
         )
+        if normalizedSource.hasSuffix("\n"),
+           sourceLines.last?.isEmpty == true {
+            sourceLines.removeLast()
+        }
+        return sourceLines
+    }
+
+    private static func parseTimestamps(
+        in line: String, lineNumber: Int, availableLines: Int, pattern: NSRegularExpression
+    ) throws -> (text: String, timestamps: [TimeInterval]) {
+        var remainder = line
+        var timestamps: [TimeInterval] = []
+        while !remainder.isEmpty {
+            let range = NSRange(remainder.startIndex ..< remainder.endIndex, in: remainder)
+            guard let match = pattern.firstMatch(in: remainder, range: range), match.range.location == 0 else {
+                break
+            }
+            guard let minutes = integerCapture(1, match: match, source: remainder),
+                  let seconds = integerCapture(2, match: match, source: remainder),
+                  seconds < 60, let matchedRange = Range(match.range, in: remainder) else {
+                throw Error.malformedLine(lineNumber)
+            }
+            let fraction = fractionCapture(3, match: match, source: remainder)
+            guard timestamps.count < maximumTimestampsPerLine, timestamps.count < availableLines else {
+                throw Error.documentTooLarge
+            }
+            timestamps.append(TimeInterval(minutes * 60 + seconds) + fraction)
+            remainder.removeSubrange(matchedRange)
+        }
+        return (remainder, timestamps)
     }
 
     static func generate(_ document: LyricDocument) throws -> String {

@@ -186,10 +186,7 @@ private struct TagEvidenceIndex {
         assignments: Set<TagAssignmentPreview>,
         exclusions: Set<TagExclusionPreview>
     ) {
-        orderedIDs = tagIDs.union(assignments.map(\.tagID)).sorted {
-            let result = "Often paired with \($0)".localizedStandardCompare("Often paired with \($1)")
-            return result == .orderedSame ? $0 < $1 : result == .orderedAscending
-        }
+        orderedIDs = Self.orderedTagIDs(tagIDs.union(assignments.map(\.tagID)))
         let codes = Dictionary(uniqueKeysWithValues: orderedIDs.enumerated().map { ($0.element, $0.offset) })
         let byTarget = Dictionary(grouping: assignments, by: \.target).mapValues { Set($0.map(\.tagID)) }
         let excluded = Dictionary(grouping: exclusions, by: \.trackID).mapValues { Set($0.map(\.tagID)) }
@@ -239,6 +236,13 @@ private struct TagEvidenceIndex {
         indexesByTrack = trackIndexes
         indexesByAlbum = albumIndexes
         packedTagIDs = packed
+    }
+
+    private static func orderedTagIDs(_ ids: Set<TagPreview.ID>) -> [TagPreview.ID] {
+        ids.sorted {
+            let result = "Often paired with \($0)".localizedStandardCompare("Often paired with \($1)")
+            return result == .orderedSame ? $0 < $1 : result == .orderedAscending
+        }
     }
 
     func evidence(for target: TagAssignmentTarget) -> [TagPreview.ID: [SuggestionEvidence]] {

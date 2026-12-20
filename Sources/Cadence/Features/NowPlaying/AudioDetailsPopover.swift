@@ -44,9 +44,9 @@ struct AudioDetailsPopover: View {
                 let end = (index + 1) * values.count / count
                 let sample = values[start ..< end].max() ?? 0
                 let height = CGFloat(sample.squareRoot()) * size.height * 0.5
-                let x = (Double(index) + 0.5) * step
-                path.move(to: CGPoint(x: x, y: size.height * 0.5 - height))
-                path.addLine(to: CGPoint(x: x, y: size.height * 0.5 + height))
+                let positionX = (Double(index) + 0.5) * step
+                path.move(to: CGPoint(x: positionX, y: size.height * 0.5 - height))
+                path.addLine(to: CGPoint(x: positionX, y: size.height * 0.5 + height))
             }
             context.stroke(path, with: .foreground, lineWidth: 1)
         }

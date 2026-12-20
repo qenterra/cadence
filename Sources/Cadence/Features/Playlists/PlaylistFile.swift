@@ -28,7 +28,9 @@ struct PlaylistFile {
         var contentHash: String?
         var exceedsEntryLimit = false
         decoded.enumerateLines { line, stop in
-            let text = line.trimmingCharacters(in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{FEFF}")))
+            let text = line.trimmingCharacters(
+                in: CharacterSet.whitespaces.union(CharacterSet(charactersIn: "\u{FEFF}"))
+            )
             guard !text.isEmpty else { return }
             if text.hasPrefix("#PLAYLIST:") {
                 playlistName = String(text.dropFirst(10)).trimmingCharacters(in: .whitespaces)

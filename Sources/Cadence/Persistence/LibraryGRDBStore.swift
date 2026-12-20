@@ -145,10 +145,11 @@ final class LibraryGRDBStore: DataStore, Sendable {
 
     static func record(for snapshot: Snapshot, using encoder: JSONEncoder) throws -> LibraryGRDBDatabase.Record {
         let id = snapshot.persistentIdentifier
-        return try LibraryGRDBDatabase.Record(
-            entity: id.entityName, identifier: encoder.encode(id),
-            payload: String(decoding: encoder.encode(snapshot), as: UTF8.self)
-        )
+        let identifier = try encoder.encode(id)
+        guard let payload = try String(bytes: encoder.encode(snapshot), encoding: .utf8) else {
+            throw CocoaError(.fileReadInapplicableStringEncoding)
+        }
+        return LibraryGRDBDatabase.Record(entity: id.entityName, identifier: identifier, payload: payload)
     }
 
     private static func selection<T: PersistentModel>(

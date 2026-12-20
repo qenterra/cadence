@@ -310,7 +310,8 @@ struct TrackContentRatingTests {
         let current = try SourceMetadataSnapshot(items: [explicit]).encodedForStorage()
         let legacy = Data(#"{"items":[{"rawKey":"rtng","canonicalKey":"rating","numberValue":1}],"version":1}"#.utf8)
 
-        #expect(String(decoding: current, as: UTF8.self).hasPrefix(#"{"contentRatingIsExplicit":true,"#))
+        let json = try #require(String(bytes: current, encoding: .utf8))
+        #expect(json.hasPrefix(#"{"contentRatingIsExplicit":true,"#))
         #expect(TrackContentRating.isExplicit(sourceMetadata: current))
         #expect(TrackContentRating.isExplicit(sourceMetadata: legacy))
         #expect(!TrackContentRating.isExplicit(sourceMetadata: Data("broken".utf8)))
