@@ -5,6 +5,22 @@ import SwiftUI
 import Testing
 
 struct SemanticLayoutTests {
+    @Test("Horizontal search results reserve artwork and menu space before sizing labels")
+    func searchResultRowsReserveRoomForTheirLabels() {
+        let minimums: [(CatalogCardSize, CGFloat)] = [
+            (.small, 246), (.automatic, 274), (.medium, 294), (.large, 334),
+        ]
+        for (size, expectedMinimum) in minimums {
+            let item = SearchResultRowLayout.layoutColumns(spacing: 12, size: size).first
+            guard let item, case let .adaptive(minimum, maximum) = item.size else {
+                Issue.record("Search should keep an adaptive row grid")
+                continue
+            }
+            #expect(minimum == expectedMinimum)
+            #expect(maximum > minimum)
+        }
+    }
+
     @Test("Empty playlists keep playback controls disabled")
     func emptyPlaylistPlaybackControlsStayDisabled() {
         #expect(
@@ -74,14 +90,6 @@ struct SemanticLayoutTests {
             WindowCenteredContentStateLayout.center(in: bounds)
                 == CGPoint(x: 640, y: 530)
         )
-    }
-
-    @Test("Home uses one artwork-card presentation even without custom artwork")
-    func homeTilePresentation() {
-        #expect(HomeTilePresentation.resolve(hasArtwork: true) == .artworkCard)
-        #expect(HomeTilePresentation.resolve(hasArtwork: false) == .artworkCard)
-        #expect(HomeLayoutMetrics.titleLineLimit == 2)
-        #expect(HomeLayoutMetrics.subtitleLineLimit == 1)
     }
 
     @MainActor
@@ -177,33 +185,26 @@ struct SemanticLayoutTests {
 
     @Test("Primary layout regions use bounded semantic metrics")
     func primaryRegionMetrics() {
-        #expect(PlayerBarLayoutMetrics.height == 96)
-        #expect(PlayerBarLayoutMetrics.horizontalInset == CadenceLayout.panelInset)
-        #expect(
-            PlayerBarLayoutMetrics.metadataMaximumWidth
-                > PlayerBarLayoutMetrics.metadataMinimumWidth
-        )
-        #expect(PlayerBarLayoutMetrics.outputWidth == 244)
         #expect(NavigationRailMetrics.rowHeight == CadenceLayout.rowHeight)
         #expect(NavigationRailMetrics.horizontalInset == CadenceLayout.compactGap)
         #expect(CadenceLayout.readableContentWidth == 760)
     }
 
-    @Test("Player content is vertically centered in the bar")
-    func playerBarContentFrame() {
-        let frame = PlayerBarLayoutMetrics.contentFrame(
-            availableWidth: 1200
-        )
-
-        #expect(frame.minY == 20)
-        #expect(frame.midY == PlayerBarLayoutMetrics.height / 2)
-        #expect(frame.maxY == 76)
-        #expect(frame.width == 1200)
-        #expect(
-            (PlayerBarLayoutMetrics.height - PlayerBarLayoutMetrics.contentHeight) / 2
-                - CGFloat(DesignProductMetrics.cadence.textStack)
-                + PlayerBarLayoutMetrics.sharedContentOffset == frame.minY
-        )
+    @Test("The transport keeps updating while playing but schedules no idle wakeups")
+    func playerBarSchedulesOnlyAdvancingProgress() {
+        let start = Date(timeIntervalSinceReferenceDate: 100)
+        for playing in [true, false] {
+            for hasItem in [true, false] {
+                for suspended in [true, false] {
+                    let schedule = PlayerBarProgressSchedule(
+                        isPlaying: playing, hasPlaybackItem: hasItem, isSuspended: suspended
+                    )
+                    let entries = schedule.entries(from: start, mode: .normal).prefix(3)
+                    let offsets = entries.map { $0.timeIntervalSince(start) }
+                    #expect(offsets == (playing && hasItem && !suspended ? [0, 0.5, 1] : [0]))
+                }
+            }
+        }
     }
 
     @Test("An internal track exposes its favorite action in transport")

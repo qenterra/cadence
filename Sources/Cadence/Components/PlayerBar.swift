@@ -16,14 +16,12 @@ struct PlayerBar: View {
     @State private var pendingSeek = CadencePendingSeekState()
 
     var body: some View {
-        Group {
-            if suspendsProgressAnimation {
-                sharedPlayerBar
-            } else {
-                TimelineView(.periodic(from: .now, by: 0.5)) { _ in
-                    sharedPlayerBar
-                }
-            }
+        TimelineView(PlayerBarProgressSchedule(
+            isPlaying: model.isPlaying,
+            hasPlaybackItem: model.currentPlaybackTrack != nil,
+            isSuspended: suspendsProgressAnimation
+        )) { _ in
+            sharedPlayerBar
         }
         .environment(
             \.designNativeEnvironment,
@@ -116,7 +114,7 @@ private extension PlayerBar {
             }
         )
         // The pinned shared player places its content 4 pt above the bar's midpoint.
-        .offset(y: PlayerBarLayoutMetrics.sharedContentOffset)
+        .offset(y: CGFloat(DesignProductMetrics.cadence.textStack))
         .background(playerChromeBackground)
         .clipped()
     }
@@ -174,5 +172,20 @@ private extension PlayerBar {
             await model.seekPlayback(toProgress: progress)
             pendingSeek.complete(token)
         }
+    }
+}
+
+/// Keep the same transport controls when playback pauses. Only a moving playhead needs a clock.
+struct PlayerBarProgressSchedule: TimelineSchedule {
+    let isPlaying: Bool
+    let hasPlaybackItem: Bool
+    let isSuspended: Bool
+
+    func entries(from startDate: Date, mode: Mode) -> AnySequence<Date> {
+        guard isPlaying, hasPlaybackItem, !isSuspended else {
+            return AnySequence([startDate])
+        }
+        let periodic = PeriodicTimelineSchedule(from: startDate, by: 0.5)
+        return AnySequence(periodic.entries(from: startDate, mode: mode))
     }
 }

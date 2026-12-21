@@ -75,8 +75,8 @@ struct ProductionAlbumsView: View {
 
     private var header: some View {
         CadencePageHeader(
-            "Albums",
-            subtitle: "\(store.albums.count) albums"
+            NavigationDestination.albums.title,
+            subtitle: CatalogCountCaption.albums(store.albums.count)
         ) {
             CatalogSortMenu(
                 label: "Sort Albums",
@@ -193,6 +193,7 @@ struct ProductionAlbumTile: View {
 
     @ViewBuilder
     private var albumActions: some View {
+        CloudOfflineMenuItem(library: model.cloudOfflineLibrary, selection: .album(album.id))
         FavoriteContextMenuItem(isFavorite: album.isFavorite) {
             Task {
                 await model.setProductionAlbumFavorite(
@@ -250,7 +251,7 @@ struct ProductionAlbumTile: View {
     private func albumDetail(
         _ album: LibraryAlbumProjection
     ) -> String {
-        var parts = ["\(album.trackCount) tracks"]
+        var parts = [CatalogCountCaption.tracks(album.trackCount)]
         if let year = album.year {
             parts.append(year.formatted(.number.grouping(.never)))
         }

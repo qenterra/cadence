@@ -27,7 +27,7 @@ extension ProductionHomeView {
 
     @ViewBuilder
     var favorites: some View {
-        let candidateTracks = HomeListeningSelection.favoriteItems(
+        let candidateTracks = HomeListeningSelection.items(
             HomeFavoriteRecencyStore.orderedTracks(store.favoriteTracks),
             limit: store.favoriteTracks.count
         )
@@ -175,7 +175,7 @@ extension ProductionHomeView {
                         HomeDestinationTile(
                             model: model,
                             title: playlist.name,
-                            subtitle: "\(playlist.trackCount) tracks",
+                            subtitle: CatalogCountCaption.tracks(playlist.trackCount),
                             artworkID: playlist.customArtworkID,
                             placeholder: .playlist,
                             activationTarget: CatalogActivationTarget(

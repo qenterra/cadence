@@ -8,8 +8,9 @@ advertising, telemetry, or crash-reporting service. The authoritative policy is
 
 Confirmed imports copy media into the selected managed Cadence folder, whose
 default location is `~/Music/Cadence`. Audio, artwork, lyrics, manifests, and
-recoverable Trash live there. The SwiftData catalog and derived lyrics-search
-index remain in sandboxed Application Support. Preferences use macOS settings
+recoverable Trash live there. The live catalog and derived lyrics-search
+index remain in sandboxed Application Support. If you choose iCloud Drive,
+macOS syncs managed files and a separate catalog snapshot through your Apple Account. Preferences use macOS settings
 storage. Importing leaves the selected source files unchanged.
 
 Cadence does not send your managed library or listening activity to QenTerra or

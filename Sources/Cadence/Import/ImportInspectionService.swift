@@ -106,6 +106,8 @@ struct ImportInspectionService: Sendable {
             return []
         }
 
+        try Task.checkCancellation()
+        let sidecars = LyricsMatcher().batchMatches(audio: audioFiles, among: allFiles)
         return try await withThrowingTaskGroup(
             of: (Int, ImportInspectionDraft).self,
             returning: [ImportInspectionDraft].self
@@ -113,16 +115,16 @@ struct ImportInspectionService: Sendable {
             var nextIndex = 0
             var completedCount = 0
             var indexedDrafts: [Int: ImportInspectionDraft] = [:]
+            let clock = ContinuousClock()
+            var nextPublication = clock.now
 
-            let initialTaskCount = min(
-                audioFiles.count,
-                maximumConcurrentFiles
-            )
+            let initialTaskCount = min(audioFiles.count, maximumConcurrentFiles)
             while nextIndex < initialTaskCount {
                 addInspectionTask(
                     at: nextIndex,
                     audioFiles: audioFiles,
                     allFiles: allFiles,
+                    sidecar: sidecars[nextIndex],
                     group: &group
                 )
                 nextIndex += 1
@@ -132,28 +134,26 @@ struct ImportInspectionService: Sendable {
                 try Task.checkCancellation()
                 indexedDrafts[index] = draft
                 completedCount += 1
-                await progress(
-                    ImportInspectionProgress(
-                        phase: .scanning,
-                        completedCount: completedCount,
-                        totalCount: audioFiles.count
-                    )
-                )
-
                 if nextIndex < audioFiles.count {
                     addInspectionTask(
                         at: nextIndex,
                         audioFiles: audioFiles,
                         allFiles: allFiles,
+                        sidecar: sidecars[nextIndex],
                         group: &group
                     )
                     nextIndex += 1
                 }
+                let now = clock.now
+                if now >= nextPublication || completedCount == audioFiles.count {
+                    nextPublication = now + .milliseconds(100)
+                    await progress(.init(
+                        phase: .scanning, completedCount: completedCount, totalCount: audioFiles.count
+                    ))
+                }
             }
 
-            return audioFiles.indices.compactMap {
-                indexedDrafts[$0]
-            }
+            return audioFiles.indices.compactMap { indexedDrafts[$0] }
         }
     }
 
@@ -161,6 +161,7 @@ struct ImportInspectionService: Sendable {
         at index: Int,
         audioFiles: [ScannedSourceFile],
         allFiles: [ScannedSourceFile],
+        sidecar: LyricsMatch,
         group: inout ThrowingTaskGroup<
             (Int, ImportInspectionDraft),
             any Error
@@ -170,7 +171,8 @@ struct ImportInspectionService: Sendable {
         group.addTask {
             let draft = try await inspector.inspect(
                 audio: audioFiles[index],
-                among: allFiles
+                among: allFiles,
+                sidecar: sidecar
             )
             return (index, draft)
         }

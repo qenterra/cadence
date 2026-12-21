@@ -53,12 +53,15 @@ extension ManagedLibraryImporter {
             try manifestStore.save(manifest)
             try failureInjector(.afterFilesCommitted)
 
+            try await waitForCloudAssets(manifest, progress: progress)
+            await reportCommitting(copiedEntries, progress: progress)
+            try Task.checkCancellation()
             let storeResult = try await repository.commitImport(manifest)
             manifest = try manifest.advancing(to: .storeCommitted)
             try manifestStore.save(manifest)
             try failureInjector(.afterStoreCommitted)
 
-            try await repository.completeImport(importID: manifest.importID)
+            try await completeCatalogCommit(manifest, repository: repository, progress: progress)
             manifest = try manifest.advancing(to: .complete)
             try manifestStore.save(manifest)
             try manifestStore.remove(importID: manifest.importID)
@@ -71,12 +74,38 @@ extension ManagedLibraryImporter {
         } catch is ManagedImportInjectedFailure {
             throw ManagedImportInjectedFailure()
         } catch {
+            if destination.package.location.usesCloudDrive,
+               manifest.state == .filesCommitted || manifest.state == .storeCommitted {
+                throw error
+            }
             return try await recoverOrRethrow(
                 error,
                 manifest: manifest,
                 candidates: candidates,
                 selected: selected
             )
+        }
+    }
+
+    private func completeCatalogCommit(
+        _ manifest: ManagedImportManifest, repository: LibraryRepository,
+        progress: @escaping @Sendable (ManagedImportProgress) async -> Void
+    ) async throws {
+        try await repository.completeImport(importID: manifest.importID)
+        if destination.package.location.usesCloudDrive {
+            await progress(.init(phase: .uploading, completedCount: 0, totalCount: 0))
+            try await CloudLibraryCatalog.shared.publishAndWait(destination.package)
+        }
+    }
+
+    func waitForCloudAssets(
+        _ manifest: ManagedImportManifest,
+        progress: @escaping @Sendable (ManagedImportProgress) async -> Void
+    ) async throws {
+        guard destination.package.location.usesCloudDrive else { return }
+        let urls = try manifest.cloudAssetURLs(in: destination.package)
+        try await CloudDriveAccess.live.waitForUploads(urls) { completed, total in
+            await progress(.init(phase: .uploading, completedCount: completed, totalCount: total))
         }
     }
 

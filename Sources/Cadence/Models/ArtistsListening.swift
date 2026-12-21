@@ -86,59 +86,6 @@ struct ArtistShelfProjection: Hashable, Sendable {
     }
 }
 
-struct ArtistsLayoutMetrics: Hashable, Sendable {
-    static let horizontalPadding: CGFloat = 28
-    static let tileSpacing: CGFloat = 26
-    static let minimumTileWidth = CatalogCardLayoutMetrics.cardWidth
-
-    let columnCount: Int
-    let tileWidth: CGFloat
-
-    init(totalWidth: CGFloat) {
-        let contentWidth = max(
-            totalWidth - Self.horizontalPadding * 2,
-            Self.minimumTileWidth
-        )
-        let fittedColumns = Int(
-            (contentWidth + Self.tileSpacing)
-                / (Self.minimumTileWidth + Self.tileSpacing)
-        )
-        columnCount = max(fittedColumns, 1)
-        tileWidth = CatalogCardLayoutMetrics.cardWidth
-    }
-}
-
-struct ArtistDetailLayoutMetrics: Hashable, Sendable {
-    let artworkSize: CGFloat
-
-    init(totalWidth: CGFloat) {
-        artworkSize = min(max(totalWidth * 0.17, 180), 220)
-    }
-}
-
-struct ArtistTrackTableColumnWidths: Hashable, Sendable {
-    let index: CGFloat
-    let title: CGFloat
-    let album: CGFloat
-    let format: CGFloat
-    let duration: CGFloat
-    let actions: CGFloat
-
-    init(totalWidth: CGFloat) {
-        index = 48
-        format = 82
-        duration = 72
-        actions = 42
-        let flexible = max(totalWidth - index - format - duration - actions, 360)
-        title = max(flexible * 0.52, 188)
-        album = max(flexible - title, 172)
-    }
-
-    var total: CGFloat {
-        index + title + album + format + duration + actions
-    }
-}
-
 struct ArtistReleaseSections: Hashable, Sendable {
     let singles: [LibraryAlbumProjection]
     let eps: [LibraryAlbumProjection]

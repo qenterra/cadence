@@ -10,6 +10,8 @@ extension LibraryStore {
     }
 
     func loadFavoriteCatalog() async {
+        let context = captureLibraryContext()
+        let generation = favoriteTrackPageGeneration
         do {
             let repository = try requireRepository()
             async let tracks = repository.favoriteTracksPage()
@@ -17,9 +19,16 @@ extension LibraryStore {
             async let albums = repository.favoriteAlbumsPage()
             async let artists = repository.favoriteArtistsPage()
             let snapshot = try await (tracks, trackIDs, albums, artists)
-            replaceFavoriteTracksContent(with: snapshot.0.items)
-            favoriteTrackCursor = snapshot.0.nextCursor
-            favoriteTrackIDs = Set(snapshot.1)
+            guard isCurrentLibraryContext(context) else { return }
+            if generation == favoriteTrackPageGeneration {
+                let ids = Set(snapshot.1)
+                if favoriteTrackIDs != ids {
+                    favoriteTracksWindowContentVersion = favoriteTracksWindowContentVersion.advanced()
+                }
+                replaceFavoriteTracksContent(with: snapshot.0.items)
+                favoriteTrackCursor = snapshot.0.nextCursor
+                favoriteTrackIDs = ids
+            }
             favoriteAlbums = snapshot.2.items
             favoriteAlbumCursor = snapshot.2.nextCursor
             favoriteArtists = snapshot.3.items
@@ -32,20 +41,29 @@ extension LibraryStore {
     func loadNextFavoriteTracks() async {
         guard
             !isLoadingNextFavoriteTracks,
+            !isReplacingFavoriteTrackPage,
             let cursor = favoriteTrackCursor
         else {
             return
         }
+        let context = captureLibraryContext()
+        let generation = favoriteTrackPageGeneration
         isLoadingNextFavoriteTracks = true
-        defer { isLoadingNextFavoriteTracks = false }
+        defer {
+            if generation == favoriteTrackPageGeneration {
+                isLoadingNextFavoriteTracks = false
+            }
+        }
         do {
             let repository = try requireRepository()
             let page = try await repository.favoriteTracksPage(after: cursor)
+            guard generation == favoriteTrackPageGeneration, isCurrentLibraryContext(context) else { return }
             if favoriteTracks.appendUnique(contentsOf: page.items) {
                 favoriteTracksContentClock.advance()
             }
             favoriteTrackCursor = page.nextCursor
         } catch {
+            guard generation == favoriteTrackPageGeneration, isCurrentLibraryContext(context) else { return }
             recordOperationFailure(.favoriteCatalog, error: error)
         }
     }

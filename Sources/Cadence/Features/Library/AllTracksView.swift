@@ -123,8 +123,8 @@ struct AllTracksView: View {
 
     private var header: some View {
         CadencePageHeader(
-            "Tracks",
-            subtitle: "\(store.catalogCounts.liveTrackCount) tracks"
+            NavigationDestination.allTracks.title,
+            subtitle: CatalogCountCaption.tracks(store.catalogCounts.liveTrackCount)
         ) {
             Button("Shuffle", systemImage: "shuffle") {
                 guard let first = store.tracks.randomElement() else {

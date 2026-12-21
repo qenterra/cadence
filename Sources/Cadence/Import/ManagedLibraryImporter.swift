@@ -81,6 +81,7 @@ actor ManagedLibraryImporter {
     let maximumConcurrentCopies: Int
     let failureInjector: ManagedImportFailureInjector
     private let availableCapacity: @Sendable (URL) throws -> Int64
+    private var isImporting = false
 
     init(
         destination: ManagedLibraryImportDestination,
@@ -115,6 +116,9 @@ actor ManagedLibraryImporter {
             ManagedImportProgress
         ) async -> Void = { _ in }
     ) async throws -> ManagedImportCompletion {
+        guard !isImporting else { throw CloudDriveError.importInProgress }
+        isImporting = true
+        defer { isImporting = false }
         let selected = candidates.filter {
             includedIDs.contains($0.id)
                 && $0.failure == nil
@@ -126,8 +130,14 @@ actor ManagedLibraryImporter {
             throw ManagedLibraryImportError.emptySelection
         }
 
-        try await revalidate(selected)
         let package = destination.package
+        if package.location.usesCloudDrive,
+           let completion = try await resumeCloudImport(
+               candidates: candidates, selected: selected, progress: progress
+           ) {
+            return completion
+        }
+        try await revalidate(selected)
         try package.bootstrapForConfirmedImport()
         let repository = try await destination.prepareRepository()
         let importID = UUID()
@@ -146,6 +156,31 @@ actor ManagedLibraryImporter {
             selected: selected,
             progress: progress
         )
+    }
+
+    private func resumeCloudImport(
+        candidates: [ImportInspectionCandidate],
+        selected: [ImportInspectionCandidate],
+        progress: @escaping @Sendable (ManagedImportProgress) async -> Void
+    ) async throws -> ManagedImportCompletion? {
+        try await destination.validateCloudIdentity()
+        let pending = try manifestStore.loadRecoverableManifests().filter {
+            $0.state == .filesCommitted || $0.state == .storeCommitted
+        }
+        if !pending.isEmpty {
+            let selectedIDs = Set(selected.map(\.id))
+            guard let matching = pending.first(where: { Set($0.entries.map(\.trackID)) == selectedIDs }) else {
+                throw CloudDriveError.pendingImport
+            }
+            try await waitForCloudAssets(matching, progress: progress)
+            await progress(.init(phase: .uploading, completedCount: 0, totalCount: 0))
+            let result = try await ManagedLibraryImportRecovery(destination: destination).recover()
+            guard result.recoveredImportIDs.contains(matching.importID) else {
+                throw CloudDriveError.pendingImport
+            }
+            return recoveredCompletion(manifest: matching, candidates: candidates, selected: selected)
+        }
+        return nil
     }
 
     private func revalidate(
@@ -270,8 +305,7 @@ actor ManagedLibraryImporter {
         let id = UUID()
         return ManagedImportManifest.ArtworkAsset(
             id: id,
-            relativePath:
-            "Artwork/Original/\(id.uuidString).\(embedded.format)",
+            relativePath: "Artwork/Original/\(id.uuidString).\(embedded.format)",
             contentHash: embedded.contentHash,
             format: embedded.format,
             pixelWidth: embedded.pixelWidth,

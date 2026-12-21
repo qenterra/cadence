@@ -44,6 +44,7 @@ actor ManagedLibraryResetter {
         location: ManagedLibraryLocation
     ) throws -> PreparedLibraryReset {
         let (activePackage, originalIdentity) = try existingLibrary(at: location)
+        guard !location.usesCloudDrive else { throw CloudDriveError.chooseLocalFolder }
 
         let operationID = UUID()
         let stagingParent = location.musicDirectory.appending(
@@ -57,30 +58,28 @@ actor ManagedLibraryResetter {
         let stagedLocation = ManagedLibraryLocation(musicDirectory: stagingParent)
         let stagedPackage = ManagedLibraryPackage(location: stagedLocation)
         let identity = LibraryIdentity()
+        let catalog = try LocalLibraryCatalogLocation.currentUser(
+            identity: originalIdentity,
+            fileManager: fileManager
+        )
+        let snapshot = stagingParent.appending(path: "Library.store")
 
         do {
             try stagedPackage.bootstrapForConfirmedImport(fileManager: fileManager)
             try stagedPackage.writeIdentity(identity, fileManager: fileManager)
             try validate(stagedPackage)
+            if fileManager.fileExists(atPath: catalog.storeURL.path) {
+                try CloudLibraryCatalog.copyDatabase(from: catalog.storeURL, to: snapshot)
+            }
 
             try fileManager.moveItem(
                 at: activePackage.packageURL,
                 to: backupURL
             )
-            do {
-                try fileManager.moveItem(
-                    at: stagedPackage.packageURL,
-                    to: activePackage.packageURL
-                )
-                try validate(activePackage)
-            } catch {
-                try? fileManager.removeItem(at: activePackage.packageURL)
-                try fileManager.moveItem(
-                    at: backupURL,
-                    to: activePackage.packageURL
-                )
-                throw error
-            }
+            try installStagedPackage(
+                stagedPackage, at: activePackage, backupURL: backupURL,
+                snapshot: snapshot, originalIdentity: originalIdentity
+            )
 
             try? fileManager.removeItem(at: stagingParent)
             return PreparedLibraryReset(
@@ -97,16 +96,59 @@ actor ManagedLibraryResetter {
         }
     }
 
-    func finish(_ prepared: PreparedLibraryReset) -> Bool {
+    private func installStagedPackage(
+        _ stagedPackage: ManagedLibraryPackage, at activePackage: ManagedLibraryPackage,
+        backupURL: URL, snapshot: URL, originalIdentity: LibraryIdentity
+    ) throws {
         do {
+            if fileManager.fileExists(atPath: snapshot.path) {
+                let archivedStore = backupURL.appending(path: "Metadata/Library.store")
+                if fileManager.fileExists(atPath: archivedStore.path) {
+                    _ = try fileManager.replaceItemAt(archivedStore, withItemAt: snapshot)
+                } else {
+                    try fileManager.moveItem(at: snapshot, to: archivedStore)
+                }
+            }
+            let marker = backupURL.appending(path: "Metadata/CadenceBackup")
+            try Data(originalIdentity.id.uuidString.utf8).write(to: marker, options: .atomic)
+            try fileManager.moveItem(
+                at: stagedPackage.packageURL,
+                to: activePackage.packageURL
+            )
+            try validate(activePackage)
+        } catch {
+            try? fileManager.removeItem(at: activePackage.packageURL)
+            try fileManager.moveItem(
+                at: backupURL,
+                to: activePackage.packageURL
+            )
+            throw error
+        }
+    }
+
+    func finish(_ prepared: PreparedLibraryReset) -> Bool {
+        let archive = prepared.backupURL.deletingLastPathComponent().appending(
+            path: "Cadence Library Backup \(UUID().uuidString.prefix(8))",
+            directoryHint: .isDirectory
+        )
+        let library = archive.appending(path: ManagedLibraryLocation.packageFilename, directoryHint: .isDirectory)
+        do {
+            try fileManager.createDirectory(at: archive, withIntermediateDirectories: false)
+            try fileManager.moveItem(at: prepared.backupURL, to: library)
             var trashedURL: NSURL?
             try fileManager.trashItem(
-                at: prepared.backupURL,
+                at: archive,
                 resultingItemURL: &trashedURL
             )
             removeLocalCatalog(for: prepared.originalIdentity)
             return true
         } catch {
+            if fileManager.fileExists(atPath: library.path) {
+                try? fileManager.moveItem(at: library, to: prepared.backupURL)
+            }
+            if !fileManager.fileExists(atPath: library.path) {
+                try? fileManager.removeItem(at: archive)
+            }
             return false
         }
     }

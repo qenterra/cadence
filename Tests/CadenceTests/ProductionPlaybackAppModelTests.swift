@@ -33,6 +33,12 @@ struct ProductionPlaybackAppModelTests {
 
         #expect(coordinator.repeatMode == .all)
         #expect(model.repeatMode == .all)
+
+        for selection in [RepeatMode.one, .off, .all] {
+            model.repeatMode = selection
+            #expect(coordinator.repeatMode == selection)
+            #expect(model.repeatMode == selection)
+        }
     }
 
     @Test("Mute restores the last audible volume")
@@ -79,6 +85,13 @@ struct ProductionPlaybackAppModelTests {
             model.progress
                 == 30 / resolved[0].track.duration
         )
+
+        let commands = AppCommandRouter(model: model)
+        #expect(commands.handle(.togglePlayback, focus: .none))
+        #expect(!model.isPlaying)
+        #expect(commands.handle(.togglePlayback, focus: .none))
+        #expect(model.isPlaying)
+        #expect(model.currentPlaybackTrack?.id == resolved[0].track.id)
     }
 
     @Test("Committed production seek keeps the requested progress")

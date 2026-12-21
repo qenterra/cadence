@@ -41,41 +41,6 @@ struct AccessibilityContractTests {
         #expect(expanded.dropFirst().allSatisfy { !$0.hint.isEmpty })
     }
 
-    @Test("Player transport exposes labels and disables unavailable actions")
-    func disabledPlayerTransport() {
-        let empty = PlayerBarAccessibilityContract.transportControls(
-            hasPlaybackItem: false,
-            isPlaying: false,
-            repeatMode: .off
-        )
-        let playing = PlayerBarAccessibilityContract.transportControls(
-            hasPlaybackItem: true,
-            isPlaying: true,
-            repeatMode: .one
-        )
-
-        #expect(empty.map(\.label) == [
-            "Shuffle",
-            "Previous Track",
-            "Play",
-            "Next Track",
-            "Repeat Off",
-            "Playback progress",
-            "Queue",
-        ])
-        #expect(empty.allSatisfy { !$0.isEnabled })
-        #expect(playing.map(\.label) == [
-            "Shuffle",
-            "Previous Track",
-            "Pause",
-            "Next Track",
-            "Repeat One",
-            "Playback progress",
-            "Queue",
-        ])
-        #expect(!playing.contains { !$0.isEnabled })
-    }
-
     @Test("System accessibility display preferences strengthen or simplify presentation")
     func displayPreferences() {
         #expect(

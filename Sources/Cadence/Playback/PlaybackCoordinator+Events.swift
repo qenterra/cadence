@@ -29,27 +29,9 @@ extension PlaybackCoordinator {
         case let .failed(failure):
             failCurrent(with: failure)
         case let .finished(trackID, successorStarted):
-            guard state.currentTrack?.id == trackID else {
-                return
-            }
-            if let successorStarted,
-               reconcileStartedSuccessor(
-                   predecessorID: trackID,
-                   successorID: successorStarted
-               ) {
-                return
-            }
-            let expectation = PlaybackCompletionExpectation(
-                backend: backend,
-                currentItemID: trackID,
-                intent: playbackIntent,
-                loadGeneration: loadGeneration,
-                routeGeneration: routeGeneration
-            )
-            Task { @MainActor [weak self] in
-                await self?.handleFinishedItem(expectation: expectation)
-            }
+            receiveCompletion(trackID: trackID, successorStarted: successorStarted, backend: backend)
         case let .timeline(sample):
+            observeAudibleTrack(sample)
             presentationClock.update(sample)
             if shouldPublishTimeline(sample) {
                 state.currentTime = min(
@@ -69,6 +51,52 @@ extension PlaybackCoordinator {
                 )
             )
             publishState(reanchorPresentationClock: false)
+        }
+    }
+
+    private func receiveCompletion(trackID: UUID, successorStarted: UUID?, backend: PlaybackBackendKind) {
+        guard state.currentTrack?.id == trackID else {
+            return
+        }
+        if sleepAtTrackEnd == trackID {
+            cancelSleepTimer()
+            if successorStarted != nil {
+                activeBackend?.pause()
+            }
+            stop(resetQueue: false)
+            return
+        }
+        if let successorStarted {
+            if repeatMode == .one, playbackIntent.transport == .playing {
+                // A successor already scheduled by the backend can cross the boundary before it is withdrawn.
+                activeBackend?.pause()
+            } else if reconcileStartedSuccessor(predecessorID: trackID, successorID: successorStarted) {
+                return
+            }
+        }
+        let expectation = PlaybackCompletionExpectation(
+            backend: backend,
+            currentItemID: trackID,
+            intent: playbackIntent,
+            loadGeneration: loadGeneration,
+            routeGeneration: routeGeneration
+        )
+        Task { @MainActor [weak self] in
+            await self?.handleFinishedItem(expectation: expectation)
+        }
+    }
+
+    private func observeAudibleTrack(_ sample: PlaybackTimelineSample) {
+        guard state.isPlaying, sample.rate > 0, let id = state.currentTrack?.id else {
+            historyBaseline = nil
+            return
+        }
+        guard historyRecordedTrackID != id else { return }
+        if let baseline = historyBaseline, baseline.id == id, sample.mediaTime > baseline.time {
+            historyRecordedTrackID = id
+            onAudibleTrack?(id)
+        } else {
+            historyBaseline = (id, sample.mediaTime)
         }
     }
 
@@ -158,55 +186,6 @@ extension PlaybackCoordinator {
         systemMediaSession.update(state: state)
         notificationController?.playbackStateDidChange(state)
         persistPlaybackSession()
-    }
-
-    func refreshManagedArtwork(
-        _ artworkIDsByTrackID: [UUID: UUID?]
-    ) {
-        guard
-            !artworkIDsByTrackID.isEmpty,
-            state.queue?.source != .externalFiles
-        else {
-            return
-        }
-
-        for (trackID, artworkID) in artworkIDsByTrackID {
-            guard
-                let resolved = resolvedTracks[trackID],
-                resolved.track.artworkID != artworkID
-            else {
-                continue
-            }
-            resolvedTracks[trackID] = ResolvedPlaybackTrack(
-                track: resolved.track.replacingArtworkID(artworkID),
-                mediaURL: resolved.mediaURL
-            )
-        }
-
-        guard
-            let current = state.currentTrack,
-            let artworkID = artworkIDsByTrackID[current.id],
-            current.artworkID != artworkID
-        else {
-            return
-        }
-        state.currentTrack = current.replacingArtworkID(artworkID)
-        publishState(reanchorPresentationClock: false)
-    }
-
-    func refreshManagedTrackMetadata(trackID: UUID) async {
-        guard state.queue?.source != .externalFiles else {
-            return
-        }
-        guard let refreshed = await (try? resolver.resolve(trackIDs: [trackID]))?.first else {
-            return
-        }
-        resolvedTracks[trackID] = refreshed
-        guard state.currentTrack?.id == trackID else {
-            return
-        }
-        state.currentTrack = refreshed.track
-        publishState(reanchorPresentationClock: false)
     }
 
     func failCurrent(with error: Error) {

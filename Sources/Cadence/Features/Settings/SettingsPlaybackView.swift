@@ -1,6 +1,7 @@
 import SwiftUI
 
 struct SettingsPlaybackView: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var model: CadenceAppModel
 
     @AppStorage(CadencePreferences.Keys.playbackTimeDisplay)
@@ -42,12 +43,39 @@ struct SettingsPlaybackView: View {
 
     var body: some View {
         playbackBehaviorCard
+        sleepTimerCard
+        SettingsEqualizerView(isBypassed: model.isEqualizerBypassedByPlayback) {
+            model.refreshEqualizer()
+        }
         nowPlayingCard
         cadenceModeCard
     }
 
+    @ViewBuilder
+    private var sleepTimerCard: some View {
+        if let coordinator = model.playbackCoordinator {
+            SettingsCard(title: String(localized: "Sleep Timer"), symbol: "moon.zzz") {
+                Menu("Set Sleep Timer…") {
+                    ForEach([15, 30, 45, 60, 90], id: \.self) { minutes in
+                        Button("In \(minutes) minutes") { coordinator.setSleepTimer(minutes: minutes) }
+                    }
+                    Button("After This Track") { coordinator.setSleepTimerForCurrentTrack() }
+                        .disabled(coordinator.state.currentTrack == nil)
+                }
+                if let deadline = coordinator.sleepDeadline {
+                    LabeledContent("Playback Stops At") { Text(deadline, style: .time) }
+                } else if coordinator.sleepAtTrackEnd != nil {
+                    Text("Playback will stop after the current track.")
+                }
+                if coordinator.sleepDeadline != nil || coordinator.sleepAtTrackEnd != nil {
+                    Button("Cancel Sleep Timer") { coordinator.cancelSleepTimer() }
+                }
+            }
+        }
+    }
+
     private var playbackBehaviorCard: some View {
-        SettingsCard(title: "Playback behavior", symbol: "play.circle") {
+        SettingsCard(title: String(localized: "Playback behavior"), symbol: "play.circle") {
             SettingsToggleRow("Restore queue on launch", isOn: $restoresQueue)
 
             Picker("Previous button", selection: previousBehaviorBinding) {
@@ -73,6 +101,7 @@ struct SettingsPlaybackView: View {
                     Text(mode.title).tag(mode)
                 }
             }
+            .help("Album normalization uses the album’s ReplayGain tags when available.")
 
             Picker("Crossfade", selection: crossfadeDurationBinding) {
                 ForEach(CrossfadeDuration.allCases) { duration in
@@ -93,12 +122,12 @@ struct SettingsPlaybackView: View {
             Text(
                 """
                 Restored queues open paused. Crossfade works between tracks \
-                played in order. Normalization uses ReplayGain when the file \
-                provides it.
+                played in order. Normalization uses ReplayGain or measured \
+                loudness.
                 """
             )
             .font(.caption)
-            .foregroundStyle(.secondary)
+            .foregroundStyle(colorScheme == .light ? .primary : .secondary)
         }
         .onChange(of: seekIntervalRawValue) {
             model.refreshPlaybackPreferences()

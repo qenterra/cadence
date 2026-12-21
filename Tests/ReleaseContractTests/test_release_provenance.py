@@ -1574,10 +1574,16 @@ class ReleaseProvenanceScriptContractTests(unittest.TestCase):
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
             encoding="utf-8"
         )
+        verify = (ROOT / "scripts" / "verify.sh").read_text(encoding="utf-8")
 
         self.assertIn("partial", workflow.lower())
         self.assertIn("Xcode 27 gate unavailable", workflow)
         self.assertIn('CADENCE_SKIP_XCODEBUILD: "1"', workflow)
+        self.assertIn("python@3.14 rust", workflow)
+        self.assertIn("bash scripts/verify.sh", workflow)
+        self.assertIn("cargo test --locked --manifest-path Rust/Cargo.toml", verify)
+        self.assertLess(verify.index("cargo test --locked"),
+                        verify.index('if [[ "${CADENCE_SKIP_XCODEBUILD:-0}" == "1" ]]; then\n    partial_result'))
         self.assertNotIn("--release-attestation", workflow)
 
     def test_project_declares_signed_provenance_keys_with_unattested_defaults(self) -> None:
@@ -2644,7 +2650,11 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
                                     "flac",
                                     "m4a",
                                     "mp3",
+                                    "oga",
+                                    "ogg",
+                                    "opus",
                                     "wav",
+                                    "wv",
                                 ],
                             }
                         ],
@@ -2660,6 +2670,7 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
             )
             image_python.chmod(0o755)
         for command in (
+            "cargo",
             "xcodegen",
             "xcodebuild",
             "codesign",

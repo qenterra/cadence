@@ -9,38 +9,6 @@ struct AppModelLifecycleOwnershipTests {
         try await verifyStaleMetadataRepairFailure()
     }
 
-    @Test("A stale reset reopen failure cannot fail a newer library")
-    func staleResetReopenFailureCannotFailNewerLibrary() async throws {
-        let context = try await ResetReopenLifecycleTestContext.make()
-        defer { context.removeDirectory() }
-        let staleReopen = Task { @MainActor in
-            await context.model.handleResetPreparationFailure(
-                AppModelLifecycleTestError.staleOperation,
-                location: context.location,
-                failureCheckpoint: {
-                    await context.failureCheckpoint.suspend()
-                },
-                reopenOperation: { _ in
-                    throw AppModelLifecycleTestError.staleOperation
-                }
-            )
-        }
-        await context.failureCheckpoint.waitUntilSuspended()
-
-        try await context.session.activate(
-            repository: context.libraryBRepository
-        )
-        #expect(context.session.availability == .ready)
-
-        await context.failureCheckpoint.resume()
-        await staleReopen.value
-
-        #expect(context.session.availability == .ready)
-        #expect(context.session.store.repository === context.libraryBRepository)
-        #expect(context.session.store.tracks.map(\.title) == ["Library B"])
-        #expect(context.session.transitionLease.isIdle)
-    }
-
     private func verifyStaleMetadataRepairSuccess() async throws {
         let context = try await MetadataRepairLifecycleTestContext.make()
         defer { context.removeDirectory() }

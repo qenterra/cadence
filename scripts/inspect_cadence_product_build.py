@@ -30,9 +30,9 @@ def validate_plan(objects, scheme):
             "Verification scheme doesn't reference the local mirror target.")
     require(entry.get("buildForRunning") == "YES" and entry.get("buildForArchiving") == "NO",
             "Verification may build the mirror, but must not archive it.")
-    require(app["productType"] == APPLICATION and mirror["productType"] == BUNDLE
-            and not mirror["dependencies"],
-            "The verification target must remain a bundle and cannot depend on the app.")
+    require(app["productType"] == APPLICATION and mirror["productType"] == BUNDLE,
+            "The verification target must remain a bundle.")
+    require_rust_only_build_dependency(objects, app, mirror)
     require(set(app["packageProductDependencies"]) == set(mirror["packageProductDependencies"])
             or package_names(objects, app) == package_names(objects, mirror),
             "The verification target changed the product's dependencies.")
@@ -53,6 +53,25 @@ def validate_plan(objects, scheme):
         wanted = dict(expected[name])
         wanted.pop("INFOPLIST_FILE", None)
         require(override == wanted, f"The verification target changed shared {name} settings.")
+
+
+def require_rust_only_build_dependency(objects, app, mirror):
+    def direct_targets(target):
+        return [objects[key].get("target") for key in target["dependencies"]]
+
+    app_dependencies = direct_targets(app)
+    mirror_dependencies = direct_targets(mirror)
+    require(len(mirror_dependencies) == 1 and mirror_dependencies == app_dependencies,
+            "The verification target may depend only on the shared, build-only Rust target.")
+    rust = objects.get(mirror_dependencies[0], {})
+    require(rust.get("isa") == "PBXAggregateTarget" and rust.get("name") == "CadenceRustCore"
+            and not rust.get("dependencies") and "productReference" not in rust,
+            "The Rust target cannot build or register another application.")
+    scripts = [objects[key] for key in rust.get("buildPhases", [])]
+    require(len(scripts) == 1 and scripts[0].get("isa") == "PBXShellScriptBuildPhase"
+            and scripts[0].get("shellScript", "").strip() == 'bash "$SRCROOT/scripts/build_rust.sh"'
+            and scripts[0].get("outputPaths") == ["$(CADENCE_RUST_BUILD_DIR)/libcadence_core.a"],
+            "The Rust target may only build the locked Rust static archive.")
 
 
 def package_names(objects, target):

@@ -20,6 +20,12 @@ extension ProductionTrackTableRow {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
 
+                if model.libraryHealth.missingIDs.contains(track.id) {
+                    Image(systemName: "exclamationmark.triangle")
+                        .foregroundStyle(.secondary)
+                        .accessibilityLabel("Missing File")
+                        .help("Missing File")
+                }
                 if track.isExplicit {
                     Text("E")
                         .font(.system(size: 9, weight: .bold))
@@ -131,6 +137,12 @@ extension ProductionTrackTableRow {
 
     @ViewBuilder
     var actions: some View {
+        if actionTrackIDs.count == 1 {
+            CloudOfflineMenuItem(library: model.cloudOfflineLibrary, selection: .track(track.id))
+            if let missing = model.libraryHealth.snapshot.missing.first(where: { $0.id == track.id }) {
+                Button("Locate File…") { model.restoreMissingFile(missing) }
+            }
+        }
         Button("Play", systemImage: "play.fill") {
             play()
         }

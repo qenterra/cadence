@@ -120,22 +120,88 @@ struct ProductLanguageTests {
                 let entry = rawEntry as? [String: Any],
                 let localizations = entry["localizations"] as? [String: Any],
                 let russian = localizations["ru"] as? [String: Any],
-                let unit = russian["stringUnit"] as? [String: Any],
-                unit["state"] as? String == "translated",
-                let value = unit["value"] as? String,
-                !value.isEmpty
+                let values = Self.reviewedRussianValues(russian)
             else {
                 missing.append(key)
                 continue
             }
 
-            if Self.placeholders(in: key) != Self.placeholders(in: value) {
+            if values.contains(where: { Self.placeholders(in: key) != Self.placeholders(in: $0) }) {
                 placeholderMismatches.append(key)
             }
         }
 
         #expect(missing.isEmpty)
         #expect(placeholderMismatches.isEmpty)
+    }
+
+    @Test("Search and shortcut labels resolve in the bundled Russian localization")
+    func russianSearchAndShortcutLabels() throws {
+        let russianURL = try #require(Bundle.main.url(forResource: "ru", withExtension: "lproj"))
+        let russian = try #require(Bundle(url: russianURL))
+
+        let prompt = russian.localizedString(forKey: "Search Library", value: nil, table: nil)
+        #expect(prompt == "Поиск по медиатеке")
+
+        let resultTemplate = russian.localizedString(forKey: "Results for “%@”", value: nil, table: nil)
+        let query = "Autechre / Живой сет"
+        #expect(String(format: resultTemplate, query) == "Результаты для «\(query)»")
+        let countTemplate = russian.localizedString(forKey: "Showing %@+", value: nil, table: nil)
+        #expect(String(format: countTemplate, "30") == "Показано: 30+")
+
+        for key in ["Play Selected Track", "Extend Selection", "Toggle Selection", "Remove Selected Tracks"] {
+            #expect(russian.localizedString(forKey: key, value: nil, table: nil) != key)
+        }
+        #expect(ShortcutKey.z.glyph == "Z")
+        #expect(ShortcutKey.x.glyph == "X")
+    }
+
+    @Test("Playback and appearance settings copy is available in the bundled Russian localization")
+    func russianSettingsCopy() throws {
+        let russianURL = try #require(Bundle.main.url(forResource: "ru", withExtension: "lproj"))
+        let russian = try #require(Bundle(url: russianURL))
+        let help = """
+        Card size controls album and artist artwork throughout Cadence, \
+        including Home. Recently Played has its own size. Text size \
+        changes interface labels, headings, menus, and track-list text—not artwork.
+        """
+        #expect(russian.localizedString(forKey: "Playback behavior", value: nil, table: nil)
+            == "Управление воспроизведением")
+        #expect(russian.localizedString(forKey: help, value: nil, table: nil)
+            .hasPrefix("Размер карточек меняет обложки альбомов"))
+    }
+
+    @Test("The app bundle localizes the player and Playback menu transport states")
+    func russianTransportLabels() throws {
+        let url = try #require(Bundle.main.url(forResource: "ru", withExtension: "lproj"))
+        let russian = try #require(Bundle(url: url))
+        let commands = [
+            "Repeat": "Повтор", "Repeat Off": "Повтор выключен", "Repeat All": "Повторять всё",
+            "Repeat One": "Повторять трек", "Play": "Воспроизвести", "Pause": "Пауза",
+        ]
+        for (key, value) in commands {
+            #expect(russian.localizedString(forKey: key, value: nil, table: nil) == value)
+        }
+    }
+
+    private static func reviewedRussianValues(_ entry: [String: Any]) -> [String]? {
+        if let variants = entry["variations"] as? [String: Any],
+           let plural = variants["plural"] as? [String: [String: Any]] {
+            let forms = ["one", "few", "many", "other"]
+            guard Set(plural.keys) == Set(forms) else { return nil }
+            let values = forms.compactMap { plural[$0].flatMap(reviewedString) }
+            return values.count == forms.count ? values : nil
+        }
+        return reviewedString(entry).map { [$0] }
+    }
+
+    private static func reviewedString(_ entry: [String: Any]) -> String? {
+        guard let unit = entry["stringUnit"] as? [String: Any],
+              unit["state"] as? String == "translated",
+              let value = unit["value"] as? String, !value.isEmpty else {
+            return nil
+        }
+        return value
     }
 
     private static func placeholders(in value: String) -> [String] {

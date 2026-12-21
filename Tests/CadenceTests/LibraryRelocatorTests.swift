@@ -23,6 +23,7 @@ struct LibraryRelocatorTests {
         )
 
         let relocator = LibraryRelocator(
+            fileManager: FixtureTrashFileManager(root: root),
             validate: { _ in try LibraryContainerFactory.inMemory() }
         )
         let prepared = try await relocator.prepare(
@@ -70,7 +71,7 @@ struct LibraryRelocatorTests {
         try Data("keep".utf8).write(to: marker)
 
         await #expect(throws: LibraryRelocationError.destinationConflict(destination.packageURL)) {
-            try await LibraryRelocator().prepare(
+            try await LibraryRelocator(fileManager: FixtureTrashFileManager(root: root)).prepare(
                 source: source,
                 destinationParent: destinationParent
             )
@@ -83,6 +84,7 @@ struct LibraryRelocatorTests {
         let fixture = try relocationFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
         let relocator = LibraryRelocator(
+            fileManager: FixtureTrashFileManager(root: fixture.root),
             validate: { _ in try LibraryContainerFactory.inMemory() },
             manifestStore: failingManifestStore(
                 phase: .switched,
@@ -102,6 +104,9 @@ struct LibraryRelocatorTests {
             )
         )
         #expect(!FileManager.default.fileExists(atPath: fixture.source.packageURL.path))
+        let items = try FixtureTrashFileManager(root: fixture.root).recycledItems()
+        let archived = try #require(items.first)
+        #expect(try Data(contentsOf: archived.appending(path: "Media/track.flac")) == Data("audio".utf8))
     }
 
     @Test("A failed destination cleanup manifest write preserves the source")
@@ -109,6 +114,7 @@ struct LibraryRelocatorTests {
         let fixture = try relocationFixture()
         defer { try? FileManager.default.removeItem(at: fixture.root) }
         let relocator = LibraryRelocator(
+            fileManager: FixtureTrashFileManager(root: fixture.root),
             validate: { _ in try LibraryContainerFactory.inMemory() },
             manifestStore: failingManifestStore(
                 phase: .sourceCleanup,
@@ -153,7 +159,7 @@ struct LibraryRelocatorTests {
         try Data("not json".utf8).write(to: manifestURL)
 
         await #expect(throws: LibraryRelocationRecoveryError.self) {
-            try await LibraryRelocationRecovery().recover(
+            try await LibraryRelocationRecovery(fileManager: FixtureTrashFileManager(root: root)).recover(
                 activeLocation: location
             )
         }
@@ -216,7 +222,9 @@ struct LibraryRelocatorTests {
             try JSONEncoder().encode(manifest).write(to: url, options: .atomic)
         }
     }
+}
 
+extension LibraryRelocatorTests {
     @Test("Recovery ignores an inaccessible parent when no library exists")
     func emptyLibraryRecoveryDoesNotInspectParent() async throws {
         let root = try temporaryDirectory()
@@ -225,7 +233,7 @@ struct LibraryRelocatorTests {
         try Data("not a directory".utf8).write(to: blockedParent)
         let location = ManagedLibraryLocation(musicDirectory: blockedParent)
 
-        try await LibraryRelocationRecovery().recover(
+        try await LibraryRelocationRecovery(fileManager: FixtureTrashFileManager(root: root)).recover(
             activeLocation: location
         )
     }
@@ -267,7 +275,7 @@ struct LibraryRelocatorTests {
         )
         try JSONEncoder().encode(manifest).write(to: manifestURL)
 
-        try await LibraryRelocationRecovery().recover(
+        try await LibraryRelocationRecovery(fileManager: FixtureTrashFileManager(root: root)).recover(
             activeLocation: location
         )
 

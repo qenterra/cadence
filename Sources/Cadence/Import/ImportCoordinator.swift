@@ -120,6 +120,7 @@ final class ImportCoordinator {
         if case .importing = state {
             scanTask?.cancel()
             scanTask = nil
+            activeScanID = nil
             state = .review(
                 reviewedCandidates,
                 unsupportedFiles: unsupportedFiles
@@ -136,14 +137,14 @@ final class ImportCoordinator {
     func beginImport(
         includedIDs: Set<UUID>
     ) {
-        guard
-            case .review = state,
-            let importer,
-            !includedIDs.isEmpty
-        else {
-            return
+        switch state {
+        case .review, .importFailed: break
+        default: return
         }
+        guard let importer, !includedIDs.isEmpty else { return }
         let candidates = reviewedCandidates
+        let importID = UUID()
+        activeScanID = importID
         let sourceDisplayName = sourceDisplayName
         state = .importing(
             ManagedImportProgress(
@@ -163,16 +164,19 @@ final class ImportCoordinator {
                     includedIDs: includedIDs,
                     sourceDisplayName: sourceDisplayName
                 ) { progress in
-                    await coordinator.reportImport(progress)
+                    await coordinator.reportImport(progress, importID: importID)
                 }
+                guard coordinator.activeScanID == importID else { return }
                 coordinator.releaseSourceAccess()
                 coordinator.state = .complete(completion)
             } catch is CancellationError {
+                guard coordinator.activeScanID == importID else { return }
                 coordinator.state = .review(
                     candidates,
                     unsupportedFiles: coordinator.unsupportedFiles
                 )
             } catch {
+                guard coordinator.activeScanID == importID else { return }
                 coordinator.state = .importFailed(
                     error.localizedDescription
                 )
@@ -195,9 +199,12 @@ final class ImportCoordinator {
     }
 
     private func reportImport(
-        _ progress: ManagedImportProgress
+        _ progress: ManagedImportProgress,
+        importID: UUID
     ) {
-        guard importProgressPolicy.shouldPublish(progress) else {
+        guard activeScanID == importID, scanTask?.isCancelled == false,
+              importProgressPolicy.shouldPublish(progress)
+        else {
             return
         }
         state = .importing(progress)

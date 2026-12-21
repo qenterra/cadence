@@ -75,8 +75,8 @@ struct ProductionArtistsView: View {
 
     private var header: some View {
         CadencePageHeader(
-            "Artists",
-            subtitle: "\(store.artists.count) artists"
+            NavigationDestination.artists.title,
+            subtitle: CatalogCountCaption.artists(store.artists.count)
         ) {
             CatalogSortMenu(
                 label: "Sort Artists",
@@ -164,7 +164,7 @@ struct ProductionArtistTile: View {
                 id: artist.id,
                 title: artist.name,
                 subtitle: "",
-                metadata: "\(artist.albumCount) albums · \(artist.trackCount) tracks",
+                metadata: CatalogCountCaption.artistMetadata(albums: artist.albumCount, tracks: artist.trackCount),
                 isSelected: model.catalogActivationSelection.contains(
                     CatalogActivationTarget(kind: .artist, id: artist.id)
                 )

@@ -84,7 +84,7 @@ extension LibraryStore {
         }
     }
 
-    func replaceTracks(query: LibraryTrackQuery) async {
+    func replaceTracks(query: LibraryTrackQuery, preservingRows: Bool = false) async {
         let context = captureLibraryContext()
         trackRequestGeneration += 1
         let generation = trackRequestGeneration
@@ -99,7 +99,12 @@ extension LibraryStore {
             return
         }
 
-        availability = .loading
+        let previousCursor = trackCursor
+        if preservingRows {
+            trackCursor = nil
+        } else {
+            availability = .loading
+        }
         do {
             let page = try await trackPageLoader(query, nil)
             guard
@@ -122,6 +127,9 @@ extension LibraryStore {
                 return
             }
             availability = .ready
+            if preservingRows {
+                trackCursor = previousCursor
+            }
             recordOperationFailure(.trackPage, error: error)
         }
     }

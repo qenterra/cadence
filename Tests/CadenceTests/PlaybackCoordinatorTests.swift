@@ -5,9 +5,21 @@
 import Foundation
 @testable import QenTerraAudioAnalysis
 import Testing
+import XCTest
 
 @MainActor
 struct PlaybackCoordinatorTests {
+    @Test("An early bass window samples relative to the seek position")
+    func bassPreviewUsesAbsolutePlaybackTime() {
+        let envelope = PlaybackBassEnvelope(samplesPerSecond: 2, levels: [0, 0.3, 0.8])
+        let preview = PlaybackBassPreview(startTime: 74, envelope: envelope)
+        #expect(!preview.covers(73.9))
+        #expect(preview.covers(74.5))
+        #expect(preview.level(at: 74.5) == 0.3)
+        #expect(preview.level(at: 75) == 0.8)
+        #expect(!preview.covers(75.1))
+    }
+
     @Test("Artwork metadata refreshes without resolving or restarting audio")
     func artworkMetadataRefreshDoesNotRestartAudio() async {
         let first = playbackTestTrack(
@@ -188,35 +200,75 @@ struct PlaybackCoordinatorTests {
         #expect(coordinator.progress == 0.25)
     }
 
-    @Test("Repeat one reloads the current track at completion")
-    func repeatOne() async {
-        let tracks = [
-            playbackTestTrack(id: UUID(), title: "One"),
-            playbackTestTrack(id: UUID(), title: "Two"),
-        ]
+    @Test("Repeat One reloads the current track even if a prepared successor crosses the boundary",
+          arguments: [RepeatBoundaryCase.naturalEnd, .racingHandoff, .alreadyHandedOff])
+    func repeatOne(_ boundary: RepeatBoundaryCase) async throws {
+        let first = playbackTestTrack(id: UUID(), title: "One")
+        let second = playbackTestTrack(id: UUID(), title: "Two")
         let pcm = PlaybackTestBackend(kind: .pcm)
+        let media = PlaybackTestSystemMediaSession()
         let coordinator = makePlaybackCoordinator(
-            resolver: PlaybackTestResolver(tracks: tracks),
-            backends: [pcm]
+            resolver: PlaybackTestResolver(tracks: [first, second]),
+            backends: [pcm],
+            systemMediaSession: media
         )
-        await coordinator.startQueue(
-            source: .adHoc,
-            trackIDs: tracks.map(\.track.id)
-        )
-        coordinator.repeatMode = .one
+        try #require(await coordinator.startQueue(source: .adHoc, trackIDs: [first.track.id, second.track.id]))
+        #expect(pcm.loadRequests.first?.next?.track.id == second.track.id)
+        if boundary == .alreadyHandedOff {
+            pcm.emit(.finished(trackID: first.track.id, successorStarted: second.track.id))
+            #expect(coordinator.state.currentTrack?.id == second.track.id)
+        }
+        let currentID = boundary == .alreadyHandedOff ? second.track.id : first.track.id
+        coordinator.setRepeatMode(.one)
 
-        pcm.emit(
-            .finished(
-                trackID: tracks[0].track.id,
-                successorStarted: nil
-            )
-        )
-        await Task.yield()
-        await Task.yield()
+        let replayed = XCTestExpectation(description: "The replay has loaded and committed")
+        media.onUpdate = { state in
+            if pcm.loadRequests.count >= 2, state.isPlaying {
+                replayed.fulfill()
+            }
+        }
+        pcm.emit(.finished(trackID: currentID, successorStarted: boundary == .racingHandoff ? second.track.id : nil))
+        let result = await XCTWaiter.fulfillment(of: [replayed], timeout: 3)
+        media.onUpdate = nil
 
-        #expect(coordinator.state.currentTrack?.id == tracks[0].track.id)
+        try #require(result == .completed)
         #expect(pcm.loadRequests.count == 2)
+        #expect(pcm.loadRequests.last?.current.track.id == currentID)
         #expect(pcm.loadRequests.last?.startTime == 0)
+        #expect(pcm.loadRequests.last?.next == nil)
+        #expect(coordinator.state.currentTrack?.id == currentID)
+        #expect(coordinator.state.queue?.currentTrackID == currentID)
+        #expect(coordinator.state.transport == .playing)
+    }
+
+    @Test("Changing Repeat One withdraws or restores the prepared successor without restarting playback")
+    func changingRepeatOneRefreshesPreparation() async throws {
+        let first = playbackTestTrack(id: UUID(), title: "Current")
+        let second = playbackTestTrack(id: UUID(), title: "Next")
+        let pcm = PlaybackTestBackend(kind: .pcm)
+        let media = PlaybackTestSystemMediaSession()
+        let coordinator = makePlaybackCoordinator(resolver: PlaybackTestResolver(tracks: [first, second]),
+                                                  backends: [pcm], systemMediaSession: media)
+        try #require(await coordinator.startQueue(source: .adHoc, trackIDs: [first.track.id, second.track.id]))
+        #expect(pcm.loadRequests.first?.next?.track.id == second.track.id)
+        for mode in [RepeatMode.one, .off] {
+            let count = pcm.preparedTracks.count
+            let prepared = XCTestExpectation(description: "The changed preparation has been published")
+            media.onUpdate = { _ in
+                if pcm.preparedTracks.count > count {
+                    prepared.fulfill()
+                }
+            }
+            coordinator.setRepeatMode(mode)
+            let result = await XCTWaiter.fulfillment(of: [prepared], timeout: 3)
+            media.onUpdate = nil
+            try #require(result == .completed)
+            #expect(pcm.preparedTracks.count == count + 1)
+            #expect((pcm.preparedTracks.last ?? nil)?.track.id == (mode == .one ? nil : second.track.id))
+        }
+        #expect(pcm.loadRequests.count == 1)
+        #expect(coordinator.state.currentTrack?.id == first.track.id)
+        #expect(coordinator.state.transport == .playing)
     }
 
     @Test("Unavailable tracks wait for an explicit Retry or Skip")
@@ -341,7 +393,9 @@ struct PlaybackCoordinatorTests {
             ) == true
         )
     }
+}
 
+extension PlaybackCoordinatorTests {
     @Test("A silent PCM start is rescheduled once before Playing")
     func silentPCMStartRetriesOnce() async {
         let track = playbackTestTrack(id: UUID(), title: "Retry")
@@ -1012,6 +1066,10 @@ extension PlaybackCoordinatorTests {
             await Task.yield()
         }
     }
+}
+
+enum RepeatBoundaryCase: Sendable {
+    case naturalEnd, racingHandoff, alreadyHandedOff
 }
 
 enum NilCompletionQueueScenario: CaseIterable, Sendable {

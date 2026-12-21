@@ -10,16 +10,22 @@ struct TagSuggestionEngine {
     func suggestions(
         for targets: [TagAssignmentTarget]
     ) -> [TagSuggestion] {
-        let candidates = targets.flatMap(candidates(for:))
+        guard !targets.isEmpty else { return [] }
+        let index = TagEvidenceIndex(
+            tracks: tracks,
+            tagIDs: Set(tags.map(\.id)),
+            assignments: assignments,
+            exclusions: exclusions
+        )
+        let candidates = targets.flatMap { self.candidates(for: $0, index: index) }
         let groupedCandidates = Dictionary(grouping: candidates, by: \.tag.id)
 
         return groupedCandidates.compactMap { _, candidates in
             guard let bestCandidate = candidates.min(by: candidateComesBefore) else {
                 return nil
             }
-            let eligibleTargets = targets.filter { target in
-                candidates.contains { $0.target == target }
-            }
+            let supportedTargets = Set(candidates.map(\.target))
+            let eligibleTargets = targets.filter(supportedTargets.contains)
             return TagSuggestion(
                 tag: bestCandidate.tag,
                 evidence: bestCandidate.evidence,
@@ -35,193 +41,24 @@ struct TagSuggestionEngine {
 
 private extension TagSuggestionEngine {
     private func candidates(
-        for target: TagAssignmentTarget
+        for target: TagAssignmentTarget,
+        index: TagEvidenceIndex
     ) -> [TagSuggestionCandidate] {
         let ineligibleTagIDs = ineligibleTagIDs(for: target)
+        let evidence = index.evidence(for: target)
         return tags.compactMap { tag in
-            guard !ineligibleTagIDs.contains(tag.id) else {
+            guard !ineligibleTagIDs.contains(tag.id),
+                  let best = evidence[tag.id]?.min(by: evidenceComesBefore) else {
                 return nil
             }
-
-            switch target {
-            case let .track(trackID):
-                return trackCandidate(tag: tag, trackID: trackID)
-            case let .album(albumID):
-                return albumCandidate(tag: tag, albumID: albumID)
-            }
-        }
-    }
-
-    private func trackCandidate(
-        tag: TagPreview,
-        trackID: TrackPreview.ID
-    ) -> TagSuggestionCandidate? {
-        guard let track = tracks.first(where: { $0.id == trackID }) else {
-            return nil
-        }
-
-        let evidence = [
-            trackAlbumEvidence(tag: tag, track: track),
-            trackArtistEvidence(tag: tag, track: track),
-            trackCooccurrenceEvidence(tag: tag, track: track),
-        ]
-        .compactMap(\.self)
-        .min(by: evidenceComesBefore)
-
-        guard let evidence else {
-            return nil
-        }
-        return TagSuggestionCandidate(
-            tag: tag,
-            target: .track(trackID),
-            evidence: evidence.kind,
-            supportCount: evidence.supportCount,
-            reason: evidence.reason
-        )
-    }
-}
-
-private extension TagSuggestionEngine {
-    private func albumCandidate(
-        tag: TagPreview,
-        albumID: AlbumPreview.ID
-    ) -> TagSuggestionCandidate? {
-        guard let firstTrack = tracks.first(where: { $0.albumID == albumID }) else {
-            return nil
-        }
-
-        let evidence = [
-            albumTrackEvidence(tag: tag, albumID: albumID),
-            albumArtistEvidence(tag: tag, albumID: albumID, artist: firstTrack.artist),
-        ]
-        .compactMap(\.self)
-        .min(by: evidenceComesBefore)
-
-        guard let evidence else {
-            return nil
-        }
-        return TagSuggestionCandidate(
-            tag: tag,
-            target: .album(albumID),
-            evidence: evidence.kind,
-            supportCount: evidence.supportCount,
-            reason: evidence.reason
-        )
-    }
-
-    private func trackAlbumEvidence(
-        tag: TagPreview,
-        track: TrackPreview
-    ) -> SuggestionEvidence? {
-        let peers = tracks.filter {
-            $0.albumID == track.albumID && $0.id != track.id
-        }
-        let supportCount = peers.filter {
-            hasDirectAssignment(tagID: tag.id, target: .track($0.id))
-        }.count
-
-        guard supportCount >= 2, supportCount * 2 >= peers.count else {
-            return nil
-        }
-        return SuggestionEvidence(
-            kind: .album,
-            supportCount: supportCount,
-            reason: "Used by \(supportCount) other tracks on this album"
-        )
-    }
-
-    private func trackArtistEvidence(
-        tag: TagPreview,
-        track: TrackPreview
-    ) -> SuggestionEvidence? {
-        let supportingTracks = tracks.filter {
-            $0.artistID == track.artistID
-                && $0.albumID != track.albumID
-                && effectiveTagIDs(for: $0).contains(tag.id)
-        }
-        let albumCount = Set(supportingTracks.map(\.albumID)).count
-        guard supportingTracks.count >= 3, albumCount >= 2 else {
-            return nil
-        }
-
-        return SuggestionEvidence(
-            kind: .artist,
-            supportCount: supportingTracks.count,
-            reason: "Used across \(albumCount) other albums by this artist"
-        )
-    }
-
-    private func trackCooccurrenceEvidence(
-        tag: TagPreview,
-        track: TrackPreview
-    ) -> SuggestionEvidence? {
-        effectiveTagIDs(for: track).compactMap { seedTagID in
-            let carriers = tracks.filter {
-                $0.id != track.id && effectiveTagIDs(for: $0).contains(seedTagID)
-            }
-            let supportCount = carriers.filter {
-                effectiveTagIDs(for: $0).contains(tag.id)
-            }.count
-            guard
-                supportCount >= 3,
-                supportCount * 5 >= carriers.count * 3
-            else {
-                return nil
-            }
-            return SuggestionEvidence(
-                kind: .cooccurrence,
-                supportCount: supportCount,
-                reason: "Often paired with \(seedTagID)"
+            return TagSuggestionCandidate(
+                tag: tag,
+                target: target,
+                evidence: best.kind,
+                supportCount: best.supportCount,
+                reason: best.reason
             )
         }
-        .min(by: evidenceComesBefore)
-    }
-}
-
-private extension TagSuggestionEngine {
-    private func albumTrackEvidence(
-        tag: TagPreview,
-        albumID: AlbumPreview.ID
-    ) -> SuggestionEvidence? {
-        let albumTracks = tracks.filter { $0.albumID == albumID }
-        let supportCount = albumTracks.filter {
-            hasDirectAssignment(tagID: tag.id, target: .track($0.id))
-        }.count
-
-        guard
-            supportCount >= 2,
-            supportCount * 5 >= albumTracks.count * 3
-        else {
-            return nil
-        }
-        return SuggestionEvidence(
-            kind: .album,
-            supportCount: supportCount,
-            reason: "Used by \(supportCount) tracks on this album"
-        )
-    }
-
-    private func albumArtistEvidence(
-        tag: TagPreview,
-        albumID: AlbumPreview.ID,
-        artist: String
-    ) -> SuggestionEvidence? {
-        let otherAlbumIDs = Set(
-            tracks
-                .filter { $0.artist == artist && $0.albumID != albumID }
-                .map(\.albumID)
-        )
-        let supportCount = otherAlbumIDs.filter {
-            hasDirectAssignment(tagID: tag.id, target: .album($0))
-        }.count
-        guard supportCount >= 2 else {
-            return nil
-        }
-        return SuggestionEvidence(
-            kind: .artist,
-            supportCount: supportCount,
-            reason: "Used across \(supportCount) other albums by this artist"
-        )
     }
 
     private func ineligibleTagIDs(
@@ -284,15 +121,6 @@ private extension TagSuggestionEngine {
         )
     }
 
-    private func hasDirectAssignment(
-        tagID: TagPreview.ID,
-        target: TagAssignmentTarget
-    ) -> Bool {
-        assignments.contains(
-            TagAssignmentPreview(tagID: tagID, target: target)
-        )
-    }
-
     private func candidateComesBefore(
         _ lhs: TagSuggestionCandidate,
         _ rhs: TagSuggestionCandidate
@@ -342,4 +170,130 @@ private struct SuggestionEvidence {
     let kind: TagSuggestionEvidence
     let supportCount: Int
     let reason: String
+}
+
+private struct TagEvidenceIndex {
+    let tracks: [CadenceTagTrack]
+    let indexesByTrack: [TrackPreview.ID: Int]
+    let indexesByAlbum: [AlbumPreview.ID: Int]
+    let albums: [CadenceTagAlbum]
+    let packedTagIDs: [Int]
+    let orderedIDs: [TagPreview.ID]
+
+    init(
+        tracks: [TrackPreview],
+        tagIDs: Set<TagPreview.ID>,
+        assignments: Set<TagAssignmentPreview>,
+        exclusions: Set<TagExclusionPreview>
+    ) {
+        orderedIDs = Self.orderedTagIDs(tagIDs.union(assignments.map(\.tagID)))
+        let codes = Dictionary(uniqueKeysWithValues: orderedIDs.enumerated().map { ($0.element, $0.offset) })
+        let byTarget = Dictionary(grouping: assignments, by: \.target).mapValues { Set($0.map(\.tagID)) }
+        let excluded = Dictionary(grouping: exclusions, by: \.trackID).mapValues { Set($0.map(\.tagID)) }
+        var albumIndexes: [AlbumPreview.ID: Int] = [:]
+        var albumArtists: [ArtistPreview.ID] = []
+        var albumIDs: [AlbumPreview.ID] = []
+        var artists: [ArtistPreview.ID: Int] = [:]
+        var trackIndexes: [TrackPreview.ID: Int] = [:]
+        var packed: [Int] = []
+        self.tracks = tracks.enumerated().map { index, track in
+            if trackIndexes[track.id] == nil {
+                trackIndexes[track.id] = index
+            }
+            let album = albumIndexes[track.albumID] ?? albumIndexes.count
+            if albumIndexes[track.albumID] == nil {
+                albumIndexes[track.albumID] = album
+                albumArtists.append(track.artistID)
+                albumIDs.append(track.albumID)
+            }
+            let artist = artists[track.artistID] ?? artists.count
+            artists[track.artistID] = artist
+            let direct = byTarget[.track(track.id)] ?? []
+            let effective = direct.union((byTarget[.album(track.albumID)] ?? []).subtracting(excluded[track.id] ?? []))
+            let directStart = packed.count
+            packed.append(contentsOf: direct.compactMap { codes[$0] })
+            let directCount = packed.count - directStart
+            let effectiveStart = packed.count
+            packed.append(contentsOf: effective.compactMap { codes[$0] }.sorted())
+            return CadenceTagTrack(
+                album: album,
+                artist: artist,
+                direct_start: directStart,
+                direct_count: directCount,
+                effective_start: effectiveStart,
+                effective_count: packed.count - effectiveStart
+            )
+        }
+        albums = zip(albumIDs, albumArtists).map { albumID, artistID in
+            let start = packed.count
+            packed.append(contentsOf: (byTarget[.album(albumID)] ?? []).compactMap { codes[$0] })
+            return CadenceTagAlbum(
+                artist: artists[artistID] ?? 0,
+                direct_start: start,
+                direct_count: packed.count - start
+            )
+        }
+        indexesByTrack = trackIndexes
+        indexesByAlbum = albumIndexes
+        packedTagIDs = packed
+    }
+
+    private static func orderedTagIDs(_ ids: Set<TagPreview.ID>) -> [TagPreview.ID] {
+        ids.sorted {
+            let result = "Often paired with \($0)".localizedStandardCompare("Often paired with \($1)")
+            return result == .orderedSame ? $0 < $1 : result == .orderedAscending
+        }
+    }
+
+    func evidence(for target: TagAssignmentTarget) -> [TagPreview.ID: [SuggestionEvidence]] {
+        guard !packedTagIDs.isEmpty else { return [:] }
+        let isTrack: Bool
+        var evidence = [CadenceTagEvidence](repeating: CadenceTagEvidence(), count: orderedIDs.count)
+        switch target {
+        case let .track(id):
+            guard let index = indexesByTrack[id] else { return [:] }
+            isTrack = true
+            cadence_track_tag_evidence(
+                tracks, tracks.count, index,
+                packedTagIDs, packedTagIDs.count,
+                &evidence, orderedIDs.count
+            )
+        case let .album(id):
+            guard let index = indexesByAlbum[id] else { return [:] }
+            isTrack = false
+            cadence_album_tag_evidence(
+                tracks, tracks.count, albums, albums.count, index,
+                packedTagIDs, packedTagIDs.count,
+                &evidence, orderedIDs.count
+            )
+        }
+        var result: [TagPreview.ID: [SuggestionEvidence]] = [:]
+        for (tagID, support) in zip(orderedIDs, evidence) {
+            if support.album_tracks > 0 {
+                result[tagID, default: []].append(SuggestionEvidence(
+                    kind: .album,
+                    supportCount: support.album_tracks,
+                    reason: isTrack
+                        ? "Used by \(support.album_tracks) other tracks on this album"
+                        : "Used by \(support.album_tracks) tracks on this album"
+                ))
+            }
+            let artistSupport = isTrack ? support.artist_tracks : support.artist_albums
+            if artistSupport > 0 {
+                result[tagID, default: []].append(SuggestionEvidence(
+                    kind: .artist,
+                    supportCount: artistSupport,
+                    reason: "Used across \(support.artist_albums) other albums by this artist"
+                ))
+            }
+            if support.paired_tracks > 0 {
+                result[tagID, default: []].append(SuggestionEvidence(
+                    kind: .cooccurrence,
+                    supportCount: support.paired_tracks,
+                    reason: "Often paired with \(orderedIDs[support.seed])"
+                ))
+            }
+        }
+        return result
+    }
 }

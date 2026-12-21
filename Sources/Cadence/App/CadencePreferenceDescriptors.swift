@@ -70,6 +70,10 @@ extension CadencePreferences {
             default: VolumeAdjustmentStep.percent5.rawValue,
             allowed: Set(VolumeAdjustmentStep.allCases.map(\.rawValue))
         ),
+        .string(Keys.equalizerMode, default: "", portable: false),
+        .string(Keys.manualEqualizer, default: "", portable: false),
+        .string(Keys.headphoneEQPreset, default: HeadphoneEQPreset.offID, portable: false),
+        .double(Keys.headphoneEQHeadroom, default: 0, range: 0 ... 12, portable: false),
         .integer(
             Keys.crossfadeDuration,
             default: CrossfadeDuration.off.rawValue,

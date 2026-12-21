@@ -32,14 +32,14 @@ enum ShortcutKey: String, Identifiable, Equatable, Sendable {
         switch self {
         case .command: "⌘"
         case .shift: "⇧"
-        case .space: "Space"
+        case .space: String(localized: "Space")
         case .leftArrow: "←"
         case .rightArrow: "→"
         case .upArrow: "↑"
         case .downArrow: "↓"
         case .return: "↩"
         case .delete: "⌫"
-        case .click: "Click"
+        case .click: String(localized: "Click")
         case .z: "Z"
         case .x: "X"
         }
@@ -64,7 +64,7 @@ enum ShortcutCatalog {
     static let entries = [
         ShortcutReference(
             id: "play-pause",
-            title: "Play or Pause",
+            title: String(localized: "Play or Pause"),
             keys: [.space]
         ),
         ShortcutReference(
@@ -74,42 +74,42 @@ enum ShortcutCatalog {
         ),
         ShortcutReference(
             id: "previous",
-            title: "Previous Track",
+            title: String(localized: "Previous Track"),
             keys: [.command, .leftArrow]
         ),
         ShortcutReference(
             id: "next",
-            title: "Next Track",
+            title: String(localized: "Next Track"),
             keys: [.command, .rightArrow]
         ),
         ShortcutReference(
             id: "volume-up",
-            title: "Volume Up",
+            title: String(localized: "Volume Up"),
             keys: [.command, .upArrow]
         ),
         ShortcutReference(
             id: "volume-down",
-            title: "Volume Down",
+            title: String(localized: "Volume Down"),
             keys: [.command, .downArrow]
         ),
         ShortcutReference(
             id: "play-selection",
-            title: "Play Selected Track",
+            title: String(localized: "Play Selected Track"),
             keys: [.return]
         ),
         ShortcutReference(
             id: "range-selection",
-            title: "Extend Selection",
+            title: String(localized: "Extend Selection"),
             keys: [.shift, .click]
         ),
         ShortcutReference(
             id: "toggle-selection",
-            title: "Toggle Selection",
+            title: String(localized: "Toggle Selection"),
             keys: [.command, .click]
         ),
         ShortcutReference(
             id: "remove-selection",
-            title: "Remove Selected Tracks",
+            title: String(localized: "Remove Selected Tracks"),
             keys: [.delete]
         ),
     ]

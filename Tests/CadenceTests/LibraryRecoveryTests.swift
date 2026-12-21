@@ -29,7 +29,7 @@ struct LibraryRecoveryTests {
         defer { try? FileManager.default.removeItem(at: originalCatalog.rootURL) }
         _ = try LibraryContainerFactory.persistentLocal(package: package)
 
-        let resetter = ManagedLibraryResetter()
+        let resetter = ManagedLibraryResetter(fileManager: FixtureTrashFileManager(root: musicDirectory))
         let prepared = try await resetter.prepare(location: location)
         let replacementCatalog = try LocalLibraryCatalogLocation.currentUser(
             identity: prepared.identity
@@ -64,7 +64,7 @@ struct LibraryRecoveryTests {
         let markerURL = package.mediaDirectoryURL.appending(path: "original.marker")
         try Data("original".utf8).write(to: markerURL)
 
-        let resetter = ManagedLibraryResetter()
+        let resetter = ManagedLibraryResetter(fileManager: FixtureTrashFileManager(root: musicDirectory))
         let prepared = try await resetter.prepare(location: location)
 
         #expect(prepared.identity != originalIdentity)

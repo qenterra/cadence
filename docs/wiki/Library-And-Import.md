@@ -1,7 +1,7 @@
 # Library and Import
 
-Cadence stores managed media in a local folder and keeps the associated
-SwiftData catalog in sandboxed Application Support on this Mac. Its lyrics
+Cadence stores managed media in the selected library folder and keeps its
+live catalog in sandboxed Application Support on this Mac. Its lyrics
 search index is derived from the catalog. The managed folder's stable library
 identity connects these separate stores.
 
@@ -21,10 +21,10 @@ temporary queue; choose **Add to Library…** to import it.
 ## Managed files
 
 The default managed location is `~/Music/Cadence`; you can select another
-supported local folder or connected drive. Its media, lyrics, artwork,
+supported local folder, connected drive, or iCloud Drive. Its media, lyrics, artwork,
 metadata, staging, and Trash directories use stable identifiers rather than
-track titles as stored filenames. The catalog remains in Application Support,
-not inside that folder.
+track titles as stored filenames. The live catalog remains in Application Support; iCloud Drive libraries
+share a separate catalog snapshot.
 
 A confirmed import stages files, verifies content hashes, records a versioned
 manifest, and commits catalog changes. Recovery handles interrupted imports.
@@ -32,8 +32,11 @@ Managed paths must remain inside the selected library folder.
 
 ## Duplicates and sidecars
 
-Exact content-hash duplicates are excluded automatically. Possible duplicates
-based on metadata remain in Review for your decision. Cadence proposes an LRC
+Exact content-hash duplicates are excluded automatically. Metadata matches and
+acoustic fingerprint matches remain in Review for your decision. Fingerprints
+help find the same recording across encodings and are computed in the background
+for existing managed tracks. Subsequent scans reuse the metadata and fingerprints
+of unchanged files. Cadence proposes an LRC
 link when the audio and sidecar share a normalized basename in the same folder;
 ambiguous matches require review. Linked sidecars are copied with their track.
 

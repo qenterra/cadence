@@ -110,6 +110,33 @@ struct RhythmArtworkPaletteTests {
         #expect(store.palette == .cadenceFallback)
     }
 
+    @MainActor
+    @Test("Wash textures evict old palettes and regenerate without changing pixels")
+    func washTexturesBoundOlderColors() throws {
+        let cache = RhythmPulseWashTextureCache()
+        let oldColor = RhythmPulseColor(red: 0.9, green: 0.1, blue: 0.01)
+        let oldImage = try #require(cache.image(color: oldColor, reduceTransparency: false))
+
+        let colors = (0 ..< 32).map {
+            RhythmPulseColor(red: Double($0) / 32, green: 0.7, blue: 0.5)
+        }
+        for color in colors {
+            _ = try #require(cache.image(color: color, reduceTransparency: false))
+        }
+        let current = try #require(colors.last)
+        let currentImage = try #require(cache.image(color: current, reduceTransparency: false))
+        let reducedImage = try #require(cache.image(color: current, reduceTransparency: true))
+        #expect(cache.image(color: current, reduceTransparency: false) === currentImage)
+        #expect(cache.image(color: current, reduceTransparency: true) === reducedImage)
+        #expect(currentImage !== reducedImage)
+
+        let regenerated = try #require(cache.image(color: oldColor, reduceTransparency: false))
+        #expect(regenerated !== oldImage)
+        let previousPixels = try #require(oldImage.dataProvider?.data)
+        let regeneratedPixels = try #require(regenerated.dataProvider?.data)
+        #expect(CFEqual(previousPixels, regeneratedPixels))
+    }
+
     private func makePNG(colors: [NSColor]) throws -> Data {
         let width = colors.count * 12
         let height = 12

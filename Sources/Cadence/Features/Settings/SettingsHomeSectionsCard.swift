@@ -1,7 +1,9 @@
 import QenTerraComponents
+import QenTerraDesignTokens
 import SwiftUI
 
 struct SettingsHomeSectionsCard: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var orderRawValue: String
     @Binding var hiddenRawValue: String
 
@@ -36,7 +38,7 @@ struct SettingsHomeSectionsCard: View {
             HStack {
                 Spacer()
                 Button("Restore Defaults", systemImage: "arrow.counterclockwise") {
-                    withAnimation(.smooth(duration: CadenceTheme.motionDismiss)) {
+                    withAnimation(reduceMotion ? nil : .smooth(duration: CadenceTheme.motionDismiss)) {
                         orderRawValue = HomeSectionConfiguration.defaultOrderRawValue
                         hiddenRawValue = ""
                     }
@@ -55,16 +57,13 @@ struct SettingsHomeSectionsCard: View {
         _ section: HomeContentSection
     ) -> some View {
         HStack(spacing: CadenceLayout.controlGap) {
-            Toggle(isOn: visibilityBinding(for: section)) {
-                Label(section.title, systemImage: section.symbolName)
-            }
-            .toggleStyle(.checkbox)
+            sectionToggle(section)
 
             Spacer(minLength: CadenceLayout.compactGap)
 
             Image(systemName: "line.3.horizontal")
                 .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(.tertiary)
+                .foregroundStyle(Color(designToken: CadenceTheme.textSecondary))
                 .frame(width: 24, height: 24)
                 .help("Drag to reorder")
         }
@@ -94,6 +93,30 @@ struct SettingsHomeSectionsCard: View {
             return true
         } isTargeted: { targeted in
             dropTarget = targeted ? section : nil
+        }
+    }
+
+    private func sectionToggle(_ section: HomeContentSection) -> some View {
+        let moves = HomeSectionMoveTargets(section: section, in: orderedSections)
+        return Toggle(isOn: visibilityBinding(for: section)) {
+            Label(section.title, systemImage: section.symbolName)
+        }
+        .toggleStyle(.checkbox)
+        .help("Drag sections to reorder them, or focus a checkbox and press Option–Up or Option–Down.")
+        .accessibilityActions {
+            if let up = moves.up {
+                Button("Move Up") { reorder(section, to: up) }
+            }
+            if let down = moves.down {
+                Button("Move Down") { reorder(section, to: down) }
+            }
+        }
+        .onKeyPress(keys: [.upArrow, .downArrow], phases: .down) { press in
+            guard let target = moves.target(for: press.key, modifiers: press.modifiers) else {
+                return .ignored
+            }
+            reorder(section, to: target)
+            return .handled
         }
     }
 
@@ -132,7 +155,7 @@ struct SettingsHomeSectionsCard: View {
         guard reordered != orderedSections else {
             return
         }
-        withAnimation(.smooth(duration: CadenceTheme.motionDismiss)) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: CadenceTheme.motionDismiss)) {
             orderRawValue = HomeSectionConfiguration.encode(reordered)
         }
     }
@@ -141,5 +164,31 @@ struct SettingsHomeSectionsCard: View {
 private struct SettingsRowSeparator: View {
     var body: some View {
         DesignSeparator()
+    }
+}
+
+struct HomeSectionMoveTargets {
+    let up: HomeContentSection?
+    let down: HomeContentSection?
+
+    init(section: HomeContentSection, in order: [HomeContentSection]) {
+        guard let index = order.firstIndex(of: section) else {
+            up = nil
+            down = nil
+            return
+        }
+        up = index > order.startIndex ? order[index - 1] : nil
+        down = index + 1 < order.endIndex ? order[index + 1] : nil
+    }
+
+    func target(for key: KeyEquivalent, modifiers: EventModifiers) -> HomeContentSection? {
+        guard modifiers.intersection([.command, .control, .option, .shift]) == .option else {
+            return nil
+        }
+        switch key {
+        case .upArrow: return up
+        case .downArrow: return down
+        default: return nil
+        }
     }
 }

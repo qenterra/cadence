@@ -69,6 +69,7 @@ extension PlaybackCoordinator {
             return false
         }
         state.queue = snapshot
+        canonicalOrder = snapshot.inCanonicalOrder(canonicalOrder).orderedTrackIDs
         publishState()
         Task {
             await prepareFollowingTrack()
@@ -79,8 +80,17 @@ extension PlaybackCoordinator {
     private func updateQueue(
         mutation: (inout PlaybackQueueState) -> Bool
     ) -> Bool {
-        guard var queue = state.queue, mutation(&queue) else {
+        guard let current = state.queue else { return false }
+        var queue = current
+        guard mutation(&queue) else {
             return false
+        }
+        if current.isShuffled {
+            var canonical = current.inCanonicalOrder(canonicalOrder)
+            _ = mutation(&canonical)
+            canonicalOrder = canonical.orderedTrackIDs
+        } else {
+            canonicalOrder = queue.orderedTrackIDs
         }
         state.queue = queue
         publishState()

@@ -249,8 +249,16 @@ final class CadenceAppModel {
     var contextualNavigationHistory: [ContextualNavigationEntry] = []
     var importPreviewStage: ImportPreviewStage = .empty
     var importReviewCategory: ImportReviewCategory = .ready
-    var importCandidates: [ImportCandidatePreview]
-    var includedImportCandidateIDs: Set<ImportCandidatePreview.ID> = []
+    private(set) var importReviewIndex: ImportReviewIndex
+    var importCandidates: [ImportCandidatePreview] {
+        get { importReviewIndex.candidates }
+        set { importReviewIndex = ImportReviewIndex(newValue) }
+    }
+
+    var includedImportCandidateIDs: Set<ImportCandidatePreview.ID> = [] {
+        didSet { importReviewIndex.invalidateSummary() }
+    }
+
     var selectedImportCandidateIDs: Set<ImportCandidatePreview.ID> = []
     var importSelectionAnchorID: ImportCandidatePreview.ID?
     var isImportDropTargeted = false
@@ -261,6 +269,14 @@ final class CadenceAppModel {
     var pendingTrackMetadataEdit: TrackMetadataEditPresentation?
     var libraryOperationError: String?
     var libraryRelocationState = LibraryRelocationWorkspaceState()
+    let cloudLibrarySync = CloudLibrarySync()
+    var pendingCloudImport = false
+    var isResumingCloudImport = false
+    var cloudImportRecoveryMessage: String?
+    var libraryHealthActionMessage: String?
+    var playlistFileMessage: String?
+    @ObservationIgnored var resumedCloudImportTask: Task<Void, Never>?
+    @ObservationIgnored var cloudCacheMaintenance: Task<Void, Never>?
     var isResettingLibrary = false
     var libraryResetNotice: String?
     var libraryResetRevision = 0
@@ -276,6 +292,7 @@ final class CadenceAppModel {
     @ObservationIgnored let managedRecoveryCheckpoint:
         ManagedRecoveryCheckpoint
     let playbackCoordinator: PlaybackCoordinator?
+    @ObservationIgnored var productionPlaybackRequestID = UUID()
     let externalAudioSession: ExternalAudioSession?
     let libraryRelocator: LibraryRelocator
     let libraryResetter: ManagedLibraryResetter
@@ -291,8 +308,7 @@ final class CadenceAppModel {
         importCoordinator: ImportCoordinator? = nil,
         importDestination: ManagedLibraryImportDestination? = nil,
         importRecovery: ManagedLibraryImportRecovery? = nil,
-        managedArtworkRecoveryOperation:
-        ManagedArtworkRecoveryOperation? = nil,
+        managedArtworkRecoveryOperation: ManagedArtworkRecoveryOperation? = nil,
         managedRecoveryCheckpoint: @escaping ManagedRecoveryCheckpoint = { _ in },
         playbackCoordinator: PlaybackCoordinator? = nil,
         externalAudioSession: ExternalAudioSession? = nil,
@@ -315,7 +331,7 @@ final class CadenceAppModel {
         lyricDocuments = fixture?.lyricDocuments ?? [:]
         favoriteAlbumDates = fixture?.favoriteAlbumDates ?? [:]
         favoriteArtistDates = fixture?.favoriteArtistDates ?? [:]
-        importCandidates = initialImportCandidates
+        importReviewIndex = ImportReviewIndex(initialImportCandidates)
         importWorkspaceState = ImportWorkspaceState(
             initialCandidates: initialImportCandidates
         )
@@ -341,8 +357,21 @@ final class CadenceAppModel {
         favoriteTrackIDs = Set(initialTracks.filter(\.isFavorite).map(\.id))
         prepareInitialSmartCollection()
         resetImportPreviewCandidates()
+        bindPlaybackAndImportObservers()
+    }
+
+    private func bindPlaybackAndImportObservers() {
         importCoordinator?.onStateChange = { [weak self] state in
             self?.applyImportCoordinatorState(state)
+        }
+        playbackCoordinator?.onAudibleTrack = { [weak self] id in
+            guard let self, !self.isCurrentPlaybackExternal else { return }
+            let store = librarySession.store
+            let context = store.captureLibraryContext()
+            Task {
+                guard store.isCurrentLibraryContext(context) else { return }
+                await store.recordRecentlyPlayed(trackID: id)
+            }
         }
     }
 

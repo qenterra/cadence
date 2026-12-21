@@ -71,8 +71,8 @@ private extension ProductionSearchResultsView {
 
     private var header: some View {
         CadencePageHeader(
-            expandedGroup == nil ? "Search" : expandedTitle,
-            subtitle: "Results for “\(store.catalogSearchQuery)”"
+            resultTitle(for: expandedGroup),
+            subtitle: String(localized: "Results for “\(store.catalogSearchQuery)”")
         ) {
             if expandedGroup != nil {
                 Button("All Results", systemImage: "chevron.backward") {
@@ -104,14 +104,14 @@ private extension ProductionSearchResultsView {
         }
     }
 
-    private var expandedTitle: String {
-        switch expandedGroup {
-        case .artists: "Artists"
-        case .albums: "Albums"
-        case .tags: "Tags"
-        case .tracks: "Tracks"
-        case .lyrics: "Lyrics"
-        case nil: "Search"
+    private func resultTitle(for group: CatalogSearchGroup?) -> String {
+        switch group {
+        case .artists: String(localized: "Artists")
+        case .albums: String(localized: "Albums")
+        case .tags: String(localized: "Tags")
+        case .tracks: String(localized: "Tracks")
+        case .lyrics: String(localized: "Lyrics")
+        case nil: String(localized: "Search")
         }
     }
 
@@ -119,7 +119,6 @@ private extension ProductionSearchResultsView {
     private var artistsSection: some View {
         if !store.catalogSearchResults.artists.isEmpty {
             resultSection(
-                "Artists",
                 group: .artists,
                 count: store.catalogSearchResults.artists.count
             ) {
@@ -128,7 +127,7 @@ private extension ProductionSearchResultsView {
                         mediaResultRow(
                             ProductionSearchMediaResult(
                                 title: artist.name,
-                                subtitle: "\(artist.albumCount) albums · \(artist.trackCount) tracks",
+                                subtitle: artistResultCounts(artist),
                                 artworkID: artist.customArtworkID,
                                 placeholder: .artist
                             ),
@@ -174,7 +173,6 @@ private extension ProductionSearchResultsView {
     private var albumsSection: some View {
         if !store.catalogSearchResults.albums.isEmpty {
             resultSection(
-                "Albums",
                 group: .albums,
                 count: store.catalogSearchResults.albums.count
             ) {
@@ -229,7 +227,6 @@ private extension ProductionSearchResultsView {
     private var tagsSection: some View {
         if !store.catalogSearchResults.tags.isEmpty {
             resultSection(
-                "Tags",
                 group: .tags,
                 count: store.catalogSearchResults.tags.count
             ) {
@@ -237,7 +234,7 @@ private extension ProductionSearchResultsView {
                     ForEach(store.catalogSearchResults.tags) { tag in
                         resultButton(
                             title: tag.displayPath,
-                            subtitle: tag.groupPath ?? "Standalone",
+                            subtitle: tag.groupPath ?? String(localized: "Standalone"),
                             symbol: "tag.fill",
                             isSelected: isCatalogResultSelected(
                                 kind: .tag,
@@ -270,7 +267,6 @@ private extension ProductionSearchResultsView {
     private var tracksSection: some View {
         if !store.catalogSearchResults.tracks.isEmpty {
             resultSection(
-                "Tracks",
                 group: .tracks,
                 count: store.catalogSearchResults.tracks.count
             ) {
@@ -310,18 +306,17 @@ private extension ProductionSearchResultsView {
     }
 
     private func resultSection(
-        _ title: String,
         group: CatalogSearchGroup,
         count: Int,
         @ViewBuilder content: () -> some View
     ) -> some View {
         VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline) {
-                Text(title)
+                Text(resultTitle(for: group))
                     .font(.title2.bold())
                 Text(resultCount(count, group: group))
                     .font(.caption)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
                 Spacer()
                 if expandedGroup == nil,
                    store.catalogSearchResults.hasMore(group) {
@@ -339,15 +334,21 @@ private extension ProductionSearchResultsView {
         group: CatalogSearchGroup
     ) -> String {
         store.catalogSearchResults.hasMore(group)
-            ? "Showing \(count)+"
+            ? String(localized: "Showing \(count.formatted())+")
             : count.formatted()
+    }
+
+    private func artistResultCounts(_ artist: LibraryArtistProjection) -> String {
+        let albums = artist.albumCount.formatted()
+        let tracks = artist.trackCount.formatted()
+        return String(localized: "Albums: \(albums) · Tracks: \(tracks)")
     }
 
     private func resultGrid(
         @ViewBuilder content: () -> some View
     ) -> some View {
         LazyVGrid(
-            columns: CatalogCardLayoutMetrics.layoutColumns(
+            columns: SearchResultRowLayout.layoutColumns(
                 spacing: 12,
                 size: catalogCardSize
             ),
@@ -356,93 +357,6 @@ private extension ProductionSearchResultsView {
         ) {
             content()
         }
-    }
-
-    private func resultButton(
-        title: String,
-        subtitle: String,
-        symbol: String,
-        isSelected: Bool,
-        action: @escaping () -> Void
-    ) -> some View {
-        Button(action: action) {
-            HStack(spacing: 12) {
-                Image(systemName: symbol)
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
-                    .frame(width: 34, height: 34)
-                    .background(CadenceTheme.subduedFill)
-                    .clipShape(RoundedRectangle(cornerRadius: CadenceTheme.radiusControl))
-
-                resultLabels(title: title, subtitle: subtitle)
-                Spacer()
-            }
-            .padding(12)
-            .background {
-                BrowserRowSurface(
-                    isSelected: isSelected,
-                    isHovered: false,
-                    isFocused: false
-                )
-            }
-            .clipShape(RoundedRectangle(cornerRadius: CadenceTheme.radiusGroup))
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private func mediaResultRow(
-        _ result: ProductionSearchMediaResult,
-        isSelected: Bool,
-        action: @escaping () -> Void,
-        @ViewBuilder actions: () -> some View
-    ) -> some View {
-        HStack(spacing: 0) {
-            Button(action: action) {
-                HStack(spacing: 12) {
-                    ProductionArtworkView(
-                        model: model,
-                        artworkID: result.artworkID,
-                        title: result.title,
-                        placeholder: result.placeholder,
-                        cornerRadius: result.placeholder == .artist ? 20 : 8
-                    )
-                    .frame(width: 40, height: 40)
-                    .clipShape(
-                        result.placeholder == .artist
-                            ? AnyShape(Circle())
-                            : AnyShape(RoundedRectangle(cornerRadius: CadenceTheme.radiusControl))
-                    )
-
-                    resultLabels(
-                        title: result.title,
-                        subtitle: result.subtitle
-                    )
-                    Spacer(minLength: 8)
-                }
-                .padding(.leading, 12)
-                .padding(.vertical, 10)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-
-            Menu(content: actions) {
-                Image(systemName: "ellipsis")
-                    .frame(width: 30, height: 30)
-            }
-            .menuIndicator(.hidden)
-            .menuStyle(.borderlessButton)
-            .padding(.trailing, 8)
-            .help("More Actions")
-        }
-        .background {
-            BrowserRowSurface(
-                isSelected: isSelected,
-                isHovered: false,
-                isFocused: false
-            )
-        }
-        .clipShape(RoundedRectangle(cornerRadius: CadenceTheme.radiusGroup))
     }
 
     private func isCatalogResultSelected(

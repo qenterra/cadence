@@ -21,6 +21,7 @@ struct SourceMetadataSnapshot: Codable, Equatable, Sendable {
 
     let version: Int
     let items: [SourceMetadataItem]
+    let contentRatingIsExplicit: Bool?
 
     init(
         version: Int = currentVersion,
@@ -28,6 +29,13 @@ struct SourceMetadataSnapshot: Codable, Equatable, Sendable {
     ) {
         self.version = version
         self.items = items
+        contentRatingIsExplicit = TrackContentRating.isExplicit(items: items)
+    }
+
+    func encodedForStorage() throws -> Data {
+        let encoder = JSONEncoder()
+        encoder.outputFormatting = .sortedKeys
+        return try encoder.encode(self)
     }
 
     static func capture(

@@ -26,16 +26,10 @@ extension ProductionPlaybackQueuePanel {
 
     @ViewBuilder
     func queueSection(
-        title: String,
         ids: [UUID],
-        kind: ProductionQueueSectionKind,
-        showsTitle: Bool = true
+        kind: ProductionQueueSectionKind
     ) -> some View {
-        if showsTitle {
-            queueSectionHeader(
-                ids.isEmpty ? title : "\(title) · \(ids.count.formatted())"
-            )
-        }
+        queueSectionHeader(kind.title(itemCount: ids.count))
 
         if ids.isEmpty {
             Text(emptyMessage(for: kind))
@@ -101,16 +95,12 @@ private extension ProductionPlaybackQueuePanel {
         ScrollView(.vertical) {
             LazyVStack(alignment: .leading, spacing: 0) {
                 queueSection(
-                    title: "Now Playing",
                     ids: [queue.currentTrackID].compactMap(\.self),
                     kind: .current
                 )
                 queueSection(
-                    title: "Up Next",
                     ids: PlaybackQueuePresentation.upNextTrackIDs(for: queue),
-                    kind: .upNext,
-                    showsTitle: NowPlayingPanelPresentation
-                        .showsUpNextSectionTitle
+                    kind: .upNext
                 )
             }
             .padding(.horizontal, 16)

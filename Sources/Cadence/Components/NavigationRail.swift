@@ -68,6 +68,7 @@ enum NavigationRailAccessibilityContract {
 }
 
 struct NavigationRail: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Binding var selection: NavigationDestination
 
     var suppressesSelection = false
@@ -145,7 +146,7 @@ struct NavigationRail: View {
             in: current
         )
         guard reordered != current else { return }
-        withAnimation(.smooth(duration: CadenceTheme.motionDismiss)) {
+        withAnimation(reduceMotion ? nil : .smooth(duration: CadenceTheme.motionDismiss)) {
             orderRawValue = NavigationRailConfiguration.encode(reordered)
         }
     }

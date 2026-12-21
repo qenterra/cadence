@@ -257,6 +257,7 @@ private extension ProductionAlbumDetailView {
     private func albumActions(
         _ album: LibraryAlbumProjection
     ) -> some View {
+        CloudOfflineMenuItem(library: model.cloudOfflineLibrary, selection: .album(album.id))
         FavoriteContextMenuItem(isFavorite: album.isFavorite) {
             Task {
                 guard let updated = await model.setProductionAlbumFavorite(
@@ -339,7 +340,7 @@ private extension ProductionAlbumDetailView {
     }
 
     func albumMetadata(_ album: LibraryAlbumProjection) -> String {
-        var parts = ["\(album.trackCount) tracks"]
+        var parts = [CatalogCountCaption.tracks(album.trackCount)]
         if let year = album.year {
             parts.append(year.formatted(.number.grouping(.never)))
         }

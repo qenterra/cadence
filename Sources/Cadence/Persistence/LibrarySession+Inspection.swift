@@ -66,7 +66,8 @@ extension LibrarySession {
             startup(
                 location: location,
                 fileManager: fileManager,
-                locationController: controller
+                locationController: controller,
+                opensCatalogInBackground: true
             )
         case let .unavailable(previousParent):
             failed(

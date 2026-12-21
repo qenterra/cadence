@@ -2,122 +2,14 @@ import AVFoundation
 import CoreMedia
 import Foundation
 
-/// Reads source metadata without mutating the selected audio file.
-///
-/// Metadata and artwork calls may run independently. Implementations must keep
-/// both results tied to the exact URL and surface unreadable audio as an error.
-protocol AudioMetadataReading: Sendable {
-    func read(url: URL) async throws -> ScannedAudioMetadata
-    func readEmbeddedArtwork(url: URL) async throws -> EmbeddedArtworkPayload?
-}
-
-struct EmbeddedArtworkMetadata: Codable, Equatable, Sendable {
-    let contentHash: String
-    let format: String
-    let pixelWidth: Int
-    let pixelHeight: Int
-}
-
-struct EmbeddedArtworkPayload: Sendable {
-    let metadata: EmbeddedArtworkMetadata
-    let data: Data
-}
-
 private struct AudioDisplayMetadata {
     let title: String
     let artist: String
     let album: String
 }
 
-struct ScannedAudioMetadata: Codable, Equatable, Sendable {
-    let title: String
-    let artist: String
-    let album: String
-    let artists: [String]
-    let albumArtist: String?
-    let year: Int?
-    let trackNumber: Int?
-    let discNumber: Int?
-    let duration: TimeInterval
-    let codec: String
-    let container: String
-    let sampleRate: Double
-    let channelCount: Int
-    let bitrate: Int?
-    let bitDepth: Int?
-    let spatialFormat: StoredSpatialFormat
-    var embeddedArtwork: EmbeddedArtworkMetadata?
-    let embeddedLyrics: EmbeddedLyricsPayload?
-    let sourceMetadata: SourceMetadataSnapshot?
-
-    init(
-        title: String,
-        artist: String,
-        album: String,
-        artists: [String]? = nil,
-        albumArtist: String? = nil,
-        year: Int?,
-        trackNumber: Int?,
-        discNumber: Int?,
-        duration: TimeInterval,
-        codec: String,
-        container: String,
-        sampleRate: Double,
-        channelCount: Int,
-        bitrate: Int?,
-        bitDepth: Int?,
-        spatialFormat: StoredSpatialFormat,
-        embeddedArtwork: EmbeddedArtworkMetadata? = nil,
-        embeddedLyrics: EmbeddedLyricsPayload? = nil,
-        sourceMetadata: SourceMetadataSnapshot? = nil
-    ) {
-        self.title = title
-        self.artist = artist
-        self.album = album
-        self.artists = ArtistCreditParser().parse(
-            values: artists ?? [artist],
-            fallback: artist
-        )
-        self.albumArtist = albumArtist
-        self.year = year
-        self.trackNumber = trackNumber
-        self.discNumber = discNumber
-        self.duration = duration
-        self.codec = codec
-        self.container = container
-        self.sampleRate = sampleRate
-        self.channelCount = channelCount
-        self.bitrate = bitrate
-        self.bitDepth = bitDepth
-        self.spatialFormat = spatialFormat
-        self.embeddedArtwork = embeddedArtwork
-        self.embeddedLyrics = embeddedLyrics
-        self.sourceMetadata = sourceMetadata
-    }
-}
-
-enum MetadataReaderError: Error, LocalizedError, Sendable {
-    case noAudioTrack(String)
-    case unavailableAudioFormat(String)
-    case unreadableMetadata(String, detail: String)
-    case unreadableEmbeddedArtwork(String, detail: String)
-
-    var errorDescription: String? {
-        switch self {
-        case let .noAudioTrack(path):
-            "No audio track was found in \(path)."
-        case let .unavailableAudioFormat(path):
-            "Audio properties are unavailable for \(path)."
-        case let .unreadableMetadata(path, detail):
-            "Metadata could not be read from \(path): \(detail)"
-        case let .unreadableEmbeddedArtwork(path, detail):
-            "Embedded artwork could not be read from \(path): \(detail)"
-        }
-    }
-}
-
 struct MetadataReader: Sendable {
-    private struct AudioProperties {
+    fileprivate struct AudioProperties {
         let codec: String
         let sampleRate: Double
         let channelCount: Int
@@ -140,6 +32,9 @@ struct MetadataReader: Sendable {
         url: URL
     ) async throws -> ScannedAudioMetadata {
         do {
+            if SupportedAudioFormat(pathExtension: url.pathExtension)?.usesExtendedDecoder == true {
+                return try readExtended(url: url)
+            }
             return try await readAsset(url: url)
         } catch is CancellationError {
             throw CancellationError()
@@ -167,17 +62,22 @@ struct MetadataReader: Sendable {
         let embeddedLyrics = try await EmbeddedLyricsReader().read(
             items: metadata
         )
-        let sourceMetadata = try await SourceMetadataSnapshot.capture(
+        let captured = try await SourceMetadataSnapshot.capture(
             items: metadata
         )
+        let rustMetadata = try? RustAudioTags.read(
+            url: url, properties: false, cover: url.pathExtension.lowercased() != "flac"
+        )
+        let sourceMetadata = SourceMetadataSnapshot(items: captured.items + (rustMetadata?.tags.replayGainItems ?? []))
         let properties = try await audioProperties(
             asset: asset,
             url: url
         )
-        let artwork = try await embeddedArtwork(
-            metadataItems: metadata,
-            url: url
-        )
+        let artwork = if let fastArtwork = rustMetadata?.artwork.flatMap(artworkPayload) {
+            Optional(fastArtwork)
+        } else {
+            try await embeddedArtwork(metadataItems: metadata, url: url)
+        }
         let text = try await textMetadata(values: values, url: url)
         return ScannedAudioMetadata(
             title: text.display.title,
@@ -251,11 +151,18 @@ struct MetadataReader: Sendable {
         url: URL
     ) async throws -> EmbeddedArtworkPayload? {
         do {
+            if SupportedAudioFormat(pathExtension: url.pathExtension)?.usesExtendedDecoder == true {
+                return try RustAudioTags.read(url: url, properties: false, cover: true).artwork.flatMap(artworkPayload)
+            }
             if url.pathExtension.lowercased() == "flac" {
                 return try await embeddedArtwork(
                     metadataItems: [],
                     url: url
                 )
+            }
+            if let data = try? RustAudioTags.read(url: url, properties: false, cover: true).artwork,
+               let artwork = artworkPayload(data: data) {
+                return artwork
             }
             let asset = AVURLAsset(url: url)
             async let common = asset.load(.commonMetadata)
@@ -276,8 +183,41 @@ struct MetadataReader: Sendable {
             )
         }
     }
+}
 
-    private func audioProperties(
+private extension MetadataReader {
+    func readExtended(url: URL) throws -> ScannedAudioMetadata {
+        let result = try RustAudioTags.read(url: url, properties: true, cover: true)
+        let tags = result.tags
+        guard ["Vorbis", "Opus", "WavPack"].contains(tags.codec), tags.duration > 0, tags.duration.isFinite,
+              let rate = tags.sampleRate, rate > 0, let channels = tags.channels, (1 ... 8).contains(channels) else {
+            throw MetadataReaderError.unavailableAudioFormat(url.lastPathComponent)
+        }
+        let artist = tags.artists.isEmpty ? "Unknown Artist" : tags.artists.joined(separator: ", ")
+        return ScannedAudioMetadata(
+            title: tags.title ?? url.deletingPathExtension().lastPathComponent,
+            artist: artist,
+            album: tags.album ?? "Unknown Album",
+            artists: tags.artists,
+            albumArtist: tags.albumArtist,
+            year: tags.year,
+            trackNumber: tags.track,
+            discNumber: tags.disc,
+            duration: tags.duration,
+            codec: tags.codec,
+            container: containerName(for: url),
+            sampleRate: rate,
+            channelCount: channels,
+            bitrate: tags.bitrate,
+            bitDepth: tags.bitDepth,
+            spatialFormat: channels > 2 ? .multichannel : .stereo,
+            embeddedArtwork: result.artwork.flatMap(artworkPayload)?.metadata,
+            embeddedLyrics: EmbeddedLyricsReader().read(candidates: tags.lyrics),
+            sourceMetadata: SourceMetadataSnapshot(items: tags.sourceItems)
+        )
+    }
+
+    func audioProperties(
         asset: AVURLAsset,
         url: URL
     ) async throws -> AudioProperties {
@@ -312,7 +252,7 @@ struct MetadataReader: Sendable {
         )
     }
 
-    private func displayMetadata(
+    func displayMetadata(
         values: MetadataValueResolver,
         url: URL
     ) async throws -> AudioDisplayMetadata {
@@ -335,7 +275,7 @@ struct MetadataReader: Sendable {
         )
     }
 
-    private func year(
+    func year(
         from value: String?
     ) -> Int? {
         guard let value else {
@@ -344,7 +284,7 @@ struct MetadataReader: Sendable {
         return Int(value.prefix(4))
     }
 
-    private func containerName(
+    func containerName(
         for url: URL
     ) -> String {
         switch url.pathExtension.lowercased() {
@@ -357,7 +297,7 @@ struct MetadataReader: Sendable {
         }
     }
 
-    private func fourCC(
+    func fourCC(
         _ value: FourCharCode
     ) -> String {
         let characters = [

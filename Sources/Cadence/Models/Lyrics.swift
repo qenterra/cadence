@@ -63,8 +63,12 @@ struct LyricValidationIssue: Identifiable, Hashable, Sendable {
 
 struct LyricDocument: Hashable, Sendable {
     let trackID: LyricTrackIdentity
-    var lines: [LyricLine]
+    var lines: [LyricLine] {
+        didSet { timeline = SynchronizedLyricTimeline(lines: lines) }
+    }
+
     var metadataLines: [String]
+    private(set) var timeline: SynchronizedLyricTimeline
 
     init(
         trackID: LyricTrackIdentity,
@@ -74,6 +78,7 @@ struct LyricDocument: Hashable, Sendable {
         self.trackID = trackID
         self.lines = lines
         self.metadataLines = metadataLines
+        timeline = SynchronizedLyricTimeline(lines: lines)
     }
 
     init(
@@ -101,27 +106,21 @@ struct LyricDocument: Hashable, Sendable {
     }
 
     var timingStatus: LyricTimingStatus {
-        let contentLines = lines.filter { !$0.isBlank }
-        guard !contentLines.isEmpty else {
-            return .missing
-        }
-
-        let timedCount = contentLines.count { $0.startTime != nil }
-        if timedCount == 0 {
-            return .unsynchronized
-        }
-        if timedCount == contentLines.count {
-            return .synchronized
-        }
-        return .partiallySynchronized
+        timeline.status
     }
 
     func activeLine(at time: TimeInterval) -> LyricLine? {
-        guard let lineID = SynchronizedLyricTimeline(document: self)
-            .activeLineID(at: time) else {
-            return nil
-        }
-        return lines.first { $0.id == lineID }
+        timeline.activeLineIndex(at: time).map { timeline.contentLines[$0] }
+    }
+
+    static func == (lhs: Self, rhs: Self) -> Bool {
+        lhs.trackID == rhs.trackID && lhs.lines == rhs.lines && lhs.metadataLines == rhs.metadataLines
+    }
+
+    func hash(into hasher: inout Hasher) {
+        hasher.combine(trackID)
+        hasher.combine(lines)
+        hasher.combine(metadataLines)
     }
 
     func replacingText(
@@ -202,51 +201,82 @@ struct LyricDocument: Hashable, Sendable {
 }
 
 struct SynchronizedLyricTimeline: Sendable {
-    private let entries: [(time: TimeInterval, id: LyricLine.ID)]
+    let id: UUID
+    let contentLines: [LyricLine]
+    let status: LyricTimingStatus
+    private let lineIDs: Set<LyricLine.ID>
+    private let times: [TimeInterval]
+
+    init(lines: [LyricLine]) {
+        id = UUID()
+        var content: [LyricLine] = []
+        var starts: [TimeInterval] = []
+        var ids: Set<LyricLine.ID> = []
+        content.reserveCapacity(lines.count)
+        for line in lines where !line.isBlank {
+            ids.insert(line.id)
+            content.append(line)
+            if let time = line.startTime {
+                starts.append(time)
+            }
+        }
+        contentLines = content
+        lineIDs = ids
+        if content.isEmpty {
+            status = .missing
+        } else if starts.isEmpty {
+            status = .unsynchronized
+        } else if starts.count == content.count {
+            status = .synchronized
+        } else {
+            status = .partiallySynchronized
+        }
+        times = status == .synchronized ? starts : []
+    }
 
     init(document: LyricDocument) {
-        let contentLines = document.lines.filter { !$0.isBlank }
-        guard !contentLines.isEmpty,
-              contentLines.allSatisfy({ $0.startTime != nil }) else {
-            entries = []
-            return
-        }
-        entries = contentLines.compactMap { line in
-            line.startTime.map { (time: $0, id: line.id) }
-        }
+        self = document.timeline
+    }
+
+    func contains(lineID: LyricLine.ID) -> Bool {
+        lineIDs.contains(lineID)
+    }
+
+    func activeLineIndex(at time: TimeInterval) -> Int? {
+        let upper = upperBound(at: time)
+        return upper > 0 ? upper - 1 : nil
     }
 
     func activeLineID(at time: TimeInterval) -> LyricLine.ID? {
-        observation(at: time).activeLineID
+        activeLineIndex(at: time).map { contentLines[$0].id }
+    }
+
+    func observation(at presentationTime: TimeInterval) -> SynchronizedLyricObservation {
+        let upper = upperBound(at: presentationTime)
+        return SynchronizedLyricObservation(
+            activeLineID: upper > 0 ? contentLines[upper - 1].id : nil,
+            nextBoundaryTime: upper < times.count ? times[upper] : nil
+        )
+    }
+
+    private func upperBound(at time: TimeInterval) -> Int {
+        var lower = 0
+        var upper = times.count
+        while lower < upper {
+            let middle = lower + (upper - lower) / 2
+            if times[middle] <= time {
+                lower = middle + 1
+            } else {
+                upper = middle
+            }
+        }
+        return lower
     }
 }
 
 struct SynchronizedLyricObservation: Equatable, Sendable {
     let activeLineID: LyricLine.ID?
     let nextBoundaryTime: TimeInterval?
-}
-
-extension SynchronizedLyricTimeline {
-    func observation(
-        at presentationTime: TimeInterval
-    ) -> SynchronizedLyricObservation {
-        var lower = 0
-        var upper = entries.count
-        while lower < upper {
-            let middle = lower + (upper - lower) / 2
-            if entries[middle].time <= presentationTime {
-                lower = middle + 1
-            } else {
-                upper = middle
-            }
-        }
-        return SynchronizedLyricObservation(
-            activeLineID: lower > 0 ? entries[lower - 1].id : nil,
-            nextBoundaryTime: lower < entries.count
-                ? entries[lower].time
-                : nil
-        )
-    }
 }
 
 struct LyricObservationStep: Equatable, Sendable {
@@ -323,10 +353,7 @@ enum LyricDocumentLineProjection {
         _ candidate: LyricLine.ID?,
         in document: LyricDocument
     ) -> LyricLine.ID? {
-        guard let candidate,
-              document.lines.contains(where: {
-                  !$0.isBlank && $0.id == candidate
-              }) else {
+        guard let candidate, document.timeline.contains(lineID: candidate) else {
             return nil
         }
         return candidate
@@ -423,14 +450,7 @@ struct LyricDocumentPresentationState: Equatable, Sendable {
             request: request,
             document: document
         )
-        let candidate = document.flatMap {
-            SynchronizedLyricTimeline(document: $0).activeLineID(
-                at: presentationTime
-            )
-        }
-        activeLineID = document.flatMap {
-            LyricDocumentLineProjection.activeLineID(candidate, in: $0)
-        }
+        activeLineID = document?.timeline.activeLineID(at: presentationTime)
         return true
     }
 

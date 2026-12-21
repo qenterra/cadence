@@ -3,6 +3,33 @@ import Foundation
 import ImageIO
 import QenTerraFoundation
 
+enum ArtworkImageLimits {
+    struct Properties {
+        let source: CGImageSource
+        let width: Int
+        let height: Int
+        let values: [CFString: Any]
+    }
+
+    static let maximumBytes = 32 * 1024 * 1024
+    private static let maximumPixels = 48_000_000
+
+    static func properties(of data: Data) -> Properties? {
+        guard !data.isEmpty, data.count <= maximumBytes,
+              let source = CGImageSourceCreateWithData(data as CFData, nil),
+              let values = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = values[kCGImagePropertyPixelWidth] as? Int,
+              let height = values[kCGImagePropertyPixelHeight] as? Int,
+              width > 0, height > 0, width <= maximumPixels / height else { return nil }
+        return Properties(source: source, width: width, height: height, values: values)
+    }
+
+    static func decode(from data: Data, maximumPixelDimension: Int?) -> CGImage? {
+        guard properties(of: data) != nil else { return nil }
+        return ImageDataDecoder.image(from: data, maximumPixelDimension: maximumPixelDimension)
+    }
+}
+
 private enum FLACArtworkReadError: LocalizedError {
     case invalidSignature
     case truncatedBlockHeader
@@ -45,32 +72,16 @@ extension MetadataReader {
     func artworkPayload(
         data: Data
     ) -> EmbeddedArtworkPayload? {
-        guard
-            let source = CGImageSourceCreateWithData(
-                data as CFData,
-                nil
-            ),
-            let properties = CGImageSourceCopyPropertiesAtIndex(
-                source,
-                0,
-                nil
-            ) as? [CFString: Any],
-            let width = properties[kCGImagePropertyPixelWidth] as? Int,
-            let height = properties[kCGImagePropertyPixelHeight] as? Int,
-            width > 0,
-            height > 0
-        else {
-            return nil
-        }
+        guard let image = ArtworkImageLimits.properties(of: data) else { return nil }
         let format = artworkFormat(
-            typeIdentifier: CGImageSourceGetType(source)
+            typeIdentifier: CGImageSourceGetType(image.source)
         )
         return EmbeddedArtworkPayload(
             metadata: EmbeddedArtworkMetadata(
                 contentHash: ContentHasher().sha256(of: data),
                 format: format,
-                pixelWidth: width,
-                pixelHeight: height
+                pixelWidth: image.width,
+                pixelHeight: image.height
             ),
             data: data
         )
@@ -93,96 +104,28 @@ extension MetadataReader {
     func flacPictureData(
         url: URL
     ) throws -> Data? {
-        let handle = try FileHandle(forReadingFrom: url)
-        defer { try? handle.close() }
-        guard try handle.read(upToCount: 4) == Data("fLaC".utf8) else {
-            throw FLACArtworkReadError.invalidSignature
+        var count = 0
+        var error: UInt8 = 0
+        let result = url.withUnsafeFileSystemRepresentation { path in
+            guard let path else { return nil as UnsafeMutablePointer<UInt8>? }
+            return cadence_flac_picture(path, &count, &error)
         }
-
-        var isLastBlock = false
-        while !isLastBlock {
-            guard
-                let header = try handle.read(upToCount: 4),
-                header.count == 4
-            else {
-                throw FLACArtworkReadError.truncatedBlockHeader
-            }
-            isLastBlock = header[0] & 0x80 != 0
-            let type = header[0] & 0x7F
-            let length = Int(header[1]) << 16
-                | Int(header[2]) << 8
-                | Int(header[3])
-            guard
-                let block = try handle.read(upToCount: length),
-                block.count == length
-            else {
-                throw FLACArtworkReadError.truncatedBlock
-            }
-            if type == 6 {
-                guard let payload = flacPicturePayload(block) else {
-                    throw FLACArtworkReadError.malformedPictureBlock
+        if let result {
+            return Data(
+                bytesNoCopy: UnsafeMutableRawPointer(result),
+                count: count,
+                deallocator: .custom { pointer, count in
+                    cadence_free_bytes(pointer.assumingMemoryBound(to: UInt8.self), count)
                 }
-                return payload
-            }
+            )
         }
-        return nil
-    }
-
-    func flacPicturePayload(
-        _ block: Data
-    ) -> Data? {
-        var cursor = 0
-        guard readUInt32(block, cursor: &cursor) != nil else {
-            return nil
+        switch error {
+        case 0: return nil
+        case 1: throw FLACArtworkReadError.invalidSignature
+        case 2: throw FLACArtworkReadError.truncatedBlockHeader
+        case 3: throw FLACArtworkReadError.truncatedBlock
+        case 4: throw FLACArtworkReadError.malformedPictureBlock
+        default: throw CocoaError(.fileReadUnknown)
         }
-        guard
-            let mimeLength = readUInt32(block, cursor: &cursor),
-            advance(&cursor, by: Int(mimeLength), within: block),
-            let descriptionLength = readUInt32(block, cursor: &cursor),
-            advance(&cursor, by: Int(descriptionLength), within: block)
-        else {
-            return nil
-        }
-        for _ in 0 ..< 4 {
-            guard readUInt32(block, cursor: &cursor) != nil else {
-                return nil
-            }
-        }
-        guard
-            let payloadLength = readUInt32(block, cursor: &cursor),
-            payloadLength > 0,
-            cursor + Int(payloadLength) <= block.count
-        else {
-            return nil
-        }
-        return block.subdata(
-            in: cursor ..< cursor + Int(payloadLength)
-        )
-    }
-
-    func readUInt32(
-        _ data: Data,
-        cursor: inout Int
-    ) -> UInt32? {
-        guard cursor + 4 <= data.count else {
-            return nil
-        }
-        let value = data[cursor ..< cursor + 4].reduce(UInt32(0)) {
-            ($0 << 8) | UInt32($1)
-        }
-        cursor += 4
-        return value
-    }
-
-    func advance(
-        _ cursor: inout Int,
-        by count: Int,
-        within data: Data
-    ) -> Bool {
-        guard count >= 0, cursor + count <= data.count else {
-            return false
-        }
-        cursor += count
-        return true
     }
 }

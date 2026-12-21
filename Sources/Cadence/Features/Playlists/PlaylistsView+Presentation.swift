@@ -58,6 +58,10 @@ extension PlaylistsView {
         _ playlist: LibraryPlaylistProjection,
         shuffled: Bool
     ) {
+        if store.ownsSelectedPlaylistTracks(for: playlist.id), store.selectedPlaylistWindow != nil {
+            model.playProductionPlaylist(playlist.id, shuffled: shuffled)
+            return
+        }
         guard let source = store.selectedPlaylistTrackSource(
             for: playlist.id
         ) else {

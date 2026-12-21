@@ -221,13 +221,13 @@ struct LibraryUXInfrastructureTests {
         let items = (1 ... 10).map(Item.init)
 
         #expect(
-            HomeListeningSelection.recentItems(
+            HomeListeningSelection.items(
                 items,
                 limit: 6
             ).map(\.id) == Array(1 ... 6)
         )
         #expect(
-            HomeListeningSelection.recentItems(
+            HomeListeningSelection.items(
                 items,
                 limit: 0
             ).isEmpty
@@ -349,18 +349,19 @@ extension LibraryUXInfrastructureTests {
             ]
         )
 
-        let result = ProductionSmartCollectionEvaluator().evaluate(
-            root: root,
-            index: ProductionSmartCollectionIndex(
-                tracks: [first, second],
-                effectiveTagIDsByTrackID: [
-                    first.id: [ambientID],
-                ],
-                tagsByID: tags
+        let candidates = [first, second].map {
+            ProductionSmartCollectionCandidate(
+                id: $0.id, artist: $0.artist, album: $0.album, year: $0.year, codec: $0.codec,
+                isFavorite: $0.isFavorite, effectiveTagIDs: $0.id == first.id ? [ambientID] : []
             )
+        }
+        let result = ProductionSmartCollectionEvaluator().evaluateIDs(
+            root: root,
+            candidates: candidates,
+            tagsByID: tags
         )
 
-        #expect(result.map(\.id) == [first.id])
+        #expect(result == [first.id])
     }
 
     private func track(

@@ -91,7 +91,7 @@ struct ProductionTrashView: View {
                 Text("Trash")
                     .font(.largeTitle.bold())
                 Text(
-                    "\(store.catalogCounts.trashedTrackCount) tracks"
+                    CatalogCountCaption.tracks(store.catalogCounts.trashedTrackCount)
                 )
                 .foregroundStyle(.secondary)
             }
@@ -119,7 +119,7 @@ struct ProductionTrashView: View {
                     .font(.body.weight(.medium))
                 Text([
                     operation.displaySubtitle,
-                    "\(operation.itemCount) tracks",
+                    CatalogCountCaption.tracks(operation.itemCount),
                     operation.createdAt.formatted(
                         date: .abbreviated,
                         time: .shortened

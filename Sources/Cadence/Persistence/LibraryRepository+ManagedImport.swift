@@ -30,6 +30,74 @@ struct ManagedImportStoreResult: Equatable, Sendable {
 }
 
 extension LibraryRepository {
+    func commitLinkedMusic(
+        _ candidates: [ManagedImportManifest.Entry], sourceName: String, presentPaths: Set<String>
+    ) throws -> Int {
+        var savedCount = 0
+        for start in stride(from: 0, to: candidates.count, by: 100) {
+            try Task.checkCancellation()
+            let batch = candidates[start ..< min(start + 100, candidates.count)]
+            let paths = batch.map(\.relativeMediaPath)
+            let hashes = batch.map(\.expectedAudioHash)
+            let pathPredicate = #Predicate<TrackRecord> { paths.contains($0.relativeMediaPath) }
+            let hashPredicate = #Predicate<TrackRecord> { hashes.contains($0.contentHash) }
+            let tracksAtPaths = try modelContext.fetch(FetchDescriptor(predicate: pathPredicate))
+            let byPath = Dictionary(grouping: tracksAtPaths, by: \.relativeMediaPath)
+            let tracksWithHashes = try modelContext.fetch(FetchDescriptor(predicate: hashPredicate))
+            let byHash = Dictionary(grouping: tracksWithHashes, by: \.contentHash)
+            var known = Set(byHash.keys)
+            var additions: [ManagedImportManifest.Entry] = []
+            var repairs: [ManagedMetadataRepair] = []
+            for entry in batch where LinkedMediaPath(entry.relativeMediaPath) != nil {
+                if let original = byPath[entry.relativeMediaPath]?.first {
+                    if original.contentHash != entry.expectedAudioHash, known.insert(entry.expectedAudioHash).inserted {
+                        try repairs.append(.init(
+                            trackID: original.id, metadata: entry.metadata,
+                            sourceMetadata: JSONEncoder().encode(entry.metadata),
+                            contentHash: entry.expectedAudioHash
+                        ))
+                    }
+                } else if known.insert(entry.expectedAudioHash).inserted {
+                    additions.append(entry)
+                } else if let prior = byHash[entry.expectedAudioHash]?.first,
+                          let previousSource = LinkedMediaPath(prior.relativeMediaPath),
+                          let newSource = LinkedMediaPath(entry.relativeMediaPath),
+                          previousSource.sourceID == newSource.sourceID,
+                          !presentPaths.contains(prior.relativeMediaPath) {
+                    prior.relativeMediaPath = entry.relativeMediaPath
+                    prior.originalFilename = entry.originalFilename
+                    prior.originalExtension = entry.originalExtension
+                    savedCount += 1
+                }
+            }
+            savedCount += try applyMetadataRepairs(repairs)
+            savedCount += try commitLinkedAdditions(additions, sourceName: sourceName)
+        }
+        return savedCount
+    }
+
+    private func commitLinkedAdditions(
+        _ additions: [ManagedImportManifest.Entry], sourceName: String
+    ) throws -> Int {
+        guard !additions.isEmpty else {
+            if modelContext.hasChanges {
+                try modelContext.save()
+            }
+            return 0
+        }
+        let manifest = ManagedImportManifest(
+            importID: UUID(), sourceDisplayName: sourceName, state: .filesCommitted, entries: additions
+        )
+        do {
+            try insertImportRecords(entries: additions, manifest: manifest, sessionState: .complete)
+            try modelContext.save()
+            return additions.count
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
     func commitImport(
         _ uncheckedManifest: ManagedImportManifest
     ) throws -> ManagedImportStoreResult {
@@ -115,7 +183,8 @@ extension LibraryRepository {
 
     private func insertImportRecords(
         entries: [ManagedImportManifest.Entry],
-        manifest: ManagedImportManifest
+        manifest: ManagedImportManifest,
+        sessionState: ImportSessionState = .storeCommitted
     ) throws {
         let artists = try reusableArtists(for: entries)
         let albums = try reusableAlbums(
@@ -130,8 +199,9 @@ extension LibraryRepository {
             ImportSessionRecord(
                 id: manifest.importID,
                 sourceDisplayName: manifest.sourceDisplayName,
-                state: .storeCommitted,
+                state: sessionState,
                 createdAt: manifest.createdAt,
+                completedAt: sessionState == .complete ? .now : nil,
                 importedCount: entries.count,
                 failedCount: manifest.entries.count - entries.count,
                 selectedByteCount: entries.reduce(0) {
@@ -277,7 +347,9 @@ extension LibraryRepository {
             trackNumber: entry.metadata.trackNumber,
             discNumber: entry.metadata.discNumber,
             spatialFormat: entry.metadata.spatialFormat,
-            sourceMetadata: encodedSourceMetadata(entry.metadata)
+            sourceMetadata: encodedSourceMetadata(entry.metadata),
+            replayGainTrackGain: entry.metadata.sourceMetadata?.replayGainTrackGain,
+            replayGainTrackPeak: entry.metadata.sourceMetadata?.replayGainTrackPeak
         )
     }
 
@@ -285,7 +357,7 @@ extension LibraryRepository {
         _ metadata: ManagedImportManifest.Metadata
     ) -> Data? {
         if let snapshot = metadata.sourceMetadata {
-            return try? JSONEncoder().encode(snapshot)
+            return try? snapshot.encodedForStorage()
         }
         return try? JSONEncoder().encode(metadata)
     }

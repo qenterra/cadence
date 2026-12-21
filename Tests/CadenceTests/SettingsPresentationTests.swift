@@ -10,6 +10,7 @@ struct SettingsPresentationTests {
                 "General",
                 "Playback",
                 "Library",
+                "Library Activity",
                 "Interface",
                 "Shortcuts",
                 "Updates",
@@ -17,6 +18,20 @@ struct SettingsPresentationTests {
                 "About",
             ]
         )
+    }
+
+    @Test("Library Activity's screenshot flag stops local health inspection before any work")
+    func libraryActivityScreenshotPreservesFixture() throws {
+        let source = try String(
+            contentsOf: TestProjectResources.root()
+                .appending(path: "Sources/Cadence/Features/Settings/LibraryActivitySettingsView.swift"),
+            encoding: .utf8
+        )
+        #expect(source.contains("@Environment(\\.visualRegressionPreservesFixtureState)"))
+        let task = try #require(source.range(of: ".task(id: model.librarySession.location?.packageURL)"))
+        let work = try #require(source.range(of: "await measureCache", range: task.upperBound ..< source.endIndex))
+        #expect(source[task.upperBound ..< work.lowerBound].contains("guard !preservesFixtureState else { return }"))
+        #expect(source.contains("preservesFixtureState ? LibraryHealthSnapshot() : model.libraryHealth.snapshot"))
     }
 
     @Test("Cadence Mode options have stable product defaults")

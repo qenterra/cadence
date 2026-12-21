@@ -4,6 +4,73 @@ import Testing
 
 @MainActor
 struct PlaybackCustomizationTests {
+    @Test("The built-in headphone presets retain their measured model profiles")
+    func builtInHeadphoneProfiles() {
+        let profiles = HeadphoneEQPreset.builtIn
+        #expect(profiles.map(\.id) == ["akg-k371", "sennheiser-hd600", "sennheiser-hd650", "sony-wh1000xm4"])
+        #expect(profiles.allSatisfy { $0.isValid && $0.bands.count == 10 })
+        #expect(profiles.first?.preamp == -5.6)
+        #expect(profiles.first?.bands.first?.kind == .lowShelf)
+    }
+
+    @Test("Imported parametric filters validate and remember headroom")
+    func importedHeadphonePresetRoundTrip() throws {
+        let (defaults, suite) = try isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let profile = try HeadphoneEQImport.parse("""
+        # EQ without a preamp line
+        Filter: ON PK Fc 2500 Hz Gain 3 dB Q 1.41
+        Filter: ON HS Fc 9000 Hz Gain -1 dB
+        Filter: OFF PK Fc 2000 Hz Gain 20 dB Q 1
+        """, id: "custom", name: "Custom profile")
+        #expect(profile.preamp == -3)
+        #expect(profile.bands.count == 2)
+        try defaults.set(JSONEncoder().encode([profile]), forKey: CadencePreferences.Keys.headphoneEQImports)
+        defaults.set(profile.id, forKey: CadencePreferences.Keys.headphoneEQPreset)
+        defaults.set(2.0, forKey: CadencePreferences.Keys.headphoneEQHeadroom)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults)?.preamp == -5)
+        defaults.set(HeadphoneEQPreset.offID, forKey: CadencePreferences.Keys.headphoneEQPreset)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults) == nil)
+        #expect(throws: HeadphoneEQImportError.self) {
+            _ = try HeadphoneEQImport.parse("Filter: ON PK Fc 0 Hz Gain 3 dB Q 1", id: "bad", name: "Bad")
+        }
+    }
+
+    @Test("Equalizer modes preserve independent settings and existing headphone selection")
+    func equalizerModePreferences() throws {
+        let (defaults, suite) = try isolatedDefaults()
+        defer { defaults.removePersistentDomain(forName: suite) }
+        let keys = CadencePreferences.Keys.self
+        let preset = try #require(HeadphoneEQPreset.builtIn.first)
+        defaults.set(preset.id, forKey: keys.headphoneEQPreset)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults)?.bands == preset.bands)
+
+        var manual = ManualEqualizerSettings.flat
+        manual.gains[2] = 4
+        manual.gains[9] = -3
+        manual.preamp = -5
+        let encoded = try #require(manual.encoded)
+        defaults.set(encoded, forKey: keys.manualEqualizer)
+        defaults.set(PlaybackEqualizerMode.manual.rawValue, forKey: keys.equalizerMode)
+        let configuration = try #require(PlaybackEqualizerConfiguration.read(from: defaults))
+        #expect(configuration.bands.map(\.frequency) == ManualEqualizerSettings.frequencies)
+        #expect(configuration.bands[2].gain == 4)
+        #expect(configuration.bands[9].gain == -3)
+        #expect(configuration.preamp == -5)
+
+        defaults.set(PlaybackEqualizerMode.off.rawValue, forKey: keys.equalizerMode)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults) == nil)
+        defaults.set(PlaybackEqualizerMode.headphoneCorrection.rawValue, forKey: keys.equalizerMode)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults)?.bands == preset.bands)
+        defaults.set(PlaybackEqualizerMode.manual.rawValue, forKey: keys.equalizerMode)
+        #expect(PlaybackEqualizerConfiguration.read(from: defaults) == configuration)
+
+        manual.gains[0] = 50
+        let invalid = try #require(manual.encoded)
+        #expect(ManualEqualizerSettings.read(invalid) == .flat)
+        #expect(ManualEqualizerSettings.read("").configuration == nil)
+    }
+
     @Test("Previous can skip directly to the prior track")
     func alwaysPreviousBehavior() async throws {
         let (defaults, suite) = try isolatedDefaults()
@@ -160,7 +227,9 @@ struct PlaybackCustomizationTests {
         #expect(coordinator.state.duration == second.track.duration)
         #expect(coordinator.state.audioPath?.codec == second.track.codec)
     }
+}
 
+extension PlaybackCustomizationTests {
     @Test("A managed queue restores paused at the saved item and position")
     func queueRestoration() async throws {
         let (defaults, suite) = try isolatedDefaults()
@@ -203,6 +272,53 @@ struct PlaybackCustomizationTests {
         #expect(restored.repeatMode == .all)
         #expect(restoredBackend.loadRequests.first?.startTime == 37)
         #expect(restoredBackend.loadRequests.first?.autoplay == false)
+    }
+
+    @Test("Legacy queues restore and checkpoints leave the queue file intact")
+    func legacyQueueAndPositionCheckpoints() throws {
+        let (defaults, suite) = try isolatedDefaults()
+        let directory = FileManager.default.temporaryDirectory.appending(path: suite, directoryHint: .isDirectory)
+        try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+        defer {
+            defaults.removePersistentDomain(forName: suite)
+            try? FileManager.default.removeItem(at: directory)
+        }
+        let queueURL = directory.appending(path: "Queue.json")
+        let ids = (0 ..< 1000).map { _ in UUID() }
+        var queue = PlaybackQueueState(source: .allTracks, orderedTrackIDs: ids, startingAt: ids[0])
+        let legacy = PlaybackSessionSnapshot(queue: queue, repeatMode: .all, canonicalTrackIDs: ids, currentTime: 9)
+        try defaults.set(JSONEncoder().encode(legacy), forKey: CadencePreferences.Keys.playbackSession)
+
+        let store = PlaybackSessionStore(defaults: defaults, queueURL: queueURL)
+        #expect(store.load() == legacy)
+        let orderRevision = UUID()
+        store.save(
+            queue: queue, canonicalTrackIDs: ids, canonicalOrderRevision: orderRevision,
+            repeatMode: .all, currentTime: 12
+        )
+        let original = try Data(contentsOf: queueURL)
+        let next = queue.move(by: 1, wrapping: false)
+        #expect(next == ids[1])
+        store.save(
+            queue: queue, canonicalTrackIDs: ids, canonicalOrderRevision: orderRevision,
+            repeatMode: .one, currentTime: 20
+        )
+        #expect(try Data(contentsOf: queueURL) == original)
+
+        let restored = PlaybackSessionStore(defaults: defaults, queueURL: queueURL)
+        #expect(restored.load()?.currentTrackID == ids[1])
+        #expect(restored.load()?.currentTime == 20)
+        #expect(restored.load()?.repeatMode == .one)
+        #expect(defaults.data(forKey: CadencePreferences.Keys.playbackSession) == nil)
+        let cleared = queue.clearUpNext()
+        #expect(cleared)
+        store.save(
+            queue: queue, canonicalTrackIDs: ids, canonicalOrderRevision: orderRevision,
+            repeatMode: .one, currentTime: 21
+        )
+        #expect(restored.load()?.orderedTrackIDs == Array(ids.prefix(2)))
+        store.clear()
+        #expect(restored.load() == nil)
     }
 
     @Test("Playback resumes after a failed output route recovers when enabled")

@@ -26,46 +26,44 @@ struct RhythmParticle: Identifiable, Sendable {
     let travelOpacity: Double
 
     func sample(at time: TimeInterval) -> RhythmParticleSample? {
-        guard time >= startedAt, time < startedAt + lifetime else {
-            return nil
-        }
-        let elapsed = time - startedAt
-        let progress = elapsed / lifetime
-        let damping = exp(-drag * elapsed)
-        let travel = (1 - damping) / drag
-        let horizontalVelocity = velocity.dx * damping
-        let verticalVelocity = velocity.dy * damping + gravity * elapsed
-        let opacity = particleOpacity(at: progress)
-
-        return RhythmParticleSample(
-            position: CGPoint(
-                x: origin.x + emissionOffset.dx + velocity.dx * travel,
-                y: origin.y + emissionOffset.dy + velocity.dy * travel
-                    + gravity * elapsed * elapsed * 0.5
-            ),
-            size: size * (1 - smootherParticleStep(progress) * 0.55),
-            opacity: opacity,
-            shardAmount: 1 - smoothParticleStep(progress / 0.58),
-            rotation: atan2(verticalVelocity, horizontalVelocity)
-                + spin * elapsed
-        )
+        var input = animationInput
+        var frame = CadenceParticleFrame()
+        guard cadence_particle_sample(&input, time, &frame) else { return nil }
+        return RhythmParticleSample(frame: frame)
     }
 
     func isExpired(at time: TimeInterval) -> Bool {
         time >= startedAt + lifetime
     }
 
-    private func particleOpacity(at progress: Double) -> Double {
-        if progress <= 0.1 {
-            return peakOpacity * smoothParticleStep(progress / 0.1)
-        }
-        if progress <= 0.68 {
-            let travelProgress = (progress - 0.1) / 0.58
-            return peakOpacity
-                + (travelOpacity - peakOpacity) * travelProgress
-        }
-        return travelOpacity
-            * (1 - smootherParticleStep((progress - 0.68) / 0.32))
+    static let keyframeTimes = [0.0, 1.0 / 3.0, 2.0 / 3.0, 1.0]
+
+    static func animationFrames(for particles: [RhythmParticle]) -> [RhythmParticleSample] {
+        guard !particles.isEmpty else { return [] }
+        let inputs = particles.map(\.animationInput)
+        let times = keyframeTimes
+        var frames = [CadenceParticleFrame](repeating: CadenceParticleFrame(), count: inputs.count * times.count)
+        cadence_particle_keyframes(inputs, inputs.count, times, times.count, &frames)
+        return frames.map(RhythmParticleSample.init(frame:))
+    }
+
+    private var animationInput: CadenceParticle {
+        CadenceParticle(
+            origin_x: origin.x,
+            origin_y: origin.y,
+            offset_x: emissionOffset.dx,
+            offset_y: emissionOffset.dy,
+            velocity_x: velocity.dx,
+            velocity_y: velocity.dy,
+            gravity: gravity,
+            drag: drag,
+            size: size,
+            spin: spin,
+            started_at: startedAt,
+            lifetime: lifetime,
+            peak_opacity: peakOpacity,
+            travel_opacity: travelOpacity
+        )
     }
 }
 
@@ -154,15 +152,16 @@ struct RhythmParticleSimulation: Sendable {
     }
 }
 
-private func smoothParticleStep(_ progress: Double) -> Double {
-    let value = min(max(progress, 0), 1)
-    return value * value * (3 - 2 * value)
-}
-
-private func smootherParticleStep(_ progress: Double) -> Double {
-    let value = min(max(progress, 0), 1)
-    return value * value * value
-        * (value * (value * 6 - 15) + 10)
+private extension RhythmParticleSample {
+    init(frame: CadenceParticleFrame) {
+        self.init(
+            position: CGPoint(x: frame.x, y: frame.y),
+            size: frame.size,
+            opacity: frame.opacity,
+            shardAmount: frame.shard,
+            rotation: frame.rotation
+        )
+    }
 }
 
 private func particleRandom(

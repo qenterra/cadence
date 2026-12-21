@@ -31,8 +31,7 @@ struct CadenceApp: App {
         )
         _updateController = State(
             initialValue: CadenceUpdateController(
-                startsUpdater:
-                !CadenceLaunchEnvironment.shouldUsePreviewLibrary(),
+                startsUpdater: !CadenceLaunchEnvironment.shouldUsePreviewLibrary(),
                 notificationController: notificationController
             )
         )
@@ -115,7 +114,7 @@ struct CadenceApp: App {
             }
 
             CommandMenu("Playback") {
-                Button("Play or Pause") {
+                Button(model.isPlaying ? String(localized: "Pause") : String(localized: "Play")) {
                     AppCommandRouter(model: model).handle(
                         .togglePlayback,
                         focus: .none
@@ -139,6 +138,17 @@ struct CadenceApp: App {
                     )
                 }
                 .keyboardShortcut(.rightArrow, modifiers: .command)
+
+                Picker(
+                    "Repeat",
+                    selection: Binding(get: { model.repeatMode }, set: { model.repeatMode = $0 })
+                ) {
+                    Text("Repeat Off").tag(RepeatMode.off)
+                    Text("Repeat All").tag(RepeatMode.all)
+                    Text("Repeat One").tag(RepeatMode.one)
+                }
+                .pickerStyle(.menu)
+                .disabled(model.currentPlaybackTrack == nil)
 
                 Divider()
 

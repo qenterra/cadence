@@ -1,11 +1,6 @@
 import QenTerraMediaComponents
 import SwiftUI
 
-enum NowPlayingPanelPresentation {
-    static let showsRedundantHeaderTitle = false
-    static let showsUpNextSectionTitle = false
-}
-
 extension ProductionNowPlayingView {
     @ViewBuilder
     var playbackFailure: some View {
@@ -63,7 +58,10 @@ extension ProductionNowPlayingView {
                         isPresented: $isAudioDetailsPresented,
                         arrowEdge: .bottom
                     ) {
-                        AudioDetailsPopover(presentation: presentation)
+                        AudioDetailsPopover(
+                            presentation: presentation,
+                            analysis: model.playbackCoordinator?.currentAudioAnalysis
+                        )
                     }
                 }
 

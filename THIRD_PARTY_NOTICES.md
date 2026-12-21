@@ -6,8 +6,8 @@ runtime dependencies:
 | Package | Version | Role | License | Source |
 | --- | --- | --- | --- | --- |
 | QenTerra Design System | `1.0.2` | Shared foundations, audio analysis, design tokens, components, and media presentation | MIT | [QenTerra/design-system](https://github.com/QenTerra/design-system) |
-| GRDB.swift | `7.11.1` | Derived lyrics full-text index and catalog-migration validation | MIT | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
-| Sparkle | `2.9.6` | Signed in-app software updates | MIT | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
+| GRDB.swift | `7.12.1` | SQLite catalog, search indexes, and migration checks | MIT | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
+| Sparkle | `2.11.0` | Signed in-app software updates | MIT | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
 
 Verbatim license texts and required notices are stored in
 `Sources/Cadence/Resources/ThirdPartyLicenses` and are copied into source-built
@@ -19,6 +19,21 @@ authority for that release.
 The published `1.0.0` downloads predate the bundled-license correction and do
 not contain these files; correct this in the next release instead of silently
 replacing an existing release asset.
+
+## Headphone equalizer presets
+
+The AKG K371, Sennheiser HD 600, Sennheiser HD 650, and Sony WH-1000XM4
+parametric profiles come from [AutoEq](https://github.com/jaakkopasanen/AutoEq),
+calculated using oratory1990 measurements. The AutoEq MIT license is bundled as
+`Sources/Cadence/Resources/ThirdPartyLicenses/AutoEq.txt`.
+
+## Rust audio processing
+
+Cadence uses Symphonia and symphonia-opus for Ogg Vorbis and Opus decoding,
+Wavicle for mono and stereo lossless WavPack, Lofty for audio tags and cover art,
+ebur128 for loudness and true peak, and rusty-chromaprint for acoustic fingerprints.
+The bundled `Sources/Cadence/Resources/ThirdPartyLicenses/RustAudio.txt` lists
+the pinned releases, corresponding source downloads, and license notices.
 
 ## Apple frameworks
 

@@ -10,11 +10,19 @@ final class PCMPlaybackBackend: PlaybackBackend {
     let engine = AVAudioEngine()
     let playerNode = AVAudioPlayerNode()
     let gainUnit = AVAudioUnitEQ(numberOfBands: 1)
+    let equalizerUnit = AVAudioUnitEQ(numberOfBands: HeadphoneEQPreset.maximumBands)
+    private var equalizerConfiguration: PlaybackEqualizerConfiguration?
     let bassMeter: PCMBassLevelMeter
     let bassAnalyzer: PCMBassAnalyzer
     var currentItem: ScheduledPCMItem?
     var preparedItem: ScheduledPCMItem?
     var progressTask: Task<Void, Never>?
+    var streamWorkers: [UInt64: Task<Void, Never>] = [:]
+    var streamReady: Set<UInt64> = []
+    var streamFinalized: Set<UInt64> = []
+    var streamFrameCounts: [UInt64: AVAudioFramePosition] = [:]
+    var pendingStreamSuccessor: ScheduledPCMItem?
+    var streamFailure: (any Error)?
     var trebleRampTask: Task<Void, Never>?
     var currentStartSample: AVAudioFramePosition = 0
     var currentScheduledEndSample: AVAudioFramePosition = 0
@@ -47,11 +55,10 @@ final class PCMPlaybackBackend: PlaybackBackend {
         trebleBand.bypass = false
         engine.attach(playerNode)
         engine.attach(gainUnit)
-        engine.connect(
-            playerNode,
-            to: gainUnit,
-            format: nil
-        )
+        engine.attach(equalizerUnit)
+        equalizerUnit.bypass = true
+        engine.connect(playerNode, to: equalizerUnit, format: nil)
+        engine.connect(equalizerUnit, to: gainUnit, format: nil)
         engine.connect(
             gainUnit,
             to: engine.mainMixerNode,
@@ -84,6 +91,7 @@ final class PCMPlaybackBackend: PlaybackBackend {
             startTime: request.startTime,
             autoplay: request.autoplay
         )
+        try await waitForStreamingStart(generation: scheduleGeneration)
         if request.autoplay {
             await setPresentationGain(1, duration: .milliseconds(90))
         }
@@ -93,10 +101,12 @@ final class PCMPlaybackBackend: PlaybackBackend {
     func prepareNext(
         _ track: ResolvedPlaybackTrack?
     ) async throws {
-        guard preparedItem?.resolved.track.id != track?.track.id else {
+        if let currentItem, currentItem.file == nil, !streamFinalized.contains(currentSegmentTicket) {
+            let candidate = try track.map { try scheduledItem($0, startTime: 0) }
+            pendingStreamSuccessor = candidate.flatMap { isGaplessCompatible(currentItem, $0) ? $0 : nil }
             return
         }
-        guard let currentItem else {
+        guard preparedItem?.resolved.track.id != track?.track.id, let currentItem else {
             return
         }
         if preparedItem == nil, let track {
@@ -127,6 +137,7 @@ final class PCMPlaybackBackend: PlaybackBackend {
             startTime: currentPlaybackTime,
             autoplay: isPlaying
         )
+        try await waitForStreamingStart(generation: scheduleGeneration)
     }
 
     func verifyStart(
@@ -227,6 +238,7 @@ final class PCMPlaybackBackend: PlaybackBackend {
             startTime: time,
             autoplay: isPlaying
         )
+        try await waitForStreamingStart(generation: scheduleGeneration)
         if resumesPlayback {
             await setPresentationGain(1, duration: .milliseconds(42))
         }
@@ -242,6 +254,41 @@ final class PCMPlaybackBackend: PlaybackBackend {
     func setVolume(_ volume: Float) {
         userVolume = min(max(volume, 0), 1)
         applyGain()
+    }
+
+    func setEqualizer(_ correction: PlaybackEqualizerConfiguration?) {
+        guard correction != equalizerConfiguration else { return }
+        equalizerConfiguration = correction
+        applyEqualizer(sampleRate: currentItem?.sampleRate ?? 48000)
+    }
+
+    func applyEqualizer(sampleRate: Double) {
+        guard let correction = equalizerConfiguration else {
+            equalizerUnit.bypass = true
+            return
+        }
+        equalizerUnit.globalGain = correction.preamp
+        for (index, band) in equalizerUnit.bands.enumerated() {
+            guard correction.bands.indices.contains(index) else {
+                band.bypass = true
+                continue
+            }
+            let filter = correction.bands[index]
+            guard filter.gain != 0, filter.frequency < sampleRate * 0.49 else {
+                band.bypass = true
+                continue
+            }
+            band.filterType = switch filter.kind {
+            case .peak: .parametric
+            case .lowShelf: .resonantLowShelf
+            case .highShelf: .resonantHighShelf
+            }
+            band.frequency = Float(filter.frequency)
+            band.gain = Float(filter.gain)
+            band.bandwidth = filter.bandwidth
+            band.bypass = false
+        }
+        equalizerUnit.bypass = false
     }
 
     func setNormalizationGain(_ gain: Float) {
@@ -294,6 +341,7 @@ final class PCMPlaybackBackend: PlaybackBackend {
     }
 
     func stop() {
+        cancelStreams()
         progressTask?.cancel()
         progressTask = nil
         cancelTrebleRamp()
@@ -324,11 +372,12 @@ final class PCMPlaybackBackend: PlaybackBackend {
 
 struct ScheduledPCMItem {
     let resolved: ResolvedPlaybackTrack
-    let file: AVAudioFile
+    let file: AVAudioFile?
+    let format: AVAudioFormat
     let startingFrame: AVAudioFramePosition
     let frameCount: AVAudioFrameCount
 
     var sampleRate: Double {
-        file.processingFormat.sampleRate
+        format.sampleRate
     }
 }

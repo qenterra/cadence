@@ -308,8 +308,8 @@ private extension ProductionTagsView {
             }
 
             CadencePageHeader(
-                selectedTag?.displayPath ?? "Tags",
-                subtitle: "\(taggedTracks.count) tracks"
+                selectedTag?.displayPath ?? NavigationDestination.tags.title,
+                subtitle: CatalogCountCaption.tracks(taggedTracks.count)
             ) {
                 if selectedTag != nil {
                     Button("Edit", systemImage: "pencil") {

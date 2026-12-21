@@ -94,6 +94,64 @@ enum CatalogDescriptionPolicy {
 }
 
 extension LibraryRepository {
+    func offlineSelectionName(_ selection: CloudOfflineSelection) throws -> String? {
+        switch selection {
+        case let .track(id): try trackRecord(id: id)?.title
+        case let .album(id): try albumRecord(id: id)?.title
+        case let .playlist(id): try playlistRecord(id: id)?.name
+        }
+    }
+
+    func importPlaylist(name proposedName: String, orderedIDs: [UUID]) throws -> UUID {
+        let occupied = try Set(modelContext.fetch(FetchDescriptor<PlaylistRecord>()).map(\.normalizedName))
+        let base = String(proposedName.prefix(72))
+        var candidate = base
+        var sequence = 2
+        while occupied.contains(SearchNormalizer.normalize(candidate)) {
+            candidate = "\(base) (\(sequence))"
+            sequence += 1
+        }
+        let record = try PlaylistRecord(name: validatedPlaylistName(candidate))
+        modelContext.insert(record)
+        var inserted: Set<UUID> = []
+        var position = 0
+        for start in stride(from: 0, to: orderedIDs.count, by: 100) {
+            let batch = Array(orderedIDs[start ..< min(start + 100, orderedIDs.count)])
+            let valid = try Set(trackRecords(ids: batch).map(\.id))
+            for id in batch where valid.contains(id) && inserted.insert(id).inserted {
+                modelContext.insert(PlaylistEntryRecord(playlistID: record.id, trackID: id, position: position))
+                position += 1
+            }
+        }
+        do {
+            try modelContext.save()
+            return record.id
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
+    }
+
+    func playlistMediaEntries(id: UUID) throws -> [LibraryMediaEntry] {
+        _ = try requiredPlaylistRecord(id: id)
+        let predicate = #Predicate<PlaylistEntryRecord> { $0.playlistID == id }
+        let descriptor = FetchDescriptor(predicate: predicate, sortBy: [SortDescriptor(\.position)])
+        let order = try modelContext.fetch(descriptor).map(\.trackID)
+        var media: [LibraryMediaEntry] = []
+        for start in stride(from: 0, to: order.count, by: 100) {
+            let batch = Array(order[start ..< min(start + 100, order.count)])
+            let tracks = try Dictionary(uniqueKeysWithValues: trackRecords(ids: batch).map { ($0.id, $0) })
+            media.append(contentsOf: batch.compactMap { id in
+                tracks[id].map {
+                    LibraryMediaEntry(
+                        id: $0.id, title: $0.title, path: $0.relativeMediaPath, contentHash: $0.contentHash
+                    )
+                }
+            })
+        }
+        return media
+    }
+
     func playlists() throws -> [LibraryPlaylistProjection] {
         let records = try modelContext.fetch(
             FetchDescriptor<PlaylistRecord>(
@@ -103,6 +161,7 @@ extension LibraryRepository {
                 ]
             )
         )
+        guard !records.isEmpty else { return [] }
         let entries = try modelContext.fetch(
             FetchDescriptor<PlaylistEntryRecord>()
         )
@@ -155,13 +214,35 @@ extension LibraryRepository {
         )
     }
 
+    func orderedPlaylistTrackIDs(_ playlistID: UUID) throws -> [UUID] {
+        _ = try requiredPlaylistRecord(id: playlistID)
+        let predicate = #Predicate<PlaylistEntryRecord> { $0.playlistID == playlistID }
+        var descriptor = FetchDescriptor(
+            predicate: predicate, sortBy: [SortDescriptor(\.position), SortDescriptor(\.id)]
+        )
+        descriptor.propertiesToFetch = [\.trackID]
+        return try modelContext.fetch(descriptor).map(\.trackID)
+    }
+
+    func movePlaylistTracks(_ playlistID: UUID, moving: Set<UUID>, before anchor: UUID?) throws {
+        let order = try orderedPlaylistTrackIDs(playlistID)
+        let moved = order.filter(moving.contains)
+        guard !moved.isEmpty, anchor.map(moving.contains) != true else { return }
+        var remaining = order.filter { !moving.contains($0) }
+        let index = anchor.flatMap(remaining.firstIndex) ?? remaining.endIndex
+        remaining.insert(contentsOf: moved, at: index)
+        if remaining != order {
+            try reorderPlaylist(playlistID: playlistID, orderedTrackIDs: remaining)
+        }
+    }
+
     func createPlaylist(
         name requestedName: String
     ) throws -> LibraryPlaylistProjection {
         let name = try validatedPlaylistName(requestedName)
         let record = PlaylistRecord(name: name)
         modelContext.insert(record)
-        try modelContext.save()
+        try savePlaylistMutation()
         return LibraryPlaylistProjection(
             id: record.id,
             name: record.name,
@@ -200,7 +281,7 @@ extension LibraryRepository {
         playlist.userDescription = CatalogDescriptionPolicy.normalized(
             userDescription
         )
-        try modelContext.save()
+        try savePlaylistMutation()
     }
 
     func deletePlaylist(
@@ -210,12 +291,12 @@ extension LibraryRepository {
         let entryPredicate = #Predicate<PlaylistEntryRecord> {
             $0.playlistID == id
         }
-        try modelContext.delete(
-            model: PlaylistEntryRecord.self,
-            where: entryPredicate
-        )
+        let entries = try modelContext.fetch(FetchDescriptor(predicate: entryPredicate))
+        for entry in entries {
+            modelContext.delete(entry)
+        }
         modelContext.delete(playlist)
-        try modelContext.save()
+        try savePlaylistMutation()
     }
 
     func addToPlaylist(
@@ -250,7 +331,7 @@ extension LibraryRepository {
             position += 1
         }
         playlist.modifiedAt = .now
-        try modelContext.save()
+        try savePlaylistMutation()
     }
 
     func removeFromPlaylist(
@@ -265,10 +346,10 @@ extension LibraryRepository {
             $0.playlistID == playlistID
                 && trackIDs.contains($0.trackID)
         }
-        try modelContext.delete(
-            model: PlaylistEntryRecord.self,
-            where: predicate
-        )
+        let entries = try modelContext.fetch(FetchDescriptor(predicate: predicate))
+        for entry in entries {
+            modelContext.delete(entry)
+        }
         try normalizePlaylistPositions(playlistID: playlistID)
     }
 
@@ -281,7 +362,7 @@ extension LibraryRepository {
             $0.playlistID == playlistID
         }
         let entries = try modelContext.fetch(
-            FetchDescriptor(predicate: predicate)
+            FetchDescriptor(predicate: predicate, sortBy: [SortDescriptor(\.position), SortDescriptor(\.id)])
         )
         let entriesByTrackID = Dictionary(
             uniqueKeysWithValues: entries.map { ($0.trackID, $0) }
@@ -291,13 +372,16 @@ extension LibraryRepository {
             entriesByTrackID[$0] != nil && seen.insert($0).inserted
         }
         let remainder = entries
-            .sorted { $0.position < $1.position }
             .map(\.trackID)
             .filter { seen.insert($0).inserted }
         for (position, trackID) in (requested + remainder).enumerated() {
-            entriesByTrackID[trackID]?.position = position
+            if let entry = entriesByTrackID[trackID], entry.position != position {
+                entry.position = position
+            }
         }
-        try modelContext.save()
+        if modelContext.hasChanges {
+            try savePlaylistMutation()
+        }
     }
 
     func playlistTrackIDs(
@@ -378,13 +462,24 @@ private extension LibraryRepository {
         let entries = try modelContext.fetch(
             FetchDescriptor(
                 predicate: predicate,
-                sortBy: [SortDescriptor(\.position)]
+                sortBy: [SortDescriptor(\.position), SortDescriptor(\.id)]
             )
         )
-        for (position, entry) in entries.enumerated() {
+        for (position, entry) in entries.enumerated() where entry.position != position {
             entry.position = position
         }
-        try modelContext.save()
+        if modelContext.hasChanges {
+            try savePlaylistMutation()
+        }
+    }
+
+    func savePlaylistMutation() throws {
+        do {
+            try modelContext.save()
+        } catch {
+            modelContext.rollback()
+            throw error
+        }
     }
 
     func validatedPlaylistName(

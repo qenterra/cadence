@@ -1,7 +1,7 @@
 # Architecture
 
 Cadence is a sandboxed SwiftUI and AppKit application using Swift 6 strict concurrency,
-SwiftData, AVFoundation, and native macOS media services.
+SwiftData models, a GRDB-backed catalog, Rust audio processing, AVFoundation, and native macOS media services.
 
 ## Runtime flow
 
@@ -10,7 +10,7 @@ flowchart LR
     UI["SwiftUI features"] -->|"intent"| Model["CadenceAppModel<br/>@MainActor"]
     Model --> Store["LibraryStore"]
     Store --> Repository["LibraryRepository"]
-    Repository --> SwiftData["SwiftData catalog<br/>sandboxed Application Support"]
+    Repository --> Catalog["GRDB-backed SwiftData store<br/>sandboxed Application Support"]
     Repository --> Search["GRDB lyrics-search index<br/>sandboxed Application Support"]
     Model --> Import["ImportCoordinator"]
     Import --> Inspector["Inspection and duplicate review"]
@@ -42,17 +42,18 @@ opt-in test harness backed by an in-memory SwiftData repository.
 
 ## Persistence
 
-`LibraryRepository` owns the SwiftData model container and migrations.
+`LibraryRepository` reads and writes SwiftData models through a model container.
 `LibraryStore` provides paged catalog access and derived counts to the UI.
 Production state does not load the complete music library into a second
-in-memory cache. The live SwiftData store and derived lyrics-search database
+in-memory cache. The live catalog and derived lyrics-search database
 stay in the app container's Application Support directory, keyed by the
 managed folder's stable library identity. This keeps SQLite and its WAL files
 off external volumes and file-provider storage.
 
-GRDB maintains the derived FTS5 lyrics-search index and performs SQLite
-integrity checks and WAL consolidation during local-catalog migration.
-SwiftData remains the canonical catalog and schema owner.
+New production catalogs use a GRDB-backed SwiftData store. When opening a
+legacy catalog, Cadence copies it to a recovery directory, imports its models
+into a staged database, and validates that database before replacing the
+active catalog. GRDB also maintains a separate, rebuildable FTS5 lyrics index.
 
 The current schema stores tracks, albums, artists, artwork, tags, assignments,
 exclusions, playlists, smart collections, lyrics references, playback fields,
@@ -90,7 +91,7 @@ opened successfully before Cadence removes the old copy. A failed open rolls
 the local copy back and leaves the package store intact.
 
 Import inspection is read-only. Confirmed work enters `Staging`, validates
-copied content, writes the SwiftData transaction, and moves complete artifacts
+copied content, commits the catalog transaction, and moves complete artifacts
 into their managed locations. A durable manifest supports recovery or rollback.
 Original source files remain untouched.
 
@@ -154,3 +155,27 @@ xcodegen generate --spec project.yml
 ```
 
 Regenerate before checking the project into Git.
+
+## Library activity and portable changes
+
+The library identity and track UUIDs identify the catalog and media across a
+location change. A linked track additionally contains the source UUID and its
+relative path. Only this logical path travels in the catalog. Security-scoped
+bookmarks stay in the local library's Application Support directory.
+
+Each device owns one versioned presence record in `Metadata/Devices`.
+Presence reports describe an observed state and do not authorize catalog
+writes. Startup checks the remote catalog revision without creating a new
+snapshot. A local save marks the catalog dirty before the sync worker can
+publish it. In a snapshot conflict, either catalog can be selected and both
+versions are saved for recovery.
+
+For a second editing client, use a per-library, versioned change stream
+independent of file delivery. An operation includes a stable operation ID,
+its device ID, and the affected track, playlist, or playlist-entry UUID.
+Favorite assignments and deletions carry a logical clock with device ID as a
+deterministic tie-breaker. Playlist membership and order use independent
+operations, so concurrent additions survive and deletion does not resurrect
+an older entry. Keep deletion records until known clients have acknowledged
+them. A compact snapshot can seed a fresh client, followed by idempotent
+replay of outstanding operations.

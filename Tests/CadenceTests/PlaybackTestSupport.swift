@@ -237,6 +237,7 @@ actor PlaybackTestBassEnvelopeLoader {
 @MainActor
 final class PlaybackTestSystemMediaSession: SystemMediaSessionControlling {
     private(set) var activationCount = 0
+    var onUpdate: ((PlaybackCoordinatorState) -> Void)?
     private(set) var states: [PlaybackCoordinatorState] = []
     private(set) var clearCount = 0
     private(set) var preferredSkipInterval: TimeInterval?
@@ -255,6 +256,7 @@ final class PlaybackTestSystemMediaSession: SystemMediaSessionControlling {
         state: PlaybackCoordinatorState
     ) {
         states.append(state)
+        onUpdate?(state)
     }
 
     func clear() {

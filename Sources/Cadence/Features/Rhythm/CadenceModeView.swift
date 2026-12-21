@@ -258,9 +258,7 @@ struct CadenceModeView: View {
         if let visualQAPresentationTime {
             lyricStack(
                 lyricDocument,
-                activeLineID: SynchronizedLyricTimeline(
-                    document: lyricDocument
-                ).activeLineID(at: visualQAPresentationTime)
+                activeLineID: lyricDocument.timeline.activeLineID(at: visualQAPresentationTime)
             )
         } else {
             let projectedActiveLineID = LyricDocumentLineProjection
@@ -491,7 +489,7 @@ private struct CadenceModeLyricStack: View {
     }
 
     private var contentLines: [LyricLine] {
-        document.lines.filter { !$0.isBlank }
+        document.timeline.contentLines
     }
 }
 

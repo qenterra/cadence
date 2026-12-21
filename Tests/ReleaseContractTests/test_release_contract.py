@@ -293,12 +293,17 @@ class DependencyResolutionContractTests(unittest.TestCase):
             ).read_text(encoding="utf-8")
         )
 
-        self.assertIn("exactVersion: 2.9.6", project)
+        self.assertIn(
+            "  Sparkle:\n"
+            "    url: https://github.com/sparkle-project/Sparkle.git\n"
+            "    exactVersion: 2.11.0\n",
+            project,
+        )
         sparkle = next(pin for pin in resolved["pins"] if pin["identity"] == "sparkle")
-        self.assertEqual(sparkle["state"]["version"], "2.9.6")
+        self.assertEqual(sparkle["state"]["version"], "2.11.0")
         self.assertEqual(
             sparkle["state"]["revision"],
-            "ac2def288cbff5cfc7df3ffef6abdf45b72bcb0a",
+            "bef2743ccad93e1c04e70c44cd80252d90d2637f",
         )
 
 
@@ -360,6 +365,50 @@ class ProductVerificationPlanTests(unittest.TestCase):
                       and item.get("isa") == "PBXNativeTarget")
         target["productType"] = "com.apple.product-type.application"
         with self.assertRaisesRegex(ValueError, "must remain a bundle"):
+            validate_plan(objects, scheme)
+
+
+    def test_rust_archive_build_is_shared_and_sandbox_exception_is_build_only(self):
+        from inspect_cadence_product_build import load_plan
+
+        objects, _ = load_plan(ROOT)
+        targets = {value.get("name"): (key, value) for key, value in objects.items()
+                   if value.get("isa") in {"PBXNativeTarget", "PBXAggregateTarget"}}
+        self.assertIn("CadenceRustCore", targets)
+        rust_id, rust_target = targets["CadenceRustCore"]
+        self.assertEqual(rust_target["isa"], "PBXAggregateTarget")
+        self.assertNotIn("productReference", rust_target)
+        phases = [objects[key] for key in rust_target.get("buildPhases", [])]
+        self.assertEqual(len(phases), 1)
+        self.assertEqual(phases[0]["isa"], "PBXShellScriptBuildPhase")
+        self.assertIn('scripts/build_rust.sh', phases[0]["shellScript"])
+        self.assertIn("$(CADENCE_RUST_BUILD_DIR)/libcadence_core.a", phases[0]["outputPaths"])
+        for name, (_, target) in targets.items():
+            configurations = objects[target["buildConfigurationList"]]["buildConfigurations"]
+            for key in configurations:
+                settings = objects[key]["buildSettings"]
+                if name == "CadenceRustCore":
+                    self.assertEqual(settings["ENABLE_USER_SCRIPT_SANDBOXING"], "NO")
+                else:
+                    self.assertNotEqual(settings.get("ENABLE_USER_SCRIPT_SANDBOXING"), "NO", name)
+                if name in {"Cadence", "CadenceProductVerification", "CadenceTestHost"}:
+                    self.assertEqual(settings["SWIFT_OBJC_BRIDGING_HEADER"], "Rust/CadenceCore.h")
+                    self.assertIn("$(CADENCE_RUST_BUILD_DIR)/libcadence_core.a", settings["OTHER_LDFLAGS"])
+        for name in ("Cadence", "CadenceProductVerification", "CadenceTestHost"):
+            _, target = targets[name]
+            self.assertIn(rust_id, [objects[key].get("target") for key in target["dependencies"]])
+        rust_build = (ROOT / "scripts/build_rust.sh").read_text(encoding="utf-8")
+        self.assertIn("cargo build --locked --release", rust_build)
+        self.assertIn("--target aarch64-apple-darwin", rust_build)
+
+    def test_verification_rejects_an_indirect_product_dependency(self):
+        from inspect_cadence_product_build import load_plan, validate_plan
+
+        objects, scheme = load_plan(ROOT)
+        rust = next(value for value in objects.values() if value.get("name") == "CadenceRustCore"
+                    and value.get("isa") == "PBXAggregateTarget")
+        rust["dependencies"] = ["unexpected-product-dependency"]
+        with self.assertRaisesRegex(ValueError, "cannot build or register"):
             validate_plan(objects, scheme)
 
 

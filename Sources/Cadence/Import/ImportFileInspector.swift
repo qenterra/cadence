@@ -10,6 +10,22 @@ protocol ImportFileInspecting: Sendable {
         audio: ScannedSourceFile,
         among files: [ScannedSourceFile]
     ) async throws -> ImportInspectionDraft
+
+    func inspect(
+        audio: ScannedSourceFile,
+        among files: [ScannedSourceFile],
+        sidecar: LyricsMatch
+    ) async throws -> ImportInspectionDraft
+}
+
+extension ImportFileInspecting {
+    func inspect(
+        audio: ScannedSourceFile,
+        among files: [ScannedSourceFile],
+        sidecar _: LyricsMatch
+    ) async throws -> ImportInspectionDraft {
+        try await inspect(audio: audio, among: files)
+    }
 }
 
 struct ImportFileInspector: ImportFileInspecting {
@@ -31,28 +47,43 @@ struct ImportFileInspector: ImportFileInspecting {
         audio: ScannedSourceFile,
         among files: [ScannedSourceFile]
     ) async throws -> ImportInspectionDraft {
+        try await inspect(
+            audio: audio,
+            among: files,
+            sidecar: lyricsMatcher.match(audio: audio, among: files)
+        )
+    }
+
+    func inspect(
+        audio: ScannedSourceFile,
+        among _: [ScannedSourceFile],
+        sidecar: LyricsMatch
+    ) async throws -> ImportInspectionDraft {
         try Task.checkCancellation()
 
         do {
-            let attributes = try FileManager.default.attributesOfItem(
-                atPath: audio.url.path
+            let stamp = try AudioFileStamp(url: audio.url)
+            let inspection = try await AudioFeatureCache.inspect(
+                audio.url, stamp: stamp, reader: metadataReader, hasher: hasher
             )
-            let size = (attributes[.size] as? NSNumber)?.int64Value ?? 0
-            let metadata = try await metadataReader.read(url: audio.url)
-            let contentHash = try await hasher.sha256(of: audio.url)
+            let metadata = inspection.metadata
+            let fingerprint = try await AudioFeatureAnalyzer.fingerprint(
+                url: audio.url, hash: inspection.sha256, duration: metadata.duration, stamp: stamp
+            )
+            guard try AudioFileStamp(url: audio.url) == stamp else { throw CocoaError(.fileReadCorruptFile) }
             let lyrics = lyricsInspection(
-                audio: audio,
-                among: files,
+                sidecar: sidecar,
                 embedded: metadata.embeddedLyrics
             )
 
             return ImportInspectionDraft(
                 sourceFile: audio,
-                sizeInBytes: size,
+                sizeInBytes: stamp.size,
                 metadata: metadata,
-                contentHash: contentHash,
+                contentHash: inspection.sha256,
                 lyrics: lyrics,
-                failure: nil
+                failure: nil,
+                fingerprint: fingerprint
             )
         } catch is CancellationError {
             throw CancellationError()
@@ -69,15 +100,14 @@ struct ImportFileInspector: ImportFileInspecting {
     }
 
     private func lyricsInspection(
-        audio: ScannedSourceFile,
-        among files: [ScannedSourceFile],
+        sidecar: LyricsMatch,
         embedded: EmbeddedLyricsPayload?
     ) -> ImportLyricsInspection {
         ImportLyricsResolver().resolve(
-            sidecar: lyricsMatcher.match(audio: audio, among: files),
+            sidecar: sidecar,
             embedded: embedded
         ) { url in
-            try String(contentsOf: url, encoding: .utf8)
+            try LineLevelLRC.read(url)
         }
     }
 }

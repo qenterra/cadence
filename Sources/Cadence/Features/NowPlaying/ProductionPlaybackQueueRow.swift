@@ -2,6 +2,7 @@ import QenTerraMediaComponents
 import SwiftUI
 
 struct ProductionPlaybackQueueRow: View {
+    @Environment(\.colorScheme) private var colorScheme
     @Bindable var model: CadenceAppModel
 
     let item: PlaybackQueueTrackProjection
@@ -24,6 +25,7 @@ struct ProductionPlaybackQueueRow: View {
             contextMenu: { contextMenu },
             dragPreview: { dragPreview }
         )
+        .foregroundStyle(.primary, .secondary, queueUtilityStyle)
         .overlay(alignment: .bottom) {
             Rectangle()
                 .fill(CadenceTheme.separator)
@@ -33,6 +35,16 @@ struct ProductionPlaybackQueueRow: View {
 }
 
 private extension ProductionPlaybackQueueRow {
+    var queueUtilityStyle: AnyShapeStyle {
+        // The shared row uses tertiary for both the duration and the active drag handle.
+        // On light surfaces even secondary is too faint for this small text.
+        if colorScheme == .light {
+            AnyShapeStyle(Color.primary.opacity(0.75))
+        } else {
+            AnyShapeStyle(.secondary)
+        }
+    }
+
     var presentation: PlaybackQueueRowPresentation<UUID> {
         CadencePlayerAdapters.queueRow(
             CadenceQueueRowSnapshot(

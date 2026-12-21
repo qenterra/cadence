@@ -29,8 +29,10 @@ struct EmbeddedLyricsReader: Sendable {
         let unsynchronized = try await resolver.strings(
             rawKeys: Self.unsynchronizedKeys
         )
-        let candidates = synchronized + unsynchronized
+        return read(candidates: synchronized + unsynchronized)
+    }
 
+    func read(candidates: [String]) -> EmbeddedLyricsPayload? {
         for candidate in candidates {
             do {
                 let document = try LineLevelLRC.parse(

@@ -14,3 +14,5 @@ __pycache__/
 *.mobileprovision
 *.provisionprofile
 Secrets.xcconfig
+
+/Rust/target/

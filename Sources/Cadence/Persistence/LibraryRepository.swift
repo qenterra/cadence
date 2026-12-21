@@ -5,6 +5,27 @@ import SwiftData
 @ModelActor
 actor LibraryRepository {
     static let maximumPageSize = 200
+    var trackWindowOrders: [LibraryTrackQuery: TrackWindowOrder] = [:]
+    var playlistWindowMembership: PlaylistWindowMembership?
+    var playlistWindowOrder: PlaylistWindowOrder?
+
+    struct PlaylistWindowMembership {
+        let id: UUID
+        let version: TrackTableContentVersion
+        let ids: [UUID]
+    }
+
+    struct PlaylistWindowOrder {
+        let id: UUID
+        let version: TrackTableContentVersion
+        let sort: LibraryTrackSort
+        let ids: [UUID]
+    }
+
+    struct TrackWindowOrder {
+        let version: TrackTableContentVersion
+        let ids: [UUID]
+    }
 
     func tracksPage(
         after cursor: LibraryPageCursor? = nil,
@@ -87,6 +108,75 @@ actor LibraryRepository {
         return try playbackProjections(orderedRecords)
     }
 
+    func offlinePlaybackTracks(for selections: Set<CloudOfflineSelection>) throws -> [PlaybackTrack] {
+        var ids: Set<UUID> = []
+        for selection in selections {
+            try Task.checkCancellation()
+            switch selection {
+            case let .track(trackID):
+                ids.insert(trackID)
+            case let .album(albumID):
+                try ids.formUnion(playlistTrackIDs(albumID: albumID))
+            case let .playlist(playlistID):
+                let predicate = #Predicate<PlaylistEntryRecord> { $0.playlistID == playlistID }
+                let entries = try modelContext.fetch(FetchDescriptor(predicate: predicate))
+                ids.formUnion(entries.map(\.trackID))
+            }
+        }
+        return try Array(ids).chunked(maximumCount: 100).flatMap { try playbackTracks(ids: $0) }
+    }
+
+    func relocationAssetPaths() throws -> [String] {
+        var tracks = FetchDescriptor<TrackRecord>()
+        tracks.propertiesToFetch = [\.relativeMediaPath]
+        var lyrics = FetchDescriptor<LyricRecord>()
+        lyrics.propertiesToFetch = [\.relativePath]
+        var artwork = FetchDescriptor<ArtworkRecord>()
+        artwork.propertiesToFetch = [\.relativeOriginalPath]
+        return try modelContext.fetch(tracks).map(\.relativeMediaPath).filter { LinkedMediaPath($0) == nil }
+            + modelContext.fetch(lyrics).map(\.relativePath)
+            + modelContext.fetch(artwork).map(\.relativeOriginalPath)
+    }
+
+    func libraryMediaEntries(linkedOnly: Bool = false) throws -> [LibraryMediaEntry] {
+        var descriptor = if linkedOnly {
+            FetchDescriptor<TrackRecord>(predicate: #Predicate { $0.relativeMediaPath.starts(with: "Sources/") })
+        } else {
+            FetchDescriptor<TrackRecord>(sortBy: [SortDescriptor(\.normalizedTitle)])
+        }
+        descriptor.propertiesToFetch = [\.id, \.title, \.relativeMediaPath, \.contentHash]
+        return try modelContext.fetch(descriptor).map {
+            LibraryMediaEntry(id: $0.id, title: $0.title, path: $0.relativeMediaPath, contentHash: $0.contentHash)
+        }
+    }
+
+    func existingTrackIDs(in ids: [UUID]) throws -> Set<UUID> {
+        let requested = Set(ids)
+        var catalog = FetchDescriptor<TrackRecord>()
+        catalog.propertiesToFetch = [\.id]
+        if requested.count >= 4096, !modelContext.hasChanges,
+           try modelContext.fetchCount(catalog) / 2 <= requested.count {
+            catalog.includePendingChanges = false
+            var result: Set<UUID> = []
+            for record in try modelContext.fetch(catalog, batchSize: 1024) {
+                try Task.checkCancellation()
+                if requested.contains(record.id) {
+                    result.insert(record.id)
+                }
+            }
+            return result
+        }
+        var result: Set<UUID> = []
+        for chunk in Array(requested).chunked(maximumCount: 100) {
+            try Task.checkCancellation()
+            let predicate = #Predicate<TrackRecord> { chunk.contains($0.id) }
+            var descriptor = FetchDescriptor(predicate: predicate)
+            descriptor.propertiesToFetch = [\.id]
+            try result.formUnion(modelContext.fetch(descriptor).map(\.id))
+        }
+        return result
+    }
+
     func allTrackIDs() throws -> [UUID] {
         try modelContext.fetch(
             FetchDescriptor<TrackRecord>(
@@ -127,7 +217,7 @@ actor LibraryRepository {
         )
     }
 
-    private func committedHashes(
+    func committedHashes(
         in hashes: [String]
     ) throws -> Set<String> {
         var matches: Set<String> = []

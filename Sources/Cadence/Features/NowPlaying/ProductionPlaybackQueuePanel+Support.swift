@@ -4,6 +4,17 @@ import SwiftUI
 enum ProductionQueueSectionKind {
     case current
     case upNext
+
+    func title(itemCount: Int) -> String {
+        switch self {
+        case .current:
+            String(localized: "Now Playing")
+        case .upNext where itemCount > 0:
+            String(localized: "Up Next · \(itemCount.formatted())")
+        case .upNext:
+            String(localized: "Up Next")
+        }
+    }
 }
 
 enum ProductionQueueDropTarget: Equatable {

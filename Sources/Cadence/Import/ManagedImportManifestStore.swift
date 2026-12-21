@@ -49,13 +49,10 @@ struct ManagedImportManifestStore: Sendable {
                 try (directory.resourceValues(
                     forKeys: [.isDirectoryKey]
                 ).isDirectory) == true,
-                let importID = UUID(uuidString: directory.lastPathComponent)
-            else {
-                return nil
-            }
-            guard fileManager.fileExists(
-                atPath: manifestURL(importID: importID).path
-            ) else {
+                let importID = UUID(uuidString: directory.lastPathComponent),
+                fileManager.fileExists(
+                    atPath: manifestURL(importID: importID).path
+                ) else {
                 return nil
             }
             return try load(importID: importID)

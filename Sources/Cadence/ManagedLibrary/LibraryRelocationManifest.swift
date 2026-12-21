@@ -28,6 +28,7 @@ enum LibraryRelocationPhase: String, Codable, CaseIterable, Sendable {
     case copying
     case verifying
     case finalized
+    case uploading
     case destinationValidated
     case switched
     case sourceCleanup
@@ -101,6 +102,7 @@ extension LibraryRelocationPhase {
         case .copying: String(localized: "Copying Library")
         case .verifying: String(localized: "Verifying Library")
         case .finalized: String(localized: "Finalizing Package")
+        case .uploading: String(localized: "Uploading to iCloud Drive")
         case .destinationValidated: String(localized: "Opening Destination")
         case .switched: String(localized: "Switching Library")
         case .sourceCleanup: String(localized: "Cleaning Up Source")

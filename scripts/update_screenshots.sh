@@ -130,7 +130,7 @@ long_copy_home_image="$candidate_dir/qa-home-min-long-copy-dark.png"
 settings_image="$candidate_dir/cadence-settings.png"
 [[ -f "$settings_image" ]]
 [[ "$(sips -g pixelWidth "$settings_image" | tail -n 1 | awk '{print $2}')" == "1680" ]]
-for tab in general playback library interface shortcuts updates advanced about; do
+for tab in general playback library libraryActivity interface shortcuts updates advanced about; do
     for appearance in system light dark; do
         image="$candidate_dir/qa-settings-$tab-$appearance.png"
         [[ -f "$image" ]]

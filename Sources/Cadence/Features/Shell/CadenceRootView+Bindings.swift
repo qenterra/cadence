@@ -25,7 +25,7 @@ extension CadenceRootView {
     }
 
     var searchHelp: String {
-        "Search Library"
+        String(localized: "Search Library")
     }
 
     var shouldPresentProductionSearch: Bool {
@@ -38,9 +38,7 @@ extension CadenceRootView {
         Binding(
             get: { model.librarySession.store.catalogSearchQuery },
             set: { query in
-                Task {
-                    await model.librarySession.store.searchCatalog(query)
-                }
+                model.librarySession.store.enqueueCatalogSearch(query)
             }
         )
     }

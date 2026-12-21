@@ -94,6 +94,44 @@ struct PlaybackFailure: Equatable, Error, LocalizedError, Sendable {
 struct ResolvedPlaybackTrack: Hashable, Sendable {
     let track: PlaybackTrack
     let mediaURL: URL
+    var renderedMediaURL: URL?
+    var needsCloudDownload = false
+    var cachedMedia: CloudCachedMedia?
+    var streamsPCM = false
+    var temporaryAudio: PlaybackTemporaryAudio?
+    var belongsToCloudLibrary = false
+
+    var playbackURL: URL {
+        renderedMediaURL ?? cachedMedia?.url ?? mediaURL
+    }
+
+    var needsAudioRendering: Bool {
+        renderedMediaURL == nil && !streamsPCM && requiresExtendedDecoder
+    }
+
+    var requiresExtendedDecoder: Bool {
+        SupportedAudioFormat(pathExtension: mediaURL.pathExtension)?.usesExtendedDecoder == true
+    }
+
+    var needsPreparation: Bool {
+        needsCloudDownload || needsAudioRendering
+    }
+
+    func preparedForPlayback(backend: PlaybackBackendKind) async throws -> Self {
+        var prepared = self
+        if needsCloudDownload {
+            prepared.cachedMedia = try await CloudPlaybackCache.shared.prepare(mediaURL, hash: track.contentHash)
+            prepared.needsCloudDownload = false
+        }
+        if backend == .pcm, prepared.requiresExtendedDecoder {
+            prepared.streamsPCM = true
+            prepared.renderedMediaURL = nil
+            prepared.temporaryAudio = nil
+            return prepared
+        }
+        prepared.streamsPCM = false
+        return try await AudioRenderCache.shared.prepare(prepared)
+    }
 }
 
 extension PlaybackTrack {
@@ -118,9 +156,12 @@ extension PlaybackTrack {
             artworkID: artworkID,
             replayGainTrackGain: replayGainTrackGain,
             replayGainTrackPeak: replayGainTrackPeak,
+            replayGainAlbumGain: replayGainAlbumGain,
+            replayGainAlbumPeak: replayGainAlbumPeak,
             year: year,
             discNumber: discNumber,
-            trackNumber: trackNumber
+            trackNumber: trackNumber,
+            contentHash: contentHash
         )
     }
 }

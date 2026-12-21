@@ -28,15 +28,15 @@ struct LibraryFavoritesView: View {
                     scope: .favorites,
                     sort: favoriteSort
                 ),
-                contentVersion: store.allTracksWindowContentVersion
+                contentVersion: store.favoriteTracksWindowContentVersion
             )
         }
     }
 
     private var header: some View {
         CadencePageHeader(
-            "Favorites",
-            subtitle: "\(favoriteCount) saved"
+            NavigationDestination.favorites.title,
+            subtitle: String(localized: "\(favoriteCount) saved")
         ) {
             if section == .songs, !store.favoriteTrackIDs.isEmpty {
                 Button("Shuffle", systemImage: "shuffle") {
@@ -269,7 +269,7 @@ struct LibraryFavoritesView: View {
         FavoriteWindowConfigurationID(
             totalCount: store.favoriteTrackIDs.count,
             sort: favoriteSort,
-            contentVersion: store.allTracksWindowContentVersion
+            contentVersion: store.favoriteTracksWindowContentVersion
         )
     }
 

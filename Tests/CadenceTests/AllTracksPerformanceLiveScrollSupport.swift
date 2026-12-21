@@ -99,8 +99,7 @@ final class BenchmarkTrackScrollFixture {
         menuCatalogItemCount: Int = 0,
         usesWarmArtwork: Bool = false,
         isLiveScrolling: Bool = false,
-        actionMenuMaterializationPolicy:
-        TrackRowActionMenuMaterializationPolicy = .production
+        actionMenuMaterializationPolicy: TrackRowActionMenuMaterializationPolicy = .production
     ) {
         let baseRows = tests.makeTracks(count: Self.rowCount)
         let warmArtworkID = tests.deterministicUUID(591_001)
@@ -164,8 +163,7 @@ final class BenchmarkTrackScrollFixture {
             widths: tests.presentation.widths,
             contentMode: contentMode,
             columns: columns,
-            actionMenuMaterializationPolicy:
-            actionMenuMaterializationPolicy,
+            actionMenuMaterializationPolicy: actionMenuMaterializationPolicy,
             artworkLoader: artworkLoader,
             artworkWorkProbe: artworkWorkProbe,
             interactionState: interactionState,
@@ -482,8 +480,7 @@ private final class BenchmarkTrackRowSource: NSObject,
         widths: TrackTableResolvedWidths,
         contentMode: BenchmarkTrackRowContentMode,
         columns: [TrackTableColumn],
-        actionMenuMaterializationPolicy:
-        TrackRowActionMenuMaterializationPolicy,
+        actionMenuMaterializationPolicy: TrackRowActionMenuMaterializationPolicy,
         artworkLoader: ProductionArtworkLoader?,
         artworkWorkProbe: ProductionArtworkWorkProbe?,
         interactionState: TrackTableInteractionState,
@@ -569,8 +566,7 @@ private final class BenchmarkTrackRowSource: NSObject,
     private func makeCell() -> BenchmarkTrackHostingCell {
         let cell = BenchmarkTrackHostingCell(
             contentMode: contentMode,
-            actionMenuMaterializationPolicy:
-            actionMenuMaterializationPolicy,
+            actionMenuMaterializationPolicy: actionMenuMaterializationPolicy,
             probe: probe
         )
         cell.identifier = Self.cellID

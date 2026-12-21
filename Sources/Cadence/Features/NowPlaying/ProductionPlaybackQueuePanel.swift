@@ -40,9 +40,9 @@ struct ProductionPlaybackQueuePanel: View {
                     .font(.caption.weight(.semibold))
                     .foregroundStyle(.secondary)
                     .textCase(.uppercase)
-                Text(queue.map { queueSourceTitle($0.source) } ?? "No active queue")
+                Text(queue.map { queueSourceTitle($0.source) } ?? String(localized: "No active queue"))
                     .font(.caption2)
-                    .foregroundStyle(.tertiary)
+                    .foregroundStyle(.secondary)
             }
 
             Spacer()
@@ -64,16 +64,24 @@ struct ProductionPlaybackQueuePanel: View {
             }
             .disabled(selection.isEmpty)
 
-            Button("Clear", systemImage: "clear") {
-                if model.clearProductionQueue(undoManager: undoManager) {
-                    selection.removeAll()
-                    selectionAnchor = nil
-                }
+            ViewThatFits(in: .horizontal) {
+                clearUpNextButton.fixedSize()
+                clearUpNextButton.labelStyle(.iconOnly)
             }
-            .disabled(queue?.hasUpNext != true)
         }
         .buttonStyle(.borderless)
         .padding(.horizontal, 24)
         .frame(height: 58)
+    }
+
+    private var clearUpNextButton: some View {
+        Button("Clear Up Next", systemImage: "clear") {
+            if model.clearProductionQueue(undoManager: undoManager) {
+                selection.removeAll()
+                selectionAnchor = nil
+            }
+        }
+        .disabled(queue?.hasUpNext != true)
+        .help("Removes upcoming tracks without stopping playback.")
     }
 }

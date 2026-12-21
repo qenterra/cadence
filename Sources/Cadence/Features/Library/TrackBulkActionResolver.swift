@@ -47,6 +47,23 @@ enum TrackBulkActionResolver {
         selectedIDs: Set<UUID>,
         visibleOrder: [UUID]
     ) -> [UUID] {
-        visibleOrder.filter(selectedIDs.contains)
+        guard visibleOrder.count >= 4096, !selectedIDs.isEmpty else {
+            return visibleOrder.filter(selectedIDs.contains)
+        }
+        let selected = selectedIDs.map(\.uuid)
+        let visible = visibleOrder.map(\.uuid)
+        var mask = [UInt8](repeating: 0, count: visible.count)
+        selected.withUnsafeBytes { selectedBytes in
+            visible.withUnsafeBytes { visibleBytes in
+                cadence_selection(
+                    selectedBytes.bindMemory(to: UInt8.self).baseAddress,
+                    selected.count,
+                    visibleBytes.bindMemory(to: UInt8.self).baseAddress,
+                    visible.count,
+                    &mask
+                )
+            }
+        }
+        return zip(visibleOrder, mask).compactMap { id, selected in selected == 0 ? nil : id }
     }
 }

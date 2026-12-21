@@ -295,8 +295,7 @@ private extension ProductionLibraryView {
                     .foregroundStyle(.primary)
                     .lineLimit(1)
                 Text(
-                    "\(artist.albumCount) albums · "
-                        + "\(artist.trackCount) tracks"
+                    CatalogCountCaption.artistMetadata(albums: artist.albumCount, tracks: artist.trackCount)
                 )
                 .font(.caption)
                 .foregroundStyle(.secondary)
@@ -337,7 +336,7 @@ private extension ProductionLibraryView {
                     .font(.subheadline)
                     .foregroundStyle(.secondary)
                     .lineLimit(1)
-                Text("\(album.trackCount) tracks")
+                Text(CatalogCountCaption.tracks(album.trackCount))
                     .font(.caption)
                     .foregroundStyle(.tertiary)
             }
@@ -403,6 +402,7 @@ private extension ProductionLibraryView {
     func albumActions(
         _ album: LibraryAlbumProjection
     ) -> some View {
+        CloudOfflineMenuItem(library: model.cloudOfflineLibrary, selection: .album(album.id))
         FavoriteContextMenuItem(isFavorite: album.isFavorite) {
             Task {
                 await model.setProductionAlbumFavorite(

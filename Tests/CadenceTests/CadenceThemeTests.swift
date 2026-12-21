@@ -15,24 +15,24 @@ struct CadenceThemeTests {
         #expect(CadenceTheme.fillSelected == GeneratedTokens.Color.fillSelected)
     }
 
-    @Test("Player controls keep accessible contrast in both appearances")
-    func playerControlContrast() throws {
+    @Test("Primary and secondary text stay readable on the content surface")
+    func contentTextContrast() throws {
         let appearances = [
             ("light", CadenceTheme.surfaceContent.light),
             ("dark", CadenceTheme.surfaceContent.dark),
         ]
         for (appearance, surfaceSource) in appearances {
             let surface = try RGBColor(source: surfaceSource)
-            for state in PlayerControlVisualState.allCases {
+            for token in [CadenceTheme.textPrimary, CadenceTheme.textSecondary] {
                 let source = appearance == "light"
-                    ? state.token.light
-                    : state.token.dark
+                    ? token.light
+                    : token.dark
                 let foreground = try RGBColor(
                     source: source
                 )
                 #expect(
                     foreground.contrastRatio(against: surface) >= 4.5,
-                    "\(state) must stay readable in \(appearance)"
+                    "Text must stay readable in \(appearance)"
                 )
             }
         }

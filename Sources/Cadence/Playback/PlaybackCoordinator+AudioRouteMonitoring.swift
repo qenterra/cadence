@@ -2,12 +2,10 @@ import Foundation
 
 extension PlaybackCoordinator {
     func receiveAudioRoute(_ route: AudioRouteSnapshot) {
-        guard route != pendingOutputRoute else {
-            return
-        }
-        guard routeTransitionTask != nil
-            || visibleRouteFailureAuthority != nil
-            || route != outputRoute
+        guard route != pendingOutputRoute,
+              routeTransitionTask != nil
+              || visibleRouteFailureAuthority != nil
+              || route != outputRoute
         else {
             return
         }

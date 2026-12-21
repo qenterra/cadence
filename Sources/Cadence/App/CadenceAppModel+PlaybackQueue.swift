@@ -137,10 +137,7 @@ extension CadenceAppModel {
     }
 
     func preparePlaybackQueueIfNeeded() {
-        guard activePlaybackQueue == nil else {
-            return
-        }
-        guard let anchor = currentTrack ?? selectedTrack ?? tracks.first else {
+        guard activePlaybackQueue == nil, let anchor = currentTrack ?? selectedTrack ?? tracks.first else {
             return
         }
 

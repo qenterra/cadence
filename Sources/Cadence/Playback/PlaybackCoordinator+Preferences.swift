@@ -2,6 +2,7 @@ import Foundation
 
 extension PlaybackCoordinator {
     func refreshPreferences() {
+        refreshEqualizer()
         let seekInterval = CadencePreferences.seekInterval(
             in: preferences
         ).seconds
@@ -26,46 +27,51 @@ extension PlaybackCoordinator {
         }
     }
 
+    func refreshEqualizer() {
+        backends[.pcm]?.setEqualizer(PlaybackEqualizerConfiguration.read(from: preferences))
+    }
+
     func normalizationGain(
         for track: PlaybackTrack
     ) -> Float {
-        PlaybackNormalization.gain(
+        let measured = audioAnalysisTrackID == track.id ? currentAudioAnalysis : nil
+        let measuredGain = measured?.loudnessLufs.map { -18 - $0 }
+        return PlaybackNormalization.gain(
             mode: CadencePreferences.volumeNormalization(in: preferences),
-            trackGainDecibels: track.replayGainTrackGain,
-            trackPeak: track.replayGainTrackPeak
+            trackGainDecibels: track.replayGainTrackGain ?? measuredGain,
+            trackPeak: track.replayGainTrackPeak ?? measured?.truePeak,
+            albumGainDecibels: track.replayGainAlbumGain,
+            albumPeak: track.replayGainAlbumPeak
         )
     }
 
     func persistPlaybackSession() {
-        guard persistsPlaybackSession else {
+        guard persistsPlaybackSession, state.transport != .loading else {
             return
         }
         guard preferences.bool(
             forKey: CadencePreferences.Keys.restoresQueue
-        ) else {
-            playbackSessionStore.clear()
-            return
-        }
-        guard let queue = state.queue,
-              queue.source != .externalFiles,
-              queue.currentTrackID != nil
+        ),
+            let queue = state.queue,
+            queue.source != .externalFiles,
+            queue.currentTrackID != nil
         else {
             playbackSessionStore.clear()
             return
         }
         playbackSessionStore.save(
-            PlaybackSessionSnapshot(
-                queue: queue,
-                repeatMode: repeatMode,
-                canonicalTrackIDs: canonicalOrder,
-                currentTime: state.currentTime
-            )
+            queue: queue,
+            canonicalTrackIDs: canonicalOrder,
+            canonicalOrderRevision: canonicalOrderRevision,
+            repeatMode: repeatMode,
+            currentTime: state.currentTrack?.id == queue.currentTrackID ? state.currentTime : 0
         )
     }
 
     @discardableResult
     func restorePersistedSession(
-        validTrackIDs: Set<UUID>
+        validTrackIDs: Set<UUID>,
+        snapshot loadedSnapshot: PlaybackSessionSnapshot? = nil
     ) async -> Bool {
         guard !sessionRestoreAttempted else {
             return state.currentTrack != nil
@@ -73,12 +79,8 @@ extension PlaybackCoordinator {
         sessionRestoreAttempted = true
         guard preferences.bool(
             forKey: CadencePreferences.Keys.restoresQueue
-        ) else {
-            playbackSessionStore.clear()
-            return false
-        }
-        guard
-            let snapshot = playbackSessionStore.load(),
+        ),
+            let snapshot = loadedSnapshot ?? playbackSessionStore.load(),
             let restored = snapshot.restoredState(
                 validTrackIDs: validTrackIDs
             )

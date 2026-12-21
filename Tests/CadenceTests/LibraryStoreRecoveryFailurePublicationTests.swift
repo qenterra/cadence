@@ -46,6 +46,8 @@ struct LibraryStoreRecoveryFailurePublicationTests {
     @Test("Artwork recovery publishes before the current edit error")
     func artworkRecoveryPublishesBeforeCurrentFailure() async throws {
         let context = try await ArtworkRecoveryStoreContext.make()
+        let initialGeneration = context.store.artworkPublicationGeneration
+        let initialOrderRevision = context.window.orderRevision
         let caughtError = try #require(
             await captureRecoveryTestError {
                 _ = try await context.store.setArtwork(
@@ -54,19 +56,22 @@ struct LibraryStoreRecoveryFailurePublicationTests {
                 )
             }
         )
-        await context.configureWindow()
 
         #expect(caughtError as? ManagedArtworkEditError == .invalidImage)
         #expect(context.window.track(at: 0)?.artworkID == context.artworkID)
         #expect(context.window.revision == context.initialWindowRevision + 1)
-        #expect(
-            context.store.allTracksWindowContentVersion.sourceID
-                == context.initialContentVersion.sourceID
+        let publication = try #require(context.store.artworkPublication)
+        #expect(publication.generation == initialGeneration + 1)
+        let recoveredAlbumEdit = ManagedArtworkPublicationEffect(
+            ownerKind: .album, ownerID: context.fixture.albumID,
+            previousArtworkID: nil, newArtworkID: context.artworkID
         )
-        #expect(
-            context.store.allTracksWindowContentVersion.generation
-                == context.initialContentVersion.generation + 1
-        )
+        #expect(publication.effects == [recoveredAlbumEdit])
+        #expect(Set(publication.tracksByID.keys) == [context.fixture.trackID])
+        #expect(publication.tracksByID[context.fixture.trackID]?.artworkID == context.artworkID)
+        // Replacing artwork updates affected rows, not their order or the entire catalog.
+        #expect(context.window.orderRevision == initialOrderRevision)
+        #expect(context.store.allTracksWindowContentVersion == context.initialContentVersion)
         #expect(context.recoveredCachedAsset() == nil)
         #expect(context.sentinelCachedAsset() == context.sentinelAsset)
         #expect(
@@ -77,8 +82,9 @@ struct LibraryStoreRecoveryFailurePublicationTests {
         )
         #expect(try await context.fixture.service.recover() == .empty)
 
-        let publishedVersion = context.store.allTracksWindowContentVersion
+        let publishedRevision = context.window.revision
         context.store.artworkAssetCache.insert(context.recoveredAsset)
+        await context.configureWindow()
         await #expect(throws: ManagedArtworkEditError.invalidImage) {
             _ = try await context.store.setArtwork(
                 context.invalidRequest,
@@ -86,7 +92,9 @@ struct LibraryStoreRecoveryFailurePublicationTests {
             )
         }
 
-        #expect(context.store.allTracksWindowContentVersion == publishedVersion)
+        #expect(context.store.artworkPublication == publication)
+        #expect(context.window.revision == publishedRevision)
+        #expect(context.store.allTracksWindowContentVersion == context.initialContentVersion)
         #expect(context.recoveredCachedAsset() == context.recoveredAsset)
         #expect(context.sentinelCachedAsset() == context.sentinelAsset)
         try await context.remove()

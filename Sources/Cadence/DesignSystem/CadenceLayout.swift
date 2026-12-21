@@ -23,7 +23,6 @@ enum CadenceLayout {
 enum CatalogCardLayoutMetrics {
     static let minimumCardWidth: CGFloat = 164
     static let maximumCardWidth: CGFloat = 196
-    static let cardWidth = minimumCardWidth
 
     static func widthRange(
         for size: CatalogCardSize

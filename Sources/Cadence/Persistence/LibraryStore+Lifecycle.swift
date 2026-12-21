@@ -19,22 +19,6 @@ typealias InitialLibrarySnapshotLoader = @Sendable (
     _ repository: LibraryRepository
 ) async throws -> InitialLibrarySnapshot
 
-private struct SemanticTrackSourceRefresh: Sendable {
-    let browserAlbumID: UUID?
-    let browserSort: LibraryTrackSort
-    let browserGeneration: Int
-    let playlistID: UUID?
-    let playlistGeneration: UInt64
-    let catalogSearchQuery: String?
-    let catalogSearchGeneration: Int
-    let playbackQueueIDs: [UUID]
-    let playbackQueueGeneration: Int
-    let smartResultRule: SmartCollectionRuleGroup?
-    let smartResultGeneration: Int
-    let smartSummaryRules: [SmartCollectionRuleGroup]
-    let smartSummaryGeneration: Int
-}
-
 typealias LibraryTrackPageLoader = @Sendable (
     _ query: LibraryTrackQuery,
     _ cursor: LibraryPageCursor?
@@ -83,6 +67,32 @@ extension LibraryStore {
         }
     }
 
+    func loadLibraryForLaunch(destination: NavigationDestination) async {
+        let context = captureLibraryContext()
+        initialLibraryLoadGeneration &+= 1
+        let generation = initialLibraryLoadGeneration
+        availability = .loading
+        do {
+            let repository = try requireRepository()
+            let counts = try await repository.catalogCounts()
+            guard generation == initialLibraryLoadGeneration, isCurrentLibraryContext(context) else { return }
+            catalogCounts = counts
+            let primary = destination.refreshScope
+            if primary == .allTracks {
+                await replaceTracks(query: .allTracks, preservingRows: true)
+            } else if let primary {
+                await refresh(primary)
+            }
+            guard generation == initialLibraryLoadGeneration, isCurrentLibraryContext(context) else { return }
+            hasPublishedInitialCatalog = true
+            availability = .ready
+            scheduleLaunchHydration(excluding: primary, context: context)
+        } catch {
+            guard generation == initialLibraryLoadGeneration, isCurrentLibraryContext(context) else { return }
+            resetLibrary(availability: .failed(LibraryStoreFailure(message: error.localizedDescription)))
+        }
+    }
+
     func refreshAfterMetadataRepair(
         repairedCount: Int,
         context: LibraryStoreContext? = nil
@@ -116,6 +126,40 @@ extension LibraryStore {
         await reloadActiveTrackSources(after: refresh, context: context)
     }
 
+    func refreshAfterTrackRename(
+        _ renamed: LibraryTrackProjection,
+        repository: LibraryRepository,
+        context: LibraryStoreContext
+    ) async {
+        guard isCurrentLibraryContext(context) else { return }
+        initialLibraryLoadGeneration &+= 1
+        if availability == .loading {
+            availability = .ready
+        }
+        let wasFavorite = favoriteTrackIDs.contains(renamed.id)
+        publishRenamedTrackProjection(renamed, wasFavorite: wasFavorite)
+        invalidateRenamedTrackOrder(includingFavorites: wasFavorite)
+        let albumID = browserAlbumID
+        let browserSort = browserTrackSort
+        let search = activeCatalogSearchQuery
+        let activeRule = smartCollectionResults.keys.first
+        async let tracks: Void = reloadTrackPageAfterRename(context: context)
+        async let favorites: Void = reloadFavoritePageAfterRename(
+            repository: repository,
+            context: context,
+            needed: wasFavorite
+        )
+        async let browser: Void = reloadAlbumPageAfterRename(
+            albumID: albumID,
+            sort: browserSort,
+            track: renamed,
+            context: context
+        )
+        async let results: Void = reloadSearchAfterRename(search, context: context)
+        async let smart: Void = reloadSmartCollectionAfterRename(activeRule, context: context)
+        _ = await (tracks, favorites, browser, results, smart)
+    }
+
     func resetLibraryContent(
         availability: LibraryAvailability
     ) {
@@ -147,196 +191,84 @@ extension LibraryStore {
 }
 
 private extension LibraryStore {
-    func retireActiveTrackSourcesForSemanticRefresh()
-        -> SemanticTrackSourceRefresh {
-        let browserAlbumID = browserAlbumID
-        let browserSort = browserTrackSort
-        let playlistID = selectedPlaylistID
-        let searchQuery = activeCatalogSearchQuery
-        let playbackQueueIDs = playbackQueueTracks.map(\.id)
-        let smartResultRule = smartCollectionResults.keys.first
-        let smartSummaryRules = Array(
-            Set(smartCollectionSummaries.keys).subtracting(
-                smartResultRule.map { [$0] } ?? []
-            )
-        )
-        retireBrowserSource(hasActiveAlbum: browserAlbumID != nil)
-        retirePlaylistSource(hasSelection: playlistID != nil)
-        retireCatalogSearchSource(hasQuery: searchQuery != nil)
-        retirePlaybackQueueSource(ids: playbackQueueIDs)
-        retireSmartCollectionSources()
-
-        return SemanticTrackSourceRefresh(
-            browserAlbumID: browserAlbumID,
-            browserSort: browserSort,
-            browserGeneration: browserTrackGeneration,
-            playlistID: playlistID,
-            playlistGeneration: selectedPlaylistTracksGeneration,
-            catalogSearchQuery: searchQuery,
-            catalogSearchGeneration: catalogSearchGeneration,
-            playbackQueueIDs: playbackQueueIDs,
-            playbackQueueGeneration: playbackQueueProjectionGeneration,
-            smartResultRule: smartResultRule,
-            smartResultGeneration: smartCollectionResultGeneration,
-            smartSummaryRules: smartSummaryRules,
-            smartSummaryGeneration: smartCollectionSummaryGeneration
-        )
-    }
-
-    var activeCatalogSearchQuery: String? {
-        guard !SearchNormalizer.normalize(catalogSearchQuery).isEmpty else {
-            return nil
+    func scheduleLaunchHydration(excluding primary: LibraryRefreshScope?, context: LibraryStoreContext) {
+        _ = startAttachmentTask(context: context) { [weak self] in
+            guard let self else { return }
+            let completed: Set<LibraryRefreshScope> = switch primary {
+            case .library: [.allTracks, .albums, .artists]
+            case .home: [.favorites]
+            case let scope?: [scope]
+            case nil: []
+            }
+            let scopes: [LibraryRefreshScope] = [.allTracks, .favorites, .albums, .artists, .tags, .trash]
+            for scope in scopes where !completed.contains(scope) {
+                try Task.checkCancellation()
+                guard self.isCurrentLibraryContext(context) else { return }
+                await self.hydrateSecondaryScope(scope)
+                await Task.yield()
+            }
+            guard isCurrentLibraryContext(context) else { return }
+            if primary != .home, let repository = context.repository,
+               let recent = try? await repository.recentlyPlayedTracks(),
+               isCurrentLibraryContext(context), recentlyPlayedTracks.isEmpty {
+                recentlyPlayedTracks = recent
+            }
+            try Task.checkCancellation()
+            warmCatalogSubstringIndex()
+            await synchronizeLyricsSearch(for: context)
         }
-        return catalogSearchQuery
     }
 
-    func retireBrowserSource(hasActiveAlbum: Bool) {
-        browserTrackGeneration &+= 1
-        browserTrackCursor = nil
-        isLoadingNextBrowserTracks = false
-        guard hasActiveAlbum else {
+    func hydrateSecondaryScope(_ scope: LibraryRefreshScope) async {
+        switch scope {
+        case .allTracks:
+            if tracks.isEmpty, trackQuery == .allTracks, catalogCounts.liveTrackCount > 0 {
+                await replaceTracks(query: .allTracks, preservingRows: true)
+            }
+        case .favorites:
+            await loadFavoriteCatalog()
+        default:
+            await refresh(scope)
+        }
+    }
+
+    func reloadTrackPageAfterRename(context: LibraryStoreContext) async {
+        guard isCurrentLibraryContext(context), trackQuery.sort.field == .song || !trackQuery.search.isEmpty else {
             return
         }
-        replaceBrowserTracksContent(with: [])
-        browserTracksState = .loading
+        await replaceTracks(query: trackQuery, preservingRows: true)
     }
 
-    func retirePlaylistSource(hasSelection: Bool) {
-        selectedPlaylistTracksGeneration &+= 1
-        guard hasSelection else {
-            return
-        }
-        retireSelectedPlaylistTracksContent()
-        selectedPlaylistTracksState = .loading
+    func reloadFavoritePageAfterRename(
+        repository: LibraryRepository,
+        context: LibraryStoreContext,
+        needed: Bool
+    ) async {
+        guard needed, isCurrentLibraryContext(context) else { return }
+        favoriteTrackPageGeneration &+= 1
+        let generation = favoriteTrackPageGeneration
+        isLoadingNextFavoriteTracks = false
+        await reloadFavoriteTrackFirstPage(repository: repository, context: context, generation: generation)
     }
 
-    func retireCatalogSearchSource(hasQuery: Bool) {
-        catalogSearchGeneration &+= 1
-        loadingCatalogSearchGroups = []
-        guard hasQuery else {
-            return
-        }
-        replaceCatalogSearchResults(with: .empty)
-    }
-
-    func retirePlaybackQueueSource(ids: [UUID]) {
-        playbackQueueProjectionGeneration &+= 1
-        guard !ids.isEmpty else {
-            return
-        }
-        playbackQueueTracks = ids.map {
-            PlaybackQueueTrackProjection(id: $0, state: .loading)
-        }
-        playbackQueueProjectionError = nil
-        isLoadingPlaybackQueueTracks = true
-    }
-
-    func retireSmartCollectionSources() {
-        smartCollectionSummaryGeneration &+= 1
-        smartCollectionResultGeneration &+= 1
-        smartCollectionSummaries = [:]
-        smartCollectionResults = [:]
-        isLoadingNextSmartCollectionResult = false
-    }
-
-    func reloadActiveTrackSources(
-        after refresh: SemanticTrackSourceRefresh,
+    func reloadAlbumPageAfterRename(
+        albumID: UUID?,
+        sort: LibraryTrackSort,
+        track: LibraryTrackProjection,
         context: LibraryStoreContext
     ) async {
-        guard
-            isCurrentLibraryContext(context),
-            await reloadBrowserSource(after: refresh, context: context),
-            await reloadPlaylistSource(after: refresh, context: context),
-            await reloadCatalogSearchSource(after: refresh, context: context),
-            await reloadPlaybackQueueSource(after: refresh, context: context),
-            await reloadSmartSummaries(after: refresh, context: context)
-        else {
-            return
-        }
-        await reloadSmartResult(after: refresh)
+        guard let albumID, albumID == track.albumID, albumID == browserAlbumID, sort == browserTrackSort,
+              sort.field == .song, isCurrentLibraryContext(context) else { return }
+        await browseTracks(albumID: albumID, sort: sort, preservingRows: true)
     }
 
-    func reloadBrowserSource(
-        after refresh: SemanticTrackSourceRefresh,
-        context: LibraryStoreContext
-    ) async -> Bool {
-        guard
-            let albumID = refresh.browserAlbumID,
-            refresh.browserGeneration == browserTrackGeneration,
-            albumID == browserAlbumID,
-            refresh.browserSort == browserTrackSort
-        else {
-            return true
-        }
-        await browseTracks(albumID: albumID, sort: refresh.browserSort)
-        return isCurrentLibraryContext(context)
+    func reloadSearchAfterRename(_ search: String?, context: LibraryStoreContext) async {
+        guard let search, search == catalogSearchQuery, isCurrentLibraryContext(context) else { return }
+        await searchCatalog(search)
     }
 
-    func reloadPlaylistSource(
-        after refresh: SemanticTrackSourceRefresh,
-        context: LibraryStoreContext
-    ) async -> Bool {
-        guard
-            let playlistID = refresh.playlistID,
-            refresh.playlistGeneration == selectedPlaylistTracksGeneration,
-            playlistID == selectedPlaylistID
-        else {
-            return true
-        }
-        await loadSelectedPlaylistTracks()
-        return isCurrentLibraryContext(context)
-    }
-
-    func reloadCatalogSearchSource(
-        after refresh: SemanticTrackSourceRefresh,
-        context: LibraryStoreContext
-    ) async -> Bool {
-        guard
-            let query = refresh.catalogSearchQuery,
-            refresh.catalogSearchGeneration == catalogSearchGeneration,
-            query == catalogSearchQuery
-        else {
-            return true
-        }
-        await searchCatalog(query)
-        return isCurrentLibraryContext(context)
-    }
-
-    func reloadPlaybackQueueSource(
-        after refresh: SemanticTrackSourceRefresh,
-        context: LibraryStoreContext
-    ) async -> Bool {
-        guard
-            !refresh.playbackQueueIDs.isEmpty,
-            refresh.playbackQueueGeneration
-            == playbackQueueProjectionGeneration
-        else {
-            return true
-        }
-        await loadPlaybackQueueTracks(ids: refresh.playbackQueueIDs)
-        return isCurrentLibraryContext(context)
-    }
-
-    func reloadSmartSummaries(
-        after refresh: SemanticTrackSourceRefresh,
-        context: LibraryStoreContext
-    ) async -> Bool {
-        guard
-            refresh.smartSummaryGeneration == smartCollectionSummaryGeneration
-        else {
-            return true
-        }
-        await loadSmartCollectionSummaries(rules: refresh.smartSummaryRules)
-        return isCurrentLibraryContext(context)
-    }
-
-    func reloadSmartResult(after refresh: SemanticTrackSourceRefresh) async {
-        guard
-            let rule = refresh.smartResultRule,
-            refresh.smartResultGeneration == smartCollectionResultGeneration
-        else {
-            return
-        }
+    func reloadSmartCollectionAfterRename(_ rule: SmartCollectionRuleGroup?, context: LibraryStoreContext) async {
+        guard let rule, smartCollectionResults[rule] != nil, isCurrentLibraryContext(context) else { return }
         await loadSmartCollectionResult(rule: rule)
     }
 
@@ -372,7 +304,13 @@ private extension LibraryStore {
     }
 
     func apply(_ snapshot: InitialLibrarySnapshot) {
+        if residentTrackCatalogTask != nil {
+            advanceAllTracksWindowContentVersion()
+        }
         trackRequestGeneration += 1
+        favoriteTrackPageGeneration &+= 1
+        isLoadingNextFavoriteTracks = false
+        isReplacingFavoriteTrackPage = false
         replaceTracksContent(with: snapshot.tracks.items)
         replaceFavoriteTracksContent(with: snapshot.favoriteTracks.items)
         favoriteTrackIDs = Set(snapshot.favoriteTrackIDs)
@@ -395,6 +333,7 @@ private extension LibraryStore {
         tagGeneration &+= 1
         catalogCounts = snapshot.counts
         trashOperations = snapshot.trashOperations
+        hasPublishedInitialCatalog = true
         availability = .ready
     }
 }
