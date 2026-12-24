@@ -9,6 +9,11 @@ from pathlib import Path
 
 APPLICATION = "com.apple.product-type.application"
 BUNDLE = "com.apple.product-type.bundle"
+EMBEDDED_DESIGN_PATH = "vendor/design-system"
+EMBEDDED_DESIGN_PRODUCTS = frozenset({
+    "QenTerraFoundation", "QenTerraAudioAnalysis", "QenTerraDesignTokens",
+    "QenTerraComponents", "QenTerraMediaComponents",
+})
 
 
 def require(condition, message):
@@ -33,8 +38,7 @@ def validate_plan(objects, scheme):
     require(app["productType"] == APPLICATION and mirror["productType"] == BUNDLE,
             "The verification target must remain a bundle.")
     require_rust_only_build_dependency(objects, app, mirror)
-    require(set(app["packageProductDependencies"]) == set(mirror["packageProductDependencies"])
-            or package_names(objects, app) == package_names(objects, mirror),
+    require(package_names(objects, app) == package_names(objects, mirror),
             "The verification target changed the product's dependencies.")
     require(phases(objects, app) == phases(objects, mirror),
             "The verification target changed the product's build inputs.")
@@ -74,8 +78,37 @@ def require_rust_only_build_dependency(objects, app, mirror):
             "The Rust target may only build the locked Rust static archive.")
 
 
+def package_identity(objects, dependency):
+    require(dependency.get("isa") == "XCSwiftPackageProductDependency",
+            "Invalid package product dependency.")
+    product = dependency.get("productName")
+    require(isinstance(product, str) and bool(product),
+            "Package product dependency is missing its product name.")
+    projects = [item for item in objects.values() if item.get("isa") == "PBXProject"]
+    require(len(projects) == 1, "The project must declare package references once.")
+    references = {
+        key: objects[key] for key in projects[0].get("packageReferences", [])
+    }
+    package = dependency.get("package")
+    if product in EMBEDDED_DESIGN_PRODUCTS:
+        # XcodeGen omits the package field for local Swift package products.
+        # Resolve only the five declared products of our one embedded package;
+        # never treat arbitrary implicit or remote product names as equivalent.
+        local = [key for key, item in references.items()
+                 if item.get("isa") == "XCLocalSwiftPackageReference"
+                 and item.get("relativePath") == EMBEDDED_DESIGN_PATH]
+        require(len(local) == 1 and (package is None or package == local[0]),
+                "Embedded design product must resolve to the declared local package.")
+        package = local[0]
+    else:
+        require(package in references
+                and references[package].get("isa") == "XCRemoteSwiftPackageReference",
+                "Non-design product must declare its remote package reference.")
+    return package, product
+
+
 def package_names(objects, target):
-    return sorted((objects[key]["package"], objects[key]["productName"])
+    return sorted(package_identity(objects, objects[key])
                   for key in target["packageProductDependencies"])
 
 
@@ -88,7 +121,7 @@ def phases(objects, target):
             item = dict(objects[file])
             if "productRef" in item:
                 dependency = objects[item.pop("productRef")]
-                item["packageProduct"] = (dependency["package"], dependency["productName"])
+                item["packageProduct"] = package_identity(objects, dependency)
             entries.append(item)
         shape = {name: value for name, value in phase.items() if name != "files"}
         result.append((shape, entries))
