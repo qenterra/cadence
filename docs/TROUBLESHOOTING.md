@@ -47,19 +47,9 @@ brew bundle
 
 Do not add similarly named binaries to the repository.
 
-## Xcode cannot check out Design System
+## Xcode reports a missing design component
 
-If package resolution reports `git-lfs: command not found`, Git LFS is installed
-outside the PATH inherited by GUI-Xcode. Configure Git's filters with the
-installed executable's absolute path, then resolve packages again:
-
-```sh
-brew bundle
-./scripts/configure_git_lfs.sh
-```
-
-The pinned Design System revision should not be changed to work around this
-local tool-discovery failure.
+Use this checkout's generated project. The five design modules are embedded in `vendor/design-system`. Verify their registry with `python3 scripts/verify_ui_component_ownership.py --prepare-registry` and regenerate the project with `xcodegen generate`. Do not clone a separate design repository or re-pin a package URL.
 
 ## The generated project changed
 

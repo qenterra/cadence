@@ -38,18 +38,10 @@ Change the path when your Xcode app has another name or location.
 
 ```sh
 brew bundle
-./scripts/configure_git_lfs.sh
 ./scripts/prepare_python_tools.sh
 ```
 
-This installs XcodeGen, SwiftFormat, SwiftLint, xcbeautify, Git LFS, and Rust. The
-configuration step records Git LFS's absolute executable path so GUI-Xcode can
-check out package revisions even though it does not inherit Homebrew's shell
-`PATH`. All Cadence UI
-presentation and shared algorithms come from QenTerra Design System. Current
-source builds pin Design System 1.0.2 through Swift Package Manager; no sibling
-checkout is required. The ownership check fetches the same locked commit into
-an ignored local cache. See [Dependencies](DEPENDENCIES.md).
+This installs the development tools. Cadence includes the five design-library products from 1.0.2 in `vendor/design-system`. No separate repository, sibling folder, Git LFS configuration, or network request is needed for those components or their ownership registry. GRDB and Sparkle remain pinned external packages. See [Dependencies](DEPENDENCIES.md).
 
 ## Generate and open the project
 
@@ -76,14 +68,15 @@ git diff --check
 The script regenerates the project, runs locked Rust tests, checks formatting
 and linting, builds the app, runs the native tests, and checks that `Localizable.xcstrings`
 matches compiler-extracted SwiftUI and Foundation strings. It also checks
-component ownership against the Design System registry revision in
-`Package.resolved`. To prepare that registry for a standalone ownership check,
+component ownership against the hash-verified embedded registry. For a standalone offline integrity check,
 run `python3 scripts/verify_ui_component_ownership.py --prepare-registry`.
 
-Hosted GitHub Actions checks cover project generation, locked Rust tests,
-SwiftFormat 0.63.0, linting, and release contracts. Use the same SwiftFormat
-version for local verification. Hosted checks do not replace the complete local
-gate with Xcode 27.
+The hosted workflow uses GitHub's standard Apple silicon `xcode-27` runner
+and calls the same full verification script, with SwiftFormat 0.63.0 and
+Periphery 3.8.0 pinned to verified upstream archives. A cancelled runner or
+failed graphical test is not a pass. Use the same tool versions locally.
+Hosted verification never writes a release attestation; a full local
+verification is still required for publishing a release.
 
 To run native tests without opening the real application, use the test-only
 scheme through the guarded launcher:
@@ -137,10 +130,10 @@ archive, change `appcast.xml`, or constitute a verified public release.
 The 1.0.3 public distribution and the separate Developer ID/notarization
 workflow are documented in [Software updates](UPDATES.md).
 
-GitHub Actions runs the locked Rust tests, lint, and release contract checks.
-The hosted workflow skips Xcode builds and native tests; run the full gate on
-a Mac with Xcode 27. To record a release attestation, run
-`bash scripts/verify.sh --release-attestation` locally.
+GitHub Actions runs the full source verification including the native build
+and tests, without creating an attestation. To record the separate release
+attestation, run `bash scripts/verify.sh --release-attestation` on a Mac
+with Xcode 27.
 
 ## Local-only paths
 

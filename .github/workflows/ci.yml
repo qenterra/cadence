@@ -1,4 +1,4 @@
-name: Hosted partial checks
+name: Hosted verification
 
 on:
   pull_request:
@@ -11,8 +11,11 @@ permissions:
 
 jobs:
   verify:
+    # Keep the existing required-status context for the protected main branch.
+    # The legacy name does not describe the restored full gate below.
     name: Lint and release contracts — Xcode 27 gate unavailable
-    runs-on: macos-26
+    runs-on: xcode-27
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -26,12 +29,24 @@ jobs:
         run: |
           .build/python-tools/bin/python -I -B Tests/ReleaseContractTests/test_hosted_swiftformat.py
           bash scripts/install-ci-swiftformat.sh
-      - name: Show Xcode version
-        run: xcodebuild -version
-      - name: Run partial hosted checks (no Xcode build/test gate)
+      - name: Verify and install pinned Periphery
+        shell: bash
+        run: |
+          .build/python-tools/bin/python -I -B Tests/ReleaseContractTests/test_hosted_periphery.py
+          bash scripts/install-ci-periphery.sh
+      - name: Require macOS arm64 and Xcode 27
+        shell: bash
+        run: |
+          test "$(uname -m)" = arm64
+          xcodebuild -version | tee "$RUNNER_TEMP/cadence-xcode-version.txt"
+          grep -Eq '^Xcode 27(\.|$)' "$RUNNER_TEMP/cadence-xcode-version.txt"
+      - name: Verify the embedded Swift token sources
+        run: python3 scripts/verify_embedded_design_tokens.py
+      - name: Compile embedded design products without a remote
+        run: swift build --package-path vendor/design-system --scratch-path .build/embedded-design
+      - name: Run full native verification
         env:
-          # GitHub's macOS 26 image currently ships Xcode 26.6. Cadence requires
-          # Xcode 27, so the complete build and test gate remains local until
-          # the hosted image provides a compatible toolchain.
-          CADENCE_SKIP_XCODEBUILD: "1"
-        run: bash scripts/verify.sh
+          CADENCE_XCODE_TEST_LOCALE: en-US
+        run: |
+          unset CADENCE_SKIP_XCODEBUILD
+          bash scripts/verify.sh

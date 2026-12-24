@@ -1,0 +1,919 @@
+{
+  "$schema": "../schemas/qenterra-component-registry.schema.json",
+  "version": "1.0.2",
+  "components": [
+    {
+      "id": "card-container",
+      "name": "CardContainer",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Containers/CardContainer.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "CardContainer"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "design-button-style",
+      "name": "DesignButtonStyle",
+      "category": "control",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Controls/DesignButtonStyle.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "DesignButtonRole",
+        "DesignButtonState",
+        "DesignButtonStyle"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "group-container",
+      "name": "GroupContainer",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/GroupContainer.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "GroupContainer",
+        "View.designGroupContainer()",
+        "View.designGroupContainer(appearance:)"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "icon-action-button",
+      "name": "IconActionButton",
+      "category": "control",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Controls/IconActionButton.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "IconActionButton"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "interactive-row-surface",
+      "name": "InteractiveRowSurface",
+      "category": "control",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/InteractiveRowSurface.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "InteractiveRowState",
+        "InteractiveRowCornerRadius",
+        "InteractiveRowSurface"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "primary-button-style",
+      "name": "PrimaryButtonStyle",
+      "category": "control",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/PrimaryButtonStyle.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "PrimaryButtonStyle"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "row-action-button-style",
+      "name": "RowActionButtonStyle",
+      "category": "control",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Controls/RowActionButtonStyle.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "RowActionButtonPresentation",
+        "RowActionButtonStyle"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "settings-row",
+      "name": "SettingsRow",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Containers/SettingsRow.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "SettingsRow"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "settings-section",
+      "name": "SettingsSection",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Containers/SettingsSection.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "SettingsSectionPresentation",
+        "SettingsSection"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "settings-toggle-row",
+      "name": "SettingsToggleRow",
+      "category": "control",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Containers/SettingsToggleRow.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "SettingsTogglePresentation",
+        "SettingsToggleRow"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "page-header",
+      "name": "PageHeader",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Layout/PageHeader.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "DesignComponentMetrics",
+        "PageHeaderPresentation",
+        "PageHeader"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "page-scroll-view",
+      "name": "PageScrollView",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Layout/PageScrollView.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "PageScrollOwnership",
+        "PageScrollPresentation",
+        "PageRefreshAction",
+        "PageScrollView"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "flow-layout",
+      "name": "DesignFlowLayout",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Layout/FlowLayout.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "DesignFlowLayout",
+        "DesignFlowLayout.Arrangement"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "resizable-split-view",
+      "name": "ResizableSplitView",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Layout/ResizableSplitView.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "ResizableSplitLayout",
+        "ResizableSplitLayout.AdjustmentDirection",
+        "ResizableSplitLayout.FixedPane",
+        "ResizableSplitView"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "design-separator",
+      "name": "DesignSeparator",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Layout/DesignSeparator.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "DesignSeparatorOrientation",
+        "DesignSeparator"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "workspace-pane-header",
+      "name": "WorkspacePaneHeader",
+      "category": "layout",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Layout/WorkspacePaneHeader.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "WorkspacePaneHeaderPresentation",
+        "WorkspacePaneHeader"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "navigation-rail",
+      "name": "NavigationRail",
+      "category": "navigation",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Navigation/NavigationRail.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "NavigationRailItem",
+        "NavigationRailItemPresentation",
+        "NavigationRailBackground",
+        "NavigationRailPresentation",
+        "NavigationRailExpansionConfiguration",
+        "NavigationRail"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "tab-strip",
+      "name": "TabStrip",
+      "category": "navigation",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Navigation/TabStrip.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "TabItem",
+        "TabStripPresentation",
+        "TabStrip"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "sort-menu",
+      "name": "SortMenu",
+      "category": "overlay",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Overlays/SortMenu.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "SortMenuOrder",
+        "SortMenuField",
+        "SortMenuLabels",
+        "SortMenuUnavailableReason",
+        "SortMenuReadyPresentation",
+        "SortMenuPresentation",
+        "SortMenuVisualStyle",
+        "SortMenu"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "rename-alert",
+      "name": "RenameAlertConfiguration",
+      "category": "overlay",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Overlays/RenameAlert.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "RenameValidationState",
+        "View.renameAlert(configuration:isPresented:text:onConfirm:)",
+        "RenameAlertConfiguration"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "keycap",
+      "name": "Keycap",
+      "category": "control",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Overlays/Keycap.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "Keycap",
+        "KeycapChord",
+        "KeycapPresentation",
+        "KeycapChordPresentation"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "content-state-view",
+      "name": "ContentStateView",
+      "category": "feedback",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Feedback/ContentStateView.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "ContentPresentationState",
+        "PresentationAction",
+        "ContentStatePresentationStyle",
+        "PresentationActionStyle",
+        "ContentStateView"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "status-banner",
+      "name": "StatusBanner",
+      "category": "feedback",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Feedback/StatusBanner.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "StatusTone",
+        "StatusBannerConfiguration",
+        "StatusBanner"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "drop-zone",
+      "name": "DropZone",
+      "category": "feedback",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Feedback/DropZone.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "DropZoneState",
+        "DropZonePresentation",
+        "DropZoneVisualStyle",
+        "DropZoneAction",
+        "DropZone"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "operation-state-view",
+      "name": "OperationStateView",
+      "category": "feedback",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/Feedback/OperationStateView.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "MeasuredOperationProgress",
+        "OperationPresentationState",
+        "OperationStateVisualStyle",
+        "OperationStateView"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "about-page",
+      "name": "AboutPage",
+      "category": "feedback",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/About/AboutPage.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "AboutResourceAvailability",
+        "AboutResource",
+        "AboutPageConfiguration",
+        "AboutPageAccessibilityPresentation",
+        "AboutResourceAccessibilityPresentation",
+        "AboutPagePresentation",
+        "AboutPage"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "about-resource-row",
+      "name": "AboutResourceRow",
+      "category": "feedback",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/Components/About/AboutResourceRow.swift",
+      "deliveryProduct": "QenTerraComponents",
+      "publicSymbols": [
+        "AboutResourceOpenRejection",
+        "AboutResourceRowPresentation",
+        "AboutResourceRowStyle",
+        "AboutResourceRow"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-palette",
+      "name": "ArtworkPalette",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Artwork/ArtworkPalette.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkPalette"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-presentation-state",
+      "name": "ArtworkPresentationState",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Artwork/ArtworkPresentationState.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkPresentationState"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-surface",
+      "name": "ArtworkSurface",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Artwork/ArtworkSurface.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkSurface"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-placeholder",
+      "name": "ArtworkPlaceholder",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Artwork/ArtworkPlaceholder.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkPlaceholderKind",
+        "ArtworkPlaceholder"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-crop-surface",
+      "name": "ArtworkCropSurface",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Artwork/ArtworkCropSurface.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkCropShape",
+        "ArtworkCropTransform",
+        "ArtworkCropSurface"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-mosaic",
+      "name": "ArtworkMosaic",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Artwork/ArtworkMosaic.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkMosaicLayout",
+        "ArtworkMosaic"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-haze",
+      "name": "ArtworkHaze",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Artwork/ArtworkHaze.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkHaze"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-item-presentation",
+      "name": "MediaItemPresentation",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Collections/MediaItemPresentation.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaItemPresentation",
+        "MediaAccessoryInteractionContext"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-tile",
+      "name": "MediaTile",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Collections/MediaTile.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaTile"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-row",
+      "name": "MediaRow",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Collections/MediaRow.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaRow"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-grid",
+      "name": "MediaGrid",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Collections/MediaGrid.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaGridMetrics",
+        "MediaGridLayout",
+        "MediaGrid"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-shelf",
+      "name": "MediaShelf",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Collections/MediaShelf.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaShelf"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "favorite-control",
+      "name": "FavoriteControl",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Controls/FavoriteControl.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "FavoritePresentation",
+        "FavoriteControl"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "playback-indicator",
+      "name": "PlaybackIndicator",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Controls/PlaybackIndicator.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "PlaybackIndicatorState",
+        "PlaybackIndicatorGeometry",
+        "PlaybackIndicator",
+        "NativePlaybackIndicatorView"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "player-bar-presentation",
+      "name": "PlayerBarPresentation",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Player/PlayerBarPresentation.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "TransportRepeatMode",
+        "PlayerBarPresentation"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "player-bar-actions",
+      "name": "PlayerBarActions",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Player/PlayerBarActions.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "PlayerBarActions"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "player-bar",
+      "name": "PlayerBar",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Player/PlayerBar.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "PlayerBar"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "playback-progress-control",
+      "name": "PlaybackProgressControl",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Player/PlaybackProgressControl.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "PlaybackProgressPresentation",
+        "PlaybackProgressControl"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "transport-controls",
+      "name": "TransportControls",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Player/TransportControls.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "TransportControl",
+        "TransportControlPresentation",
+        "TransportControls"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "airplay-route-picker",
+      "name": "AirPlayRoutePicker",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Player/AirPlayRoutePicker.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "AirPlayRoutePicker"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "playback-queue-row",
+      "name": "PlaybackQueueRow",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Queue/PlaybackQueueRow.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "PlaybackQueueRowPresentation",
+        "PlaybackQueueRow"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "queue-insertion-indicator",
+      "name": "QueueInsertionIndicator",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Queue/QueueInsertionIndicator.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "QueueInsertionIndicator"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "queue-drag-preview",
+      "name": "QueueDragPreview",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Queue/QueueDragPreview.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "QueueDragPreview"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "lyric-line-presentation",
+      "name": "LyricLinePresentation",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Lyrics/LyricLinePresentation.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "LyricLineTone",
+        "LyricLinePresentation"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "lyric-line",
+      "name": "LyricLine",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Lyrics/LyricLine.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "LyricLine",
+        "LyricLineLabel"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "lyrics-viewport",
+      "name": "LyricsViewport",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Lyrics/LyricsViewport.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "LyricsScrollDecision",
+        "LyricsViewport"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "lyrics-edge-fade",
+      "name": "LyricsEdgeFade",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Lyrics/LyricsEdgeFade.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "LyricsEdgeFade",
+        "LyricsEdgeFadeMaskConfiguration",
+        "LyricsEdgeFadePresentation"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-metadata-badge",
+      "name": "MediaMetadataBadge",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Metadata/MediaMetadataBadge.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaMetadataBadge"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "audio-details-view",
+      "name": "AudioDetailsView",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Metadata/AudioDetailsView.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "AudioDetail",
+        "AudioDetailsView"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-table-geometry",
+      "name": "MediaTableGeometry",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Table/MediaTableGeometry.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaTableColumn",
+        "MediaTableResolvedWidths",
+        "MediaTableGeometry"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-table-row-presentation",
+      "name": "MediaTableRowPresentation",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Table/MediaTableRowPresentation.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaTableRowPresentation",
+        "NativeMediaTableAction",
+        "NativeMediaTableActions",
+        "MediaTableArtworkRequest",
+        "MediaTableTypography",
+        "MediaTableCellState"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "native-media-table-view",
+      "name": "NativeMediaTableView",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Table/NativeMediaTableView.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "NativeMediaTableView"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "native-media-table-cell",
+      "name": "NativeMediaTableCell",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Table/NativeMediaTableCell.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "NativeMediaTableCell"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-table-placeholder-row",
+      "name": "MediaTablePlaceholderRow",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Table/MediaTablePlaceholderRow.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaTablePlaceholderRow"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-accent-color",
+      "name": "ArtworkAccentColor",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Gradient/ArtworkAccentColor.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkAccentColor"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-accent-gradient-models",
+      "name": "ArtworkAccentGradientModels",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Gradient/ArtworkAccentGradientModels.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkAccentPalette",
+        "ArtworkAccentGradientVertex",
+        "ArtworkAccentGradientMesh",
+        "ArtworkAccentGradientReference",
+        "ArtworkAccentGradientTint",
+        "ArtworkAccentGradientAppearance"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-accent-gradient-transition",
+      "name": "ArtworkAccentGradientTransition",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Gradient/ArtworkAccentGradientTransition.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkAccentGradientTransition",
+        "ArtworkAccentGradientTimeline"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-accent-gradient-resources",
+      "name": "ArtworkAccentGradientResourceAvailability",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Gradient/ArtworkAccentGradientResources.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkAccentGradientResourceAvailability"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-accent-gradient",
+      "name": "ArtworkAccentGradient",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Gradient/ArtworkAccentGradient.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkAccentGradient",
+        "ArtworkAccentGradientView"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "artwork-accent-gradient-snapshot",
+      "name": "ArtworkAccentGradientSnapshot",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Gradient/ArtworkAccentGradientSnapshot.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "ArtworkAccentGradientSnapshot"
+      ],
+      "designTokens": true
+    },
+    {
+      "id": "media-metadata-link",
+      "name": "MediaMetadataLink",
+      "category": "media",
+      "status": "stable",
+      "sourcePath": "packages/Sources/QenTerra/MediaComponents/Metadata/MediaMetadataLink.swift",
+      "deliveryProduct": "QenTerraMediaComponents",
+      "publicSymbols": [
+        "MediaMetadataLink"
+      ],
+      "designTokens": true
+    }
+  ]
+}
