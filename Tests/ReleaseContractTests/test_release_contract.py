@@ -283,6 +283,60 @@ class GitLFSBootstrapTests(unittest.TestCase):
             self.assertIn("filter.lfs.required true", configured)
 
 
+class PeripheryScopeContractTests(unittest.TestCase):
+    def run_scanner(self, result):
+        with tempfile.TemporaryDirectory() as directory:
+            scratch = Path(directory)
+            scanner = scratch / "periphery"
+            arguments = scratch / "arguments"
+            index = scratch / "index"
+            index.mkdir()
+            scanner.write_text(
+                "#!/bin/bash\n"
+                "printf '%s\\0' \"$@\" > \"$CADENCE_SCANNER_ARGUMENTS\"\n"
+                "exit \"$CADENCE_SCANNER_RESULT\"\n",
+                encoding="utf-8",
+            )
+            scanner.chmod(0o700)
+            baseline = ROOT / ".periphery-baseline.json"
+            completed = subprocess.run(
+                ["/bin/bash", str(ROOT / "scripts" / "verify_periphery.sh")],
+                cwd=ROOT,
+                env={
+                    **os.environ,
+                    "PATH": f"{scratch}:/usr/bin:/bin",
+                    "CADENCE_PERIPHERY_BASELINE": str(baseline),
+                    "CADENCE_PERIPHERY_INDEX_STORE_PATH": str(index),
+                    "CADENCE_SCANNER_ARGUMENTS": str(arguments),
+                    "CADENCE_SCANNER_RESULT": str(result),
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            captured = arguments.read_bytes().decode().rstrip("\0").split("\0")
+            return completed.returncode, captured, str(index), str(baseline)
+
+    def test_scanner_keeps_every_app_and_test_index_unit_and_strict_baseline(self):
+        result, arguments, index, baseline = self.run_scanner(0)
+        self.assertEqual(result, 0)
+        # Exact argument equality rejects broadening the external-library
+        # exception to other vendor paths, app/test sources or all public APIs.
+        self.assertEqual(arguments, [
+            "scan", "--project", "Cadence.xcodeproj", "--schemes", "Cadence",
+            "--index-store-path", index, "--skip-build", "--skip-schemes-validation",
+            "--retain-swift-ui-previews", "--retain-codable-properties",
+            "--retain-objc-accessible", "--retain-assign-only-properties",
+            "--baseline", baseline, "--strict", "--disable-update-check",
+            "--index-exclude", "**/*?.build/**/*", "**/SourcePackages/checkouts/**",
+            str(ROOT / "vendor" / "design-system" / "**"),
+        ])
+
+    def test_scanner_failure_is_not_ignored(self):
+        result, _, _, _ = self.run_scanner(7)
+        self.assertEqual(result, 7)
+
+
 class DependencyResolutionContractTests(unittest.TestCase):
     def test_sparkle_resolution_uses_security_fixed_release(self) -> None:
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
