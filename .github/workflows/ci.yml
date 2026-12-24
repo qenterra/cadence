@@ -28,6 +28,8 @@ jobs:
           bash scripts/install-ci-swiftformat.sh
       - name: Show Xcode version
         run: xcodebuild -version
+      - name: Verify the embedded Swift token sources
+        run: python3 scripts/verify_embedded_design_tokens.py
       - name: Compile embedded design products without a remote
         run: swift build --package-path vendor/design-system --scratch-path .build/embedded-design
       - name: Run partial hosted checks (no Xcode build/test gate)

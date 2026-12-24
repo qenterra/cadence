@@ -1,0 +1,65 @@
+{
+  "schemaVersion": 1,
+  "files": [
+    {
+      "path": "vendor/design-system/inputs/registry/icons.json",
+      "sha256": "0ad8da2b8960e4dd0d4a5b17bd058814e718e6c0179200ebbf5aeb296b70fd87",
+      "bytes": 1998
+    },
+    {
+      "path": "vendor/design-system/inputs/scripts/lib/token_tools.py",
+      "sha256": "f269f98457af2622f50d05c17adb8a1c803d3745f32162112e8d21010c1731b6",
+      "bytes": 18827
+    },
+    {
+      "path": "vendor/design-system/inputs/tokens/components.json",
+      "sha256": "c4c76a2a5c569e28374c4888f06496de64db31c02d842c25b44e687499b110e1",
+      "bytes": 29295
+    },
+    {
+      "path": "vendor/design-system/inputs/tokens/foundation.json",
+      "sha256": "9db80647b872ac03302ffd07043dc6967dbaf727fe03524c49f7b7cbfc699192",
+      "bytes": 2163
+    },
+    {
+      "path": "vendor/design-system/inputs/tokens/motion.json",
+      "sha256": "42c6ff13d3ca61ca1d329ccd667e4dbd666848685d315751c3c34a9c13d68850",
+      "bytes": 2472
+    },
+    {
+      "path": "vendor/design-system/inputs/tokens/platforms.json",
+      "sha256": "bbd57aab4a2628548ede5b597203a2a2f08fc9a95cc446468dc1140e35cccea0",
+      "bytes": 2386
+    },
+    {
+      "path": "vendor/design-system/inputs/tokens/products.json",
+      "sha256": "d17c070277362ef5638f8f50de3dc07a87519809dc736197ab6713d23f15cc07",
+      "bytes": 2935
+    },
+    {
+      "path": "vendor/design-system/inputs/tokens/semantic.json",
+      "sha256": "f2dea0b2ae522d2d20c326b81a74d7368cd215446576390055e0cfca574249a1",
+      "bytes": 4302
+    },
+    {
+      "path": "vendor/design-system/inputs/tokens/typography.json",
+      "sha256": "ff1a8ec30c45df05dd8d09cc5d22af9e93656a134b06161d699cf650daa049eb",
+      "bytes": 2517
+    },
+    {
+      "path": "vendor/design-system/packages/Sources/QenTerra/DesignTokens/GeneratedIcons.swift",
+      "sha256": "6278a5bf61178941af8362d26e9b485c4fa4cb45770f95e579606d389903da88",
+      "bytes": 579
+    },
+    {
+      "path": "vendor/design-system/packages/Sources/QenTerra/DesignTokens/GeneratedProductProfiles.swift",
+      "sha256": "5ed806a9477127b5a619588f82c84a47673972ae186a0c57481d275700848501",
+      "bytes": 414
+    },
+    {
+      "path": "vendor/design-system/packages/Sources/QenTerra/DesignTokens/GeneratedTokens.swift",
+      "sha256": "3cd9700c11749eb0151092a508eedab87249a2e210d097999814360522fb8f7d",
+      "bytes": 33748
+    }
+  ]
+}
