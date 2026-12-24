@@ -28,6 +28,8 @@ jobs:
           bash scripts/install-ci-swiftformat.sh
       - name: Show Xcode version
         run: xcodebuild -version
+      - name: Compile embedded design products without a remote
+        run: swift build --package-path vendor/design-system --scratch-path .build/embedded-design
       - name: Run partial hosted checks (no Xcode build/test gate)
         env:
           # GitHub's macOS 26 image currently ships Xcode 26.6. Cadence requires

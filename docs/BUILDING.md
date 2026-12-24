@@ -38,18 +38,10 @@ Change the path when your Xcode app has another name or location.
 
 ```sh
 brew bundle
-./scripts/configure_git_lfs.sh
 ./scripts/prepare_python_tools.sh
 ```
 
-This installs XcodeGen, SwiftFormat, SwiftLint, xcbeautify, Git LFS, and Rust. The
-configuration step records Git LFS's absolute executable path so GUI-Xcode can
-check out package revisions even though it does not inherit Homebrew's shell
-`PATH`. All Cadence UI
-presentation and shared algorithms come from QenTerra Design System. Current
-source builds pin Design System 1.0.2 through Swift Package Manager; no sibling
-checkout is required. The ownership check fetches the same locked commit into
-an ignored local cache. See [Dependencies](DEPENDENCIES.md).
+This installs the development tools. Cadence includes the five design-library products from 1.0.2 in `vendor/design-system`. No separate repository, sibling folder, Git LFS configuration, or network request is needed for those components or their ownership registry. GRDB and Sparkle remain pinned external packages. See [Dependencies](DEPENDENCIES.md).
 
 ## Generate and open the project
 
@@ -76,8 +68,7 @@ git diff --check
 The script regenerates the project, runs locked Rust tests, checks formatting
 and linting, builds the app, runs the native tests, and checks that `Localizable.xcstrings`
 matches compiler-extracted SwiftUI and Foundation strings. It also checks
-component ownership against the Design System registry revision in
-`Package.resolved`. To prepare that registry for a standalone ownership check,
+component ownership against the hash-verified embedded registry. For a standalone offline integrity check,
 run `python3 scripts/verify_ui_component_ownership.py --prepare-registry`.
 
 Hosted GitHub Actions checks cover project generation, locked Rust tests,
