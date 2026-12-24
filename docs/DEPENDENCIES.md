@@ -42,7 +42,7 @@ outside the repository in the maintainer's Keychain.
 | `git-lfs` | Homebrew-resolved | Support optional Git LFS operations; building the embedded design package does not use Git LFS | MIT |
 | `python@3.14` | Homebrew-resolved | Run release-contract, Finder-layout, and image tests | Python-2.0 |
 | `rust` | Homebrew-resolved; see `Rust/Cargo.toml` for the minimum compiler | Build and test the Cadence Rust library | MIT or Apache-2.0 |
-| `periphery` | Homebrew cask | Reject newly unreachable Swift declarations | MIT |
+| `periphery` | Hosted 3.8.0, checksum-pinned; local Homebrew cask | Reject newly unreachable Swift declarations | MIT |
 
 `Brewfile` declares these tools. The repository does not lock Homebrew formula
 versions, so a clean build is toolchain-reproducible by policy rather than by a

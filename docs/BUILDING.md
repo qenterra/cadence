@@ -71,10 +71,12 @@ matches compiler-extracted SwiftUI and Foundation strings. It also checks
 component ownership against the hash-verified embedded registry. For a standalone offline integrity check,
 run `python3 scripts/verify_ui_component_ownership.py --prepare-registry`.
 
-Hosted GitHub Actions checks cover project generation, locked Rust tests,
-SwiftFormat 0.63.0, linting, and release contracts. Use the same SwiftFormat
-version for local verification. Hosted checks do not replace the complete local
-gate with Xcode 27.
+The hosted workflow uses GitHub's standard Apple silicon `xcode-27` runner
+and calls the same full verification script, with SwiftFormat 0.63.0 and
+Periphery 3.8.0 pinned to verified upstream archives. A cancelled runner or
+failed graphical test is not a pass. Use the same tool versions locally.
+Hosted verification never writes a release attestation; a full local
+verification is still required for publishing a release.
 
 To run native tests without opening the real application, use the test-only
 scheme through the guarded launcher:
@@ -128,10 +130,10 @@ archive, change `appcast.xml`, or constitute a verified public release.
 The 1.0.3 public distribution and the separate Developer ID/notarization
 workflow are documented in [Software updates](UPDATES.md).
 
-GitHub Actions runs the locked Rust tests, lint, and release contract checks.
-The hosted workflow skips Xcode builds and native tests; run the full gate on
-a Mac with Xcode 27. To record a release attestation, run
-`bash scripts/verify.sh --release-attestation` locally.
+GitHub Actions runs the full source verification including the native build
+and tests, without creating an attestation. To record the separate release
+attestation, run `bash scripts/verify.sh --release-attestation` on a Mac
+with Xcode 27.
 
 ## Local-only paths
 

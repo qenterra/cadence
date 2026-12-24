@@ -1570,17 +1570,26 @@ class ReleaseProvenanceScriptContractTests(unittest.TestCase):
         self.assertLess(script.index("archive-check"), script.index("notarytool submit"))
         self.assertLess(script.index("archive-check"), script.index("appcast_staging"))
 
-    def test_hosted_ci_names_partial_gate_and_never_requests_attestation(self) -> None:
+    def test_hosted_ci_runs_full_native_gate_and_never_requests_attestation(self) -> None:
         workflow = (ROOT / ".github" / "workflows" / "ci.yml").read_text(
             encoding="utf-8"
         )
         verify = (ROOT / "scripts" / "verify.sh").read_text(encoding="utf-8")
 
-        self.assertIn("partial", workflow.lower())
-        self.assertIn("Xcode 27 gate unavailable", workflow)
-        self.assertIn('CADENCE_SKIP_XCODEBUILD: "1"', workflow)
+        # This literal context remains required by the branch ruleset.
+        self.assertIn("name: Lint and release contracts — Xcode 27 gate unavailable", workflow)
+        self.assertIn("runs-on: xcode-27", workflow)
+        self.assertNotIn("xcode-27-xlarge", workflow)
+        self.assertIn("Require macOS arm64 and Xcode 27", workflow)
+        self.assertIn('test "$(uname -m)" = arm64', workflow)
+        self.assertNotIn("CADENCE_SKIP_XCODEBUILD:", workflow)
+        self.assertIn("unset CADENCE_SKIP_XCODEBUILD", workflow)
         self.assertIn("python@3.14 rust", workflow)
+        self.assertIn("bash scripts/install-ci-periphery.sh", workflow)
+        self.assertIn("Compile embedded design products without a remote", workflow)
+        self.assertIn("Run full native verification", workflow)
         self.assertIn("bash scripts/verify.sh", workflow)
+        self.assertNotIn("continue-on-error", workflow)
         self.assertIn("cargo test --locked --manifest-path Rust/Cargo.toml", verify)
         self.assertLess(verify.index("cargo test --locked"),
                         verify.index('if [[ "${CADENCE_SKIP_XCODEBUILD:-0}" == "1" ]]; then\n    partial_result'))
