@@ -16,7 +16,7 @@ enum DocumentationScreenshotReadinessError: Error, LocalizedError {
 enum DocumentationScreenshotComparisonError: Error, LocalizedError {
     case missingBaseline(URL)
     case unreadableImage(URL)
-    case sizeMismatch(URL)
+    case sizeMismatch(URL, actual: CGSize, expected: CGSize)
     case pixelsDiffer(URL, Double, CGRect)
 
     var errorDescription: String? {
@@ -25,8 +25,9 @@ enum DocumentationScreenshotComparisonError: Error, LocalizedError {
             "Screenshot baseline is missing at \(url.path)."
         case let .unreadableImage(url):
             "Screenshot image is unreadable at \(url.path)."
-        case let .sizeMismatch(url):
-            "Screenshot dimensions do not match the approved baseline at \(url.path)."
+        case let .sizeMismatch(url, actual, expected):
+            "Screenshot \(url.lastPathComponent) is \(Int(actual.width))×\(Int(actual.height)) pixels; "
+                + "approved baseline is \(Int(expected.width))×\(Int(expected.height)) pixels."
         case let .pixelsDiffer(url, fraction, bounds):
             "Screenshot \(url.lastPathComponent) differs by \(fraction * 100) percent in \(bounds)."
         }
@@ -176,9 +177,13 @@ enum DocumentationScreenshotComparator {
             actualPixels.width == baselinePixels.width,
             actualPixels.height == baselinePixels.height
         else {
-            throw DocumentationScreenshotComparisonError.sizeMismatch(
-                baseline
+            let error = DocumentationScreenshotComparisonError.sizeMismatch(
+                baseline,
+                actual: CGSize(width: actualPixels.width, height: actualPixels.height),
+                expected: CGSize(width: baselinePixels.width, height: baselinePixels.height)
             )
+            print(error.localizedDescription)
+            throw error
         }
 
         let mismatch = mismatchSummary(

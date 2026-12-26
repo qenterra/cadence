@@ -312,6 +312,10 @@ final class BenchmarkTrackScrollFixture {
     }
 
     private func verifyWatchdog(_ report: RealWindowScrollTimingReport) {
+        if report.p95Milliseconds >= Self.p95WatchdogMilliseconds {
+            // Hosted log formatters may omit Swift Testing's attached comment.
+            print(report.diagnostic(mode: diagnosticLabel))
+        }
         #expect(
             report.p95Milliseconds < Self.p95WatchdogMilliseconds,
             Comment(

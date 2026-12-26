@@ -44,9 +44,24 @@ jobs:
         run: python3 scripts/verify_embedded_design_tokens.py
       - name: Compile embedded design products without a remote
         run: swift build --package-path vendor/design-system --scratch-path .build/embedded-design
+      - name: Select a native Retina display mode for visual checks
+        env:
+          CADENCE_CONFIGURE_RUNNER_DISPLAY: "1"
+        run: |
+          /usr/bin/xcrun swift scripts/configure-ci-display.swift --self-test
+          /usr/bin/xcrun swift scripts/configure-ci-display.swift
       - name: Run full native verification
         env:
           CADENCE_XCODE_TEST_LOCALE: en-US
         run: |
           unset CADENCE_SKIP_XCODEBUILD
           bash scripts/verify.sh
+      - name: Summarize native test failures
+        if: failure()
+        shell: bash
+        run: |
+          shopt -s nullglob
+          for result in "${TMPDIR:-/tmp}"/cadence-isolation-*/full-native.xcresult; do
+            /usr/bin/xcrun xcresulttool get test-results summary --path "$result" \
+              | jq '{passedTests, failedTests, skippedTests, testFailures}'
+          done
