@@ -26,7 +26,7 @@ packages:
     exactVersion: 7.12.1
   Sparkle:
     url: https://github.com/sparkle-project/Sparkle.git
-    exactVersion: 2.11.0
+    exactVersion: 2.11.1
 
 # Only this build-only target runs Cargo outside Xcode's optional shell-script
 # sandbox. Neither application target nor Xcode's macro sandbox is changed.

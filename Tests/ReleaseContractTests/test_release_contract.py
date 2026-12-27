@@ -350,14 +350,14 @@ class DependencyResolutionContractTests(unittest.TestCase):
         self.assertIn(
             "  Sparkle:\n"
             "    url: https://github.com/sparkle-project/Sparkle.git\n"
-            "    exactVersion: 2.11.0\n",
+            "    exactVersion: 2.11.1\n",
             project,
         )
         sparkle = next(pin for pin in resolved["pins"] if pin["identity"] == "sparkle")
-        self.assertEqual(sparkle["state"]["version"], "2.11.0")
+        self.assertEqual(sparkle["state"]["version"], "2.11.1")
         self.assertEqual(
             sparkle["state"]["revision"],
-            "bef2743ccad93e1c04e70c44cd80252d90d2637f",
+            "7653e0fd5fedeac1951de8059ca891396f8b808c",
         )
 
 

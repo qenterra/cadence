@@ -21,7 +21,7 @@ For a published binary, use the dependency lockfile at its release tag.
 | QenTerraFoundation, QenTerraAudioAnalysis | Exactly `1.0.2` | Hashing, text, caches, pagination, images, media clock and PCM analysis | [Embedded source](../vendor/design-system/README.md) |
 | QenTerraDesignTokens, QenTerraComponents, QenTerraMediaComponents | Exactly `1.0.2` | Shared native interface and media presentation | [Embedded source](../vendor/design-system/README.md) |
 | GRDB.swift | Exactly `7.12.1` | SQLite catalog, derived search indexes, and migration checks | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
-| Sparkle | Exactly `2.11.0` | Signed in-app software updates with stable and beta channels | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
+| Sparkle | Exactly `2.11.1` | Signed in-app software updates with stable and beta channels | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
 
 Design System is included in this checkout. GRDB and Sparkle are locked in `Package.resolved`. SwiftData
 supplies the model layer; the production catalog uses the GRDB-backed store.
