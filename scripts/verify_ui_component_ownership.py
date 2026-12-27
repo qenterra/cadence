@@ -8,8 +8,6 @@ import hashlib
 import json
 import re
 import sys
-import subprocess
-import tempfile
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any
@@ -528,82 +526,19 @@ def default_repository_root(source_root: Path) -> Path:
     return source_root
 
 
-DESIGN_SYSTEM_URL = "https://github.com/QenTerra/design-system.git"
-DESIGN_SYSTEM_REGISTRY = "registry/qenterra-components.json"
-PACKAGE_RESOLVED = "Cadence.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved"
-
-
-def design_system_revision(repository_root: Path) -> str:
-    """Read the immutable source identity from the same lockfile as the app."""
-    resolved = json.loads((repository_root / PACKAGE_RESOLVED).read_text(encoding="utf-8"))
-    pins = [pin for pin in resolved.get("pins", []) if pin.get("identity") == "design-system"]
-    if len(pins) != 1:
-        raise ValueError("Package.resolved must contain exactly one Design System pin")
-    pin = pins[0]
-    location = pin.get("location", "").removesuffix(".git").lower()
-    state = pin.get("state", {})
-    revision = state.get("revision", "")
-    if pin.get("kind") != "remoteSourceControl" or location != DESIGN_SYSTEM_URL.removesuffix(".git").lower():
-        raise ValueError("Design System pin must use the canonical GitHub repository")
-    if not isinstance(revision, str) or re.fullmatch(r"[0-9a-f]{40}", revision) is None:
-        raise ValueError("Design System pin requires a full immutable Git revision")
-    if state.get("branch") or not isinstance(state.get("version"), str) or re.fullmatch(r"[0-9]+\.[0-9]+\.[0-9]+", state["version"]) is None:
-        raise ValueError("Design System pin requires an exact release version, not a branch")
-    return revision
-
-
-def design_system_git(checkout: Path, *arguments: str) -> bytes:
-    result = subprocess.run(
-        ["git", "--no-replace-objects", "-C", str(checkout), *arguments],
-        check=False, capture_output=True, timeout=120,
-    )
-    if result.returncode:
-        raise ValueError(f"Design System Git operation failed ({arguments[0]}): {result.stderr.decode(errors='replace').strip()}")
-    return result.stdout
-
-
-def registry_checkout(repository_root: Path, revision: str) -> Path:
-    cache_root = repository_root / ".build" / "ownership-design-system"
-    checkout = cache_root / revision
-    if not checkout.resolve().is_relative_to(repository_root.resolve()):
-        raise ValueError("Design System registry cache must stay inside this repository")
-    return checkout
+VENDORED_REGISTRY = Path("vendor/design-system/registry/qenterra-components.json")
+VENDORED_REGISTRY_SHA = "290408109715d63dff291979d2b918c52107f1b0d7ff1f7f9b4e0b4bddac9867"
 
 
 def default_registry_path(repository_root: Path) -> Path:
-    """Use only the locked Git blob; a mutable sibling is never a fallback."""
-    revision = design_system_revision(repository_root)
-    checkout = registry_checkout(repository_root, revision)
-    registry = checkout / DESIGN_SYSTEM_REGISTRY
-    if not registry.is_file():
-        raise ValueError("Design System registry cache is missing; run this checker with --prepare-registry")
-    if not registry.resolve().is_relative_to(checkout.resolve()):
-        raise ValueError("Design System registry must stay inside its verified checkout")
-    head = design_system_git(checkout, "rev-parse", "HEAD").decode().strip()
-    if head != revision:
-        raise ValueError("Design System registry checkout does not match Package.resolved")
-    expected = design_system_git(checkout, "show", f"{revision}:{DESIGN_SYSTEM_REGISTRY}")
-    if registry.read_bytes() != expected:
-        raise ValueError("Design System registry differs from its pinned Git blob")
+    """Verify the embedded release registry without a sibling, cache or network."""
+    root = repository_root.resolve()
+    registry = root / VENDORED_REGISTRY
+    if registry.resolve() != registry or not registry.is_file():
+        raise ValueError("Embedded registry must be a regular file within the checkout")
+    if hashlib.sha256(registry.read_bytes()).hexdigest() != VENDORED_REGISTRY_SHA:
+        raise ValueError("Embedded registry differs from release 1.0.2")
     return registry
-
-
-def prepare_registry(repository_root: Path) -> Path:
-    """Fetch a dedicated ignored checkout by commit, then verify its registry."""
-    revision = design_system_revision(repository_root)
-    checkout = registry_checkout(repository_root, revision)
-    if checkout.exists():
-        # Do not repair or overwrite unexpected cache contents silently.
-        return default_registry_path(repository_root)
-    checkout.parent.mkdir(parents=True, exist_ok=True)
-    with tempfile.TemporaryDirectory(prefix="fetch-", dir=checkout.parent) as temporary:
-        staged = Path(temporary) / "checkout"
-        staged.mkdir()
-        design_system_git(staged, "init", "--quiet")
-        design_system_git(staged, "fetch", "--quiet", "--depth=1", DESIGN_SYSTEM_URL, revision)
-        design_system_git(staged, "-c", "advice.detachedHead=false", "checkout", "--quiet", "--detach", revision)
-        staged.rename(checkout)
-    return default_registry_path(repository_root)
 
 
 def registry_targets(registry: dict[str, Any], errors: list[str]) -> set[tuple[str, str, str]]:
@@ -730,7 +665,7 @@ def validate_manifest(
     repository_root = repository_root or default_repository_root(source_root)
     try:
         registry_path = registry_path or default_registry_path(repository_root)
-    except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+    except (OSError, ValueError) as error:
         return [f"Cannot verify the pinned Design System registry: {error}"]
     if not registry_path.is_file():
         errors.append(f"Design System registry does not exist: {registry_path}")
@@ -1004,15 +939,15 @@ def main() -> int:
     )
     parser.add_argument(
         "--prepare-registry", action="store_true",
-        help="Fetch and verify the Package.resolved Design System registry, then exit",
+        help="Verify the embedded Design System registry offline, then exit",
     )
     arguments = parser.parse_args()
     if arguments.prepare_registry:
         if arguments.registry is not None:
             parser.error("--prepare-registry cannot be combined with --registry")
         try:
-            print(prepare_registry(repository_root))
-        except (OSError, ValueError, subprocess.TimeoutExpired) as error:
+            print(default_registry_path(repository_root))
+        except (OSError, ValueError) as error:
             print(f"Cannot prepare the pinned Design System registry: {error}", file=sys.stderr)
             return 1
         return 0

@@ -101,13 +101,40 @@ enum DocumentationScreenshotCatalog {
     static let expectedFilenames = entries.map(\.filename)
 }
 
+/// Select the reference by the window's native density, never the candidate PNG's dimensions.
+/// Geometry regressions must fail the size check rather than select another fixture.
+enum DocumentationScreenshotScale: Int, CaseIterable, Sendable {
+    case standard = 1
+    case retina = 2
+
+    init(backingScaleFactor: CGFloat) throws {
+        switch backingScaleFactor {
+        case 1: self = .standard
+        case 2: self = .retina
+        default: throw DocumentationScreenshotComparisonError.unsupportedDensity(backingScaleFactor)
+        }
+    }
+
+    var referenceDirectory: String {
+        switch self {
+        case .standard: "images/native-1x"
+        case .retina: "images"
+        }
+    }
+
+    /// Only the system-owned traffic lights: the original 160 × 64 Retina pixels are 80 × 32 points.
+    func ignoresSystemChrome(column: Int, row: Int) -> Bool {
+        column >= 0 && column < 80 * rawValue && row >= 0 && row < 32 * rawValue
+    }
+}
+
 enum DocumentationScreenshotResources {
     static var captureID: String? {
         ProcessInfo.processInfo.environment["CADENCE_SCREENSHOT_CAPTURE_ID"]
     }
 
-    static func baseline(_ filename: String) throws -> URL {
-        try #require(TestProjectResources.bundle.url(forResource: filename, withExtension: nil, subdirectory: "images"))
+    static func baseline(_ filename: String, scale: DocumentationScreenshotScale) throws -> URL {
+        try #require(TestProjectResources.bundle.url(forResource: filename, withExtension: nil, subdirectory: scale.referenceDirectory))
     }
 }
 

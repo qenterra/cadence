@@ -26,7 +26,11 @@ fi
 cd "$project_root"
 
 # Periphery 3 uses the supplied complete index store rather than the removed
-# --targets argument. Keep the same strict baseline and include all index units.
+# --targets argument. Preserve its default exclusions and the original external
+# library boundary: the identical pinned design library now lives in vendor
+# instead of SourcePackages/checkouts. Its public API is not owned by the app's
+# dead-code scanner. The complete Cadence app and test sources remain indexed;
+# all new findings there still fail against the unchanged strict baseline.
 DEVELOPER_DIR="${DEVELOPER_DIR:-}" periphery scan \
     --project Cadence.xcodeproj \
     --schemes Cadence \
@@ -39,4 +43,5 @@ DEVELOPER_DIR="${DEVELOPER_DIR:-}" periphery scan \
     --retain-assign-only-properties \
     --baseline "$baseline" \
     --strict \
-    --disable-update-check
+    --disable-update-check \
+    --index-exclude '**/*?.build/**/*' '**/SourcePackages/checkouts/**' "$project_root/vendor/design-system/**"

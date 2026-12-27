@@ -111,10 +111,25 @@ enum LibraryGRDBMigration {
         for model in try context.fetch(descriptor, batchSize: 256) {
             try Task.checkCancellation()
             guard let id = mapping[model.persistentModelID] else { throw LibraryGRDBError.incompleteMigration }
-            var related: [PersistentIdentifier: any BackingData] = [:]
-            let snapshot = DefaultSnapshot(from: model.persistentBackingData, relatedBackingDatas: &related)
-                .copy(persistentIdentifier: id, remappedIdentifiers: mapping)
+            let snapshot = portableSnapshot(
+                from: model, relationships: descriptor.relationshipKeyPathsForPrefetching,
+                destinationID: id, mapping: mapping
+            )
             try LibraryGRDBStore.record(for: snapshot, using: encoder).write(in: db)
+        }
+    }
+
+    static func portableSnapshot<T: PersistentModel>(
+        from model: T, relationships: [PartialKeyPath<T>],
+        destinationID: PersistentIdentifier, mapping: [PersistentIdentifier: PersistentIdentifier]
+    ) -> DefaultSnapshot {
+        // A prefetch hint is not a guarantee. A DefaultStore fault is meaningful only
+        // to the source store and cannot be remapped into a portable GRDB snapshot.
+        let resolved = relationships.map { model[keyPath: $0] }
+        return withExtendedLifetime(resolved) {
+            var related: [PersistentIdentifier: any BackingData] = [:]
+            return DefaultSnapshot(from: model.persistentBackingData, relatedBackingDatas: &related)
+                .copy(persistentIdentifier: destinationID, remappedIdentifiers: mapping)
         }
     }
 

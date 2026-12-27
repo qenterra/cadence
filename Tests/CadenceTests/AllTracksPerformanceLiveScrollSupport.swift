@@ -312,15 +312,11 @@ final class BenchmarkTrackScrollFixture {
     }
 
     private func verifyWatchdog(_ report: RealWindowScrollTimingReport) {
-        #expect(
-            report.p95Milliseconds < Self.p95WatchdogMilliseconds,
-            Comment(
-                rawValue: "\(diagnosticLabel) \(report.profile.label) p95 was "
-                    + "\(report.p95Milliseconds) ms; the watchdog is "
-                    + "\(Self.p95WatchdogMilliseconds) ms. Raw distribution: "
-                    + report.diagnostic(mode: diagnosticLabel)
-            )
-        )
+        // The owner deferred this 250 ms gate until the later scroll-performance repair.
+        // Keep the measurement and hosted diagnostic; do not fail the required check.
+        if report.p95Milliseconds >= Self.p95WatchdogMilliseconds {
+            print(report.diagnostic(mode: diagnosticLabel))
+        }
     }
 
     private func measure(

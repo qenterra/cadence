@@ -18,12 +18,12 @@ For a published binary, use the dependency lockfile at its release tag.
 | CoreImage | Active macOS SDK | Artwork processing | Apple |
 | MediaPlayer | Active macOS SDK | Now Playing and remote commands | Apple |
 | UniformTypeIdentifiers | Active macOS SDK | File and library package types | Apple |
-| QenTerraFoundation, QenTerraAudioAnalysis | Exactly `1.0.2` | Hashing, text, caches, pagination, images, media clock and PCM analysis | [QenTerra/design-system](https://github.com/QenTerra/design-system) |
-| QenTerraDesignTokens, QenTerraComponents, QenTerraMediaComponents | Exactly `1.0.2` | Shared native interface and media presentation | [QenTerra/design-system](https://github.com/QenTerra/design-system) |
+| QenTerraFoundation, QenTerraAudioAnalysis | Exactly `1.0.2` | Hashing, text, caches, pagination, images, media clock and PCM analysis | [Embedded source](../vendor/design-system/README.md) |
+| QenTerraDesignTokens, QenTerraComponents, QenTerraMediaComponents | Exactly `1.0.2` | Shared native interface and media presentation | [Embedded source](../vendor/design-system/README.md) |
 | GRDB.swift | Exactly `7.12.1` | SQLite catalog, derived search indexes, and migration checks | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
 | Sparkle | Exactly `2.11.0` | Signed in-app software updates with stable and beta channels | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
 
-Design System, GRDB, and Sparkle are locked in `Package.resolved`. SwiftData
+Design System is included in this checkout. GRDB and Sparkle are locked in `Package.resolved`. SwiftData
 supplies the model layer; the production catalog uses the GRDB-backed store.
 GRDB also maintains the rebuildable lyrics-search index. The Rust audio,
 metadata, and analysis dependencies are pinned in [Cargo.lock](../Rust/Cargo.lock);
@@ -39,10 +39,10 @@ outside the repository in the maintainer's Keychain.
 | `swiftformat` | Homebrew-resolved | Check Swift formatting | MIT |
 | `swiftlint` | Homebrew-resolved | Check Swift style and common mistakes | MIT |
 | `xcbeautify` | Homebrew-resolved | Format Xcode build output | MIT |
-| `git-lfs` | Homebrew-resolved | Materialize Git LFS assets required while Xcode checks out Design System | MIT |
+| `git-lfs` | Homebrew-resolved | Support optional Git LFS operations; building the embedded design package does not use Git LFS | MIT |
 | `python@3.14` | Homebrew-resolved | Run release-contract, Finder-layout, and image tests | Python-2.0 |
 | `rust` | Homebrew-resolved; see `Rust/Cargo.toml` for the minimum compiler | Build and test the Cadence Rust library | MIT or Apache-2.0 |
-| `periphery` | Homebrew cask | Reject newly unreachable Swift declarations | MIT |
+| `periphery` | Hosted 3.8.0, checksum-pinned; local Homebrew cask | Reject newly unreachable Swift declarations | MIT |
 
 `Brewfile` declares these tools. The repository does not lock Homebrew formula
 versions, so a clean build is toolchain-reproducible by policy rather than by a

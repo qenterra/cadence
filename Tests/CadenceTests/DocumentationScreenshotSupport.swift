@@ -214,9 +214,6 @@ final class DocumentationScreenshotFixture {
         }
 
         readinessTracker.prepareForCapture(scene)
-        let capturedAppearance = NSAppearance(
-            named: appearance.appKitName
-        )
         let rootView = preparedRootView(
             rootView,
             contentSize: contentSize,
@@ -226,12 +223,13 @@ final class DocumentationScreenshotFixture {
         )
 
         let hostingView = NSHostingView(rootView: rootView)
-        let window = captureWindow(
+        let window = try captureWindow(
             contentSize: contentSize,
-            appearance: capturedAppearance,
+            appearance: appearance,
             contentView: hostingView
         )
         defer { window.close() }
+        let capturedAppearance = window.appearance
 
         // Mount the SwiftUI tree before waiting for view-owned async tasks.
         hostingView.layoutSubtreeIfNeeded()
@@ -267,16 +265,17 @@ final class DocumentationScreenshotFixture {
         } else {
             try Self.storeScreenshot(
                 data,
-                filename: filename
+                filename: filename,
+                scale: DocumentationScreenshotScale(backingScaleFactor: window.backingScaleFactor)
             )
         }
     }
 
     private func captureWindow(
         contentSize: NSSize,
-        appearance: NSAppearance?,
+        appearance: DocumentationScreenshotAppearance,
         contentView: NSView
-    ) -> NSWindow {
+    ) throws -> NSWindow {
         let window = NSWindow(
             contentRect: NSRect(origin: .zero, size: contentSize),
             styleMask: [.titled, .closable, .miniaturizable, .resizable],
@@ -288,7 +287,8 @@ final class DocumentationScreenshotFixture {
         window.titleVisibility = .hidden
         window.toolbarStyle = .unifiedCompact
         window.ignoresMouseEvents = true
-        window.appearance = appearance
+        let scale = try DocumentationScreenshotScale(backingScaleFactor: window.backingScaleFactor)
+        window.appearance = NSAppearance(named: appearance.appKitName(for: scale))
         window.contentView = contentView
         window.contentMinSize = contentSize
         window.contentMaxSize = contentSize
@@ -495,9 +495,11 @@ enum DocumentationScreenshotAppearance: CaseIterable {
     case dark
     case light
 
-    var appKitName: NSAppearance.Name {
+    /// Only the fixture window models these reference desktops. Cadence still
+    /// receives .system and explicit Light/Dark are tested at both scales.
+    func appKitName(for scale: DocumentationScreenshotScale) -> NSAppearance.Name {
         switch self {
-        case .system: NSApp.effectiveAppearance.name
+        case .system: scale == .standard ? .aqua : .darkAqua
         case .dark: .darkAqua
         case .light: .aqua
         }
