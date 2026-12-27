@@ -118,6 +118,31 @@ optional `expectedSizes` map (for example, `"new.png": [2160, 1768]`) and
 update any applicable viewport contract. `CADENCE_SCREENSHOT_PROMOTE=0` validates
 the captures without changing the references.
 
+### Standard-density visual references
+
+Window comparisons use the actual AppKit backing scale: `docs/images/` holds the
+original Retina (2×) captures; `docs/images/native-1x/` holds native 1× captures
+of the same synthetic scenes. Neither image is resized for comparison. Missing
+references, unexpected dimensions and unsupported display scales are failures.
+
+For an intentional UI change, keep both sets in sync. On a 1× Mac, use the
+isolated screenshot test scheme with a fresh capture ID:
+
+```sh
+id=$(uuidgen)
+xcodegen generate --spec project.yml
+python3 scripts/check_test_isolation.py --developer-dir "${DEVELOPER_DIR:-$(xcode-select -p)}" \
+  --derived-data .build/ScreenshotDerivedData --screenshot-capture-id "$id" \
+  --only-testing DocumentationScreenshotTests --only-testing CollapsedNavigationScreenshotTests \
+  --only-testing AllTracksVisualAcceptanceTests --only-testing CadenceModeScreenshotTests
+```
+
+The candidate PNGs are under `CadenceVisualRegression/update/<ID>/` in the
+isolated test host's caches. Check the full screenshot manifest and each image's
+logical dimensions against its Retina counterpart (2 Retina pixels per axis for
+1 standard pixel). Review product content, text and chrome before replacing any
+reference. Never bless the result of a failing comparison automatically.
+
 ## Validate the installer locally
 
 ```sh

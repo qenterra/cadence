@@ -143,39 +143,53 @@ struct DocumentationScreenshotTests {
         try await fixture.cleanup()
     }
 
-    @Test("A visual mismatch produces a deterministic diff artifact")
-    func mismatchedBaselineProducesDiff() throws {
-        let baseline = try DocumentationScreenshotResources.baseline("qa-home-min-dark.png")
-        let actual = try DocumentationScreenshotResources.baseline("qa-empty-home-min-dark.png")
+    @Test("A visual mismatch produces a diff at each native density", arguments: DocumentationScreenshotScale.allCases)
+    func mismatchedBaselineProducesDiff(scale: DocumentationScreenshotScale) throws {
+        let baseline = try DocumentationScreenshotResources.baseline("qa-home-min-dark.png", scale: scale)
+        let actual = try DocumentationScreenshotResources.baseline("qa-empty-home-min-dark.png", scale: scale)
         let diff = FileManager.default.temporaryDirectory.appending(
             path: "Cadence-Screenshot-Diff-\(UUID().uuidString).png"
         )
         defer { try? FileManager.default.removeItem(at: diff) }
 
-        #expect(throws: DocumentationScreenshotComparisonError.self) {
+        do {
             try DocumentationScreenshotComparator.assertMatch(
-                actual: actual,
-                baseline: baseline,
-                diff: diff
+                actual: actual, baseline: baseline, diff: diff, scale: scale
             )
+            Issue.record("Different product content passed pixel comparison")
+        } catch DocumentationScreenshotComparisonError.pixelsDiffer {
+            #expect(FileManager.default.fileExists(atPath: diff.path))
         }
-        #expect(FileManager.default.fileExists(atPath: diff.path))
     }
 
-    @Test("Screenshot comparison excludes only AppKit window controls")
-    func screenshotComparisonExcludesOnlySystemWindowControls() {
-        #expect(
-            DocumentationScreenshotComparator
-                .ignoresUnstableSystemChromePixel(column: 18, row: 18)
-        )
-        #expect(
-            !DocumentationScreenshotComparator
-                .ignoresUnstableSystemChromePixel(column: 160, row: 64)
-        )
-        #expect(
-            !DocumentationScreenshotComparator
-                .ignoresUnstableSystemChromePixel(column: 320, row: 128)
-        )
+    @Test("Native screen density selects a strict reference; a wrong raster size is a failure")
+    func nativeReferenceSelectionAndSize() throws {
+        #expect(try DocumentationScreenshotScale(backingScaleFactor: 1) == .standard)
+        #expect(try DocumentationScreenshotScale(backingScaleFactor: 2) == .retina)
+        #expect(throws: DocumentationScreenshotComparisonError.self) {
+            try DocumentationScreenshotScale(backingScaleFactor: 1.5)
+        }
+        let filename = "qa-home-min-dark.png"
+        let one = try DocumentationScreenshotResources.baseline(filename, scale: .standard)
+        let two = try DocumentationScreenshotResources.baseline(filename, scale: .retina)
+        let diff = FileManager.default.temporaryDirectory.appending(path: "Cadence-Size-\(UUID().uuidString).png")
+        defer { try? FileManager.default.removeItem(at: diff) }
+        do {
+            try DocumentationScreenshotComparator.assertMatch(actual: one, baseline: two, diff: diff, scale: .retina)
+            Issue.record("A one-pixel-per-point capture passed against a Retina reference")
+        } catch let DocumentationScreenshotComparisonError.sizeMismatch(_, actual, expected) {
+            #expect(actual.width * 2 == expected.width && actual.height * 2 == expected.height)
+        }
+    }
+
+    @Test("Screenshot comparison excludes only the same AppKit controls in points at both densities",
+          arguments: DocumentationScreenshotScale.allCases)
+    func screenshotComparisonExcludesOnlySystemWindowControls(scale: DocumentationScreenshotScale) {
+        let right = 80 * scale.rawValue, bottom = 32 * scale.rawValue
+        #expect(scale.ignoresSystemChrome(column: right - 1, row: bottom - 1))
+        #expect(!scale.ignoresSystemChrome(column: right, row: bottom - 1))
+        #expect(!scale.ignoresSystemChrome(column: right - 1, row: bottom))
+        #expect(!scale.ignoresSystemChrome(column: -1, row: 0))
     }
 
     @Test(

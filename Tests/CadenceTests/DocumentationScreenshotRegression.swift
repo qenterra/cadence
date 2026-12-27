@@ -14,6 +14,7 @@ enum DocumentationScreenshotReadinessError: Error, LocalizedError {
 }
 
 enum DocumentationScreenshotComparisonError: Error, LocalizedError {
+    case unsupportedDensity(CGFloat)
     case missingBaseline(URL)
     case unreadableImage(URL)
     case sizeMismatch(URL, actual: CGSize, expected: CGSize)
@@ -21,6 +22,8 @@ enum DocumentationScreenshotComparisonError: Error, LocalizedError {
 
     var errorDescription: String? {
         switch self {
+        case let .unsupportedDensity(scale):
+            "No approved screenshot reference for backing scale \(scale)."
         case let .missingBaseline(url):
             "Screenshot baseline is missing at \(url.path)."
         case let .unreadableImage(url):
@@ -144,21 +147,11 @@ final class DocumentationScreenshotReadinessTracker {
 }
 
 enum DocumentationScreenshotComparator {
-    /// AppKit owns and redraws the traffic-light controls independently of
-    /// the captured product content. Their inactive tint can change between
-    /// otherwise identical test windows, so pixel comparison excludes only
-    /// that fixed system-chrome region.
-    static func ignoresUnstableSystemChromePixel(
-        column: Int,
-        row: Int
-    ) -> Bool {
-        column >= 0 && column < 160 && row >= 0 && row < 64
-    }
-
     static func assertMatch(
         actual: URL,
         baseline: URL,
         diff: URL,
+        scale: DocumentationScreenshotScale,
         channelTolerance: UInt8 = 2,
         allowedPixelFraction: Double = 0.000_1
     ) throws {
@@ -189,6 +182,7 @@ enum DocumentationScreenshotComparator {
         let mismatch = mismatchSummary(
             actualPixels,
             baselinePixels,
+            scale: scale,
             channelTolerance: channelTolerance
         )
         let fraction = Double(mismatch.count)
@@ -198,6 +192,7 @@ enum DocumentationScreenshotComparator {
                 makeDiff(
                     actualPixels,
                     baselinePixels,
+                    scale: scale,
                     channelTolerance: channelTolerance
                 ),
                 width: actualPixels.width,
@@ -256,6 +251,7 @@ private extension DocumentationScreenshotComparator {
     static func mismatchSummary(
         _ actual: DocumentationScreenshotPixels,
         _ baseline: DocumentationScreenshotPixels,
+        scale: DocumentationScreenshotScale,
         channelTolerance: UInt8
     ) -> (count: Int, bounds: CGRect) {
         var mismatchedPixels = 0
@@ -269,7 +265,7 @@ private extension DocumentationScreenshotComparator {
             let pixel = offset / 4
             let column = pixel % actual.width
             let row = pixel / actual.width
-            if !ignoresUnstableSystemChromePixel(column: column, row: row),
+            if !scale.ignoresSystemChrome(column: column, row: row),
                pixelDiffers(
                    actual.bytes,
                    baseline.bytes,
@@ -298,6 +294,7 @@ private extension DocumentationScreenshotComparator {
     static func makeDiff(
         _ actual: DocumentationScreenshotPixels,
         _ baseline: DocumentationScreenshotPixels,
+        scale: DocumentationScreenshotScale,
         channelTolerance: UInt8
     ) -> [UInt8] {
         var diff = baseline.bytes
@@ -307,7 +304,7 @@ private extension DocumentationScreenshotComparator {
             let pixel = offset / 4
             let column = pixel % actual.width
             let row = pixel / actual.width
-            if !ignoresUnstableSystemChromePixel(column: column, row: row),
+            if !scale.ignoresSystemChrome(column: column, row: row),
                pixelDiffers(
                    actual.bytes,
                    baseline.bytes,

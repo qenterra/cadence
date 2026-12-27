@@ -267,7 +267,8 @@ final class DocumentationScreenshotFixture {
         } else {
             try Self.storeScreenshot(
                 data,
-                filename: filename
+                filename: filename,
+                scale: DocumentationScreenshotScale(backingScaleFactor: window.backingScaleFactor)
             )
         }
     }
