@@ -124,6 +124,16 @@ Window comparisons use the actual AppKit backing scale: `docs/images/` holds the
 original Retina (2×) captures; `docs/images/native-1x/` holds native 1× captures
 of the same synthetic scenes. Neither image is resized for comparison. Missing
 references, unexpected dimensions and unsupported display scales are failures.
+The 1× references were [recorded](https://github.com/qenterra/cadence/actions/runs/52034836775)
+from [pre-migration main](https://github.com/qenterra/cadence/tree/a0fe4333c883238c435c98ebd31f3169009bd9e2),
+not from the branch being tested. The System fixture preserves the source desktop
+appearance (light at 1×, dark at 2×) on the test window only. Explicit Light
+and Dark are captured at both densities; no system preference is changed.
+
+The public recording manifest contains 110 frames. The 108 static captures
+have 1× references. The other two illustrate the keyboard transition in Cadence
+Mode (mid-transition and settled): the recording suite still produces them,
+but it does not use frames from a live animation as pixel baselines.
 
 For an intentional UI change, keep both sets in sync. On a 1× Mac, use the
 isolated screenshot test scheme with a fresh capture ID:
