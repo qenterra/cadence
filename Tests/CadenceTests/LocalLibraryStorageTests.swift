@@ -107,6 +107,58 @@ struct LocalLibraryStorageTests {
         #expect(try restoredContext.fetch(FetchDescriptor<PlaylistRecord>()).first?.id == fixture.playlistID)
     }
 
+    @MainActor
+    @Test("Cold legacy relationships are resolved to destination identifiers, including empty and nil links")
+    func migratesColdRelationshipIdentifiers() throws {
+        let root = FileManager.default.temporaryDirectory.appending(
+            path: UUID().uuidString, directoryHint: .isDirectory
+        )
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: true)
+        defer { try? FileManager.default.removeItem(at: root) }
+        let legacy = try LibraryContainerFactory.legacyPersistent(storeURL: root.appending(path: "Legacy.store"))
+        let writer = ModelContext(legacy)
+        let artist = ArtistRecord(name: "Source Artist")
+        let linked = AlbumRecord(title: "Linked", artist: artist)
+        let unlinked = AlbumRecord(title: "Unlinked")
+        writer.insert(artist)
+        writer.insert(linked)
+        writer.insert(unlinked)
+        try writer.save()
+        let mapping = try LibraryGRDBStore.remap(
+            [artist.persistentModelID, linked.persistentModelID, unlinked.persistentModelID], to: "Destination"
+        )
+        let reader = ModelContext(legacy)
+        // Do not prefetch: this is the state a store can return even when given a prefetch hint.
+        for album in try reader.fetch(FetchDescriptor<AlbumRecord>()) {
+            let id = try #require(mapping[album.persistentModelID])
+            let snapshot = LibraryGRDBMigration.portableSnapshot(
+                from: album, relationships: [\.artist, \.tracks], destinationID: id, mapping: mapping
+            )
+            let decoded = try JSONDecoder().decode(MigratedAlbumLinks.self, from: JSONEncoder().encode(snapshot))
+            #expect(decoded.tracks.isEmpty)
+            #expect(decoded.artist == (album.id == linked.id ? mapping[artist.persistentModelID] : nil))
+        }
+        let artistReader = ModelContext(legacy)
+        let coldArtist = try #require(artistReader.fetch(FetchDescriptor<ArtistRecord>()).first)
+        let snapshot = LibraryGRDBMigration.portableSnapshot(
+            from: coldArtist, relationships: [\.albums, \.tracks],
+            destinationID: try #require(mapping[artist.persistentModelID]), mapping: mapping
+        )
+        let decoded = try JSONDecoder().decode(MigratedArtistLinks.self, from: JSONEncoder().encode(snapshot))
+        #expect(decoded.albums == [try #require(mapping[linked.persistentModelID])])
+        #expect(decoded.tracks.isEmpty)
+    }
+
+    private struct MigratedAlbumLinks: Decodable {
+        let artist: PersistentIdentifier?
+        let tracks: [PersistentIdentifier]
+    }
+
+    private struct MigratedArtistLinks: Decodable {
+        let albums: [PersistentIdentifier]
+        let tracks: [PersistentIdentifier]
+    }
+
     private struct MigrationCatalogFixture {
         let artistID: UUID
         let albumID: UUID
