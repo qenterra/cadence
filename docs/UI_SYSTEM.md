@@ -14,11 +14,11 @@ public packages; they are not a second component library.
 Cadence retains music-domain state, persistence, asynchronous artwork loading,
 playback clocks and actions, queue mutation, lyrics documents and editing,
 track-table coordination, and Cadence Mode input and effects. Reusable visuals
-flow in one direction: Design System source and registry, verified package,
-immutable release, then an explicit Cadence dependency update. A sibling path
-is permitted only while validating a coordinated candidate and is replaced by
-an exact release version before integration. Current source uses exact Design System 1.0.2, with its source commit
-recorded in `Package.resolved`.
+come from the embedded source and verified ownership registry in
+`vendor/design-system`. These retain the exact 1.0.2 implementation and
+public package names. Its original source commit is recorded with the
+embedded library; future changes are reviewed in Cadence itself. A separate
+design repository or a sibling directory is not needed to build Cadence.
 
 The ownership inventory is registry-backed: direct package adoptions remain
 recorded after their former Cadence declarations disappear, while local adapters

@@ -2009,6 +2009,7 @@
 		6C2705CDE401CC8CF995C0F4 /* PlaybackBackend.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaybackBackend.swift; sourceTree = "<group>"; };
 		6C31E36D8E53D2D6FDE58CF4 /* CloudLibraryCatalog+Snapshots.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "CloudLibraryCatalog+Snapshots.swift"; sourceTree = "<group>"; };
 		6C7E6E929428BA068E848F44 /* DisplaySleepControllerTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DisplaySleepControllerTests.swift; sourceTree = "<group>"; };
+		6C9149839057AFE6123CFEB6 /* design-system */ = {isa = PBXFileReference; lastKnownFileType = folder; name = "design-system"; path = "vendor/design-system"; sourceTree = SOURCE_ROOT; };
 		6D4AF38225CC8753FA63B376 /* PCMPlaybackSchedulingSupport.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PCMPlaybackSchedulingSupport.swift; sourceTree = "<group>"; };
 		6D5F081873D2223FE262B69A /* EmbeddedLyricsReader.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EmbeddedLyricsReader.swift; sourceTree = "<group>"; };
 		6DAC9AE9B7CD7F771D0D4B8F /* CadenceApplicationEntry.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CadenceApplicationEntry.swift; sourceTree = "<group>"; };
@@ -3058,6 +3059,7 @@
 				FD48710B608BE6A57DA448D7 /* Cadence */,
 				474DB1E3FA7ECC764925DA48 /* CadenceTests */,
 				40B05C598A537F98B9AD5898 /* icon */,
+				BE9D6ACC5D9D37512579251A /* Packages */,
 				4445FD6B58FF88129B49D371 /* scripts */,
 				B7713DB88E6B4E239C69CD93 /* TestHost */,
 				ADFE63F9A7B11522B6C8E81A /* Products */,
@@ -3323,6 +3325,14 @@
 			);
 			name = TestHost;
 			path = Tests/TestHost;
+			sourceTree = "<group>";
+		};
+		BE9D6ACC5D9D37512579251A /* Packages */ = {
+			isa = PBXGroup;
+			children = (
+				6C9149839057AFE6123CFEB6 /* design-system */,
+			);
+			name = Packages;
 			sourceTree = "<group>";
 		};
 		C041470AA1B522238FDB7DF3 /* DesignSystem */ = {
@@ -3604,8 +3614,8 @@
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
 				00D6C6124112473BB55828BC /* XCRemoteSwiftPackageReference "GRDB.swift" */,
-				75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */,
 				680C6B67F7CFAD6B6BA7A1FA /* XCRemoteSwiftPackageReference "Sparkle" */,
+				BA82C1E8C493DD2E50143665 /* XCLocalSwiftPackageReference "vendor/design-system" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = ADFE63F9A7B11522B6C8E81A /* Products */;
@@ -5759,6 +5769,13 @@
 		};
 /* End XCConfigurationList section */
 
+/* Begin XCLocalSwiftPackageReference section */
+		BA82C1E8C493DD2E50143665 /* XCLocalSwiftPackageReference "vendor/design-system" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = "vendor/design-system";
+		};
+/* End XCLocalSwiftPackageReference section */
+
 /* Begin XCRemoteSwiftPackageReference section */
 		00D6C6124112473BB55828BC /* XCRemoteSwiftPackageReference "GRDB.swift" */ = {
 			isa = XCRemoteSwiftPackageReference;
@@ -5776,30 +5793,19 @@
 				version = 2.11.0;
 			};
 		};
-		75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */ = {
-			isa = XCRemoteSwiftPackageReference;
-			repositoryURL = "https://github.com/QenTerra/design-system.git";
-			requirement = {
-				kind = exactVersion;
-				version = 1.0.2;
-			};
-		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		0241C6F90D8279FD2BFA9599 /* QenTerraFoundation */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraFoundation;
 		};
 		0E3B402F8DD8B0E65AF6FC81 /* QenTerraDesignTokens */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraDesignTokens;
 		};
 		12AACA5926BEFA54676BBEC5 /* QenTerraComponents */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraComponents;
 		};
 		1F73C19BCCD0214B83A509E1 /* GRDB */ = {
@@ -5809,7 +5815,6 @@
 		};
 		24EA2AC94246D42CDDFBD743 /* QenTerraComponents */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraComponents;
 		};
 		38ACABC238DAD5AE805D553B /* Sparkle */ = {
@@ -5824,7 +5829,6 @@
 		};
 		40E5C785B35A413F749F791C /* QenTerraComponents */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraComponents;
 		};
 		4CD9FC2543957A28C495230F /* GRDB */ = {
@@ -5834,22 +5838,18 @@
 		};
 		4FF5FD9A478B47B1D4AB781D /* QenTerraFoundation */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraFoundation;
 		};
 		67DA3480F4A3065F208D236D /* QenTerraAudioAnalysis */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraAudioAnalysis;
 		};
 		7678556939CE89B8462ABAEA /* QenTerraMediaComponents */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraMediaComponents;
 		};
 		7C61D15EC6C0FB556478E8A1 /* QenTerraDesignTokens */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraDesignTokens;
 		};
 		A066918B262404D3A00525C8 /* GRDB */ = {
@@ -5859,7 +5859,6 @@
 		};
 		A204B9972F4AA77FAA1C4958 /* QenTerraDesignTokens */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraDesignTokens;
 		};
 		A9384EBFA4F58F7565EB0FB2 /* Sparkle */ = {
@@ -5869,12 +5868,10 @@
 		};
 		ABF01BAD96148FB950EFE9CD /* QenTerraMediaComponents */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraMediaComponents;
 		};
 		BD48DDB1D401D643C12179A8 /* QenTerraMediaComponents */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraMediaComponents;
 		};
 		C851B69EEA0CB00BC0729852 /* GRDB */ = {
@@ -5884,42 +5881,34 @@
 		};
 		CD46572B9140104E4984834D /* QenTerraAudioAnalysis */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraAudioAnalysis;
 		};
 		D244BFE9CEE5FC359CE7E209 /* QenTerraAudioAnalysis */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraAudioAnalysis;
 		};
 		D4A56FC12FC9B4A80794FD69 /* QenTerraComponents */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraComponents;
 		};
 		D4C2EAC0420C3BFE823F4F13 /* QenTerraFoundation */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraFoundation;
 		};
 		D6FD3CEB0BE484E7623FB69E /* QenTerraMediaComponents */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraMediaComponents;
 		};
 		E1803FD7A56A2229A033F90B /* QenTerraAudioAnalysis */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraAudioAnalysis;
 		};
 		F5028939A1C54AE2EB92A604 /* QenTerraDesignTokens */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraDesignTokens;
 		};
 		FDFBAB241BE9D32FBB08F5CD /* QenTerraFoundation */ = {
 			isa = XCSwiftPackageProductDependency;
-			package = 75168E72B25441E47FA782E3 /* XCRemoteSwiftPackageReference "design-system" */;
 			productName = QenTerraFoundation;
 		};
 /* End XCSwiftPackageProductDependency section */

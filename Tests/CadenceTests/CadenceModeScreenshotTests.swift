@@ -275,7 +275,9 @@ private extension CadenceModeScreenshotTests {
         ) else {
             throw CadenceModeScreenshotError.encodingFailed
         }
-        try DocumentationScreenshotFixture.storeScreenshot(data, filename: filename)
+        try DocumentationScreenshotFixture.storeScreenshot(
+            data, filename: filename, scale: DocumentationScreenshotScale(backingScaleFactor: window.backingScaleFactor)
+        )
     }
 
     private static var cadenceModeLyricDocument: LyricDocument {

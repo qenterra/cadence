@@ -283,6 +283,60 @@ class GitLFSBootstrapTests(unittest.TestCase):
             self.assertIn("filter.lfs.required true", configured)
 
 
+class PeripheryScopeContractTests(unittest.TestCase):
+    def run_scanner(self, result):
+        with tempfile.TemporaryDirectory() as directory:
+            scratch = Path(directory)
+            scanner = scratch / "periphery"
+            arguments = scratch / "arguments"
+            index = scratch / "index"
+            index.mkdir()
+            scanner.write_text(
+                "#!/bin/bash\n"
+                "printf '%s\\0' \"$@\" > \"$CADENCE_SCANNER_ARGUMENTS\"\n"
+                "exit \"$CADENCE_SCANNER_RESULT\"\n",
+                encoding="utf-8",
+            )
+            scanner.chmod(0o700)
+            baseline = ROOT / ".periphery-baseline.json"
+            completed = subprocess.run(
+                ["/bin/bash", str(ROOT / "scripts" / "verify_periphery.sh")],
+                cwd=ROOT,
+                env={
+                    **os.environ,
+                    "PATH": f"{scratch}:/usr/bin:/bin",
+                    "CADENCE_PERIPHERY_BASELINE": str(baseline),
+                    "CADENCE_PERIPHERY_INDEX_STORE_PATH": str(index),
+                    "CADENCE_SCANNER_ARGUMENTS": str(arguments),
+                    "CADENCE_SCANNER_RESULT": str(result),
+                },
+                capture_output=True,
+                text=True,
+                check=False,
+            )
+            captured = arguments.read_bytes().decode().rstrip("\0").split("\0")
+            return completed.returncode, captured, str(index), str(baseline)
+
+    def test_scanner_keeps_every_app_and_test_index_unit_and_strict_baseline(self):
+        result, arguments, index, baseline = self.run_scanner(0)
+        self.assertEqual(result, 0)
+        # Exact argument equality rejects broadening the external-library
+        # exception to other vendor paths, app/test sources or all public APIs.
+        self.assertEqual(arguments, [
+            "scan", "--project", "Cadence.xcodeproj", "--schemes", "Cadence",
+            "--index-store-path", index, "--skip-build", "--skip-schemes-validation",
+            "--retain-swift-ui-previews", "--retain-codable-properties",
+            "--retain-objc-accessible", "--retain-assign-only-properties",
+            "--baseline", baseline, "--strict", "--disable-update-check",
+            "--index-exclude", "**/*?.build/**/*", "**/SourcePackages/checkouts/**",
+            str(ROOT / "vendor" / "design-system" / "**"),
+        ])
+
+    def test_scanner_failure_is_not_ignored(self):
+        result, _, _, _ = self.run_scanner(7)
+        self.assertEqual(result, 7)
+
+
 class DependencyResolutionContractTests(unittest.TestCase):
     def test_sparkle_resolution_uses_security_fixed_release(self) -> None:
         project = (ROOT / "project.yml").read_text(encoding="utf-8")
@@ -367,6 +421,62 @@ class ProductVerificationPlanTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "must remain a bundle"):
             validate_plan(objects, scheme)
 
+
+    def test_local_design_products_resolve_to_one_declared_package(self):
+        from inspect_cadence_product_build import (
+            EMBEDDED_DESIGN_PRODUCTS, load_plan, package_names, validate_plan,
+        )
+
+        objects, scheme = load_plan(ROOT)
+        local_id = next(key for key, item in objects.items()
+                        if item.get("isa") == "XCLocalSwiftPackageReference")
+        app = next(item for item in objects.values() if item.get("name") == "Cadence")
+        mirror = next(item for item in objects.values()
+                      if item.get("name") == "CadenceProductVerification")
+        self.assertEqual(
+            {product for package, product in package_names(objects, app)
+             if package == local_id},
+            EMBEDDED_DESIGN_PRODUCTS,
+        )
+        self.assertEqual(package_names(objects, app), package_names(objects, mirror))
+        for key in mirror["packageProductDependencies"]:
+            dep = objects[key]
+            if dep["productName"] in EMBEDDED_DESIGN_PRODUCTS:
+                # The explicit form must mean exactly the same package as
+                # XcodeGen's normal implicit local product representation.
+                dep["package"] = local_id
+        validate_plan(objects, scheme)
+
+    def test_implicit_local_products_fail_closed_on_wrong_name_path_or_reference(self):
+        from inspect_cadence_product_build import load_plan, validate_plan
+
+        for mutation, error in (
+            ("unknown-product", "Non-design product"),
+            ("external-path", "Embedded design product"),
+            ("remote-reassignment", "Embedded design product"),
+            ("different-product", "changed the product's dependencies"),
+        ):
+            with self.subTest(mutation=mutation):
+                objects, scheme = load_plan(ROOT)
+                mirror = next(item for item in objects.values()
+                              if item.get("name") == "CadenceProductVerification")
+                local = next(item for item in objects.values()
+                             if item.get("isa") == "XCLocalSwiftPackageReference")
+                remote_id = next(key for key, item in objects.items()
+                                 if item.get("isa") == "XCRemoteSwiftPackageReference")
+                dep = next(objects[key] for key in mirror["packageProductDependencies"]
+                           if objects[key]["productName"] == "QenTerraFoundation")
+                if mutation == "unknown-product":
+                    dep["productName"] = "UnrecognizedLocalProduct"
+                    dep.pop("package", None)
+                elif mutation == "external-path":
+                    local["relativePath"] = "../design-system"
+                elif mutation == "remote-reassignment":
+                    dep["package"] = remote_id
+                else:
+                    dep["productName"] = "QenTerraComponents"
+                with self.assertRaisesRegex(ValueError, error):
+                    validate_plan(objects, scheme)
 
     def test_rust_archive_build_is_shared_and_sandbox_exception_is_build_only(self):
         from inspect_cadence_product_build import load_plan

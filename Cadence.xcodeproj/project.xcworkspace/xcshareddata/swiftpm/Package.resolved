@@ -2,15 +2,6 @@
   "originHash" : "cb1a01b8b7faaaacaf4deb855994075a9f7a4247f461a056c5d906f3d66b2f42",
   "pins" : [
     {
-      "identity" : "design-system",
-      "kind" : "remoteSourceControl",
-      "location" : "https://github.com/QenTerra/design-system.git",
-      "state" : {
-        "revision" : "6f164006e577063a90b0dc7c23283eb34d3e50b4",
-        "version" : "1.0.2"
-      }
-    },
-    {
       "identity" : "grdb.swift",
       "kind" : "remoteSourceControl",
       "location" : "https://github.com/groue/GRDB.swift.git",

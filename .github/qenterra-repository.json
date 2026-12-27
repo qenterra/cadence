@@ -15,7 +15,8 @@
     "release",
     "release-contract.json",
     "requirements-dev.txt",
-    "scripts"
+    "scripts",
+    "vendor"
   ],
   "branch_prefix": "qenterra/",
   "code_owner": "@qenterra",
@@ -98,7 +99,10 @@
   "license": "MIT",
   "merge_strategy": "squash",
   "minimum_requirements": "Apple silicon Mac with macOS 26 or later for use; full Xcode and the declared development tools for source verification.",
-  "overlays": ["github-wiki", "product-legal"],
+  "overlays": [
+    "github-wiki",
+    "product-legal"
+  ],
   "primary_language": "English",
   "profile": "application",
   "project_name": "Cadence",
@@ -110,6 +114,30 @@
       "manifest": "Rust/dependency-lock-manifest.json",
       "verification_command": "bash scripts/verify.sh",
       "review_trigger": "Review and regenerate the checksum record whenever dependency requirements or the locked crate graph change."
+    },
+    {
+      "path": "vendor/design-system/packages/Sources/QenTerra/DesignTokens/GeneratedIcons.swift",
+      "purpose": "Ship the exact compiled Swift token definitions consumed by the embedded native design modules.",
+      "source": "vendor/design-system/inputs",
+      "manifest": "vendor/design-system/token-source-manifest.json",
+      "verification_command": "python3 scripts/verify_embedded_design_tokens.py",
+      "review_trigger": "Recreate the three Swift adapters and review their byte digests whenever locked token inputs or generator sources change."
+    },
+    {
+      "path": "vendor/design-system/packages/Sources/QenTerra/DesignTokens/GeneratedProductProfiles.swift",
+      "purpose": "Ship the exact compiled Swift token definitions consumed by the embedded native design modules.",
+      "source": "vendor/design-system/inputs",
+      "manifest": "vendor/design-system/token-source-manifest.json",
+      "verification_command": "python3 scripts/verify_embedded_design_tokens.py",
+      "review_trigger": "Recreate the three Swift adapters and review their byte digests whenever locked token inputs or generator sources change."
+    },
+    {
+      "path": "vendor/design-system/packages/Sources/QenTerra/DesignTokens/GeneratedTokens.swift",
+      "purpose": "Ship the exact compiled Swift token definitions consumed by the embedded native design modules.",
+      "source": "vendor/design-system/inputs",
+      "manifest": "vendor/design-system/token-source-manifest.json",
+      "verification_command": "python3 scripts/verify_embedded_design_tokens.py",
+      "review_trigger": "Recreate the three Swift adapters and review their byte digests whenever locked token inputs or generator sources change."
     }
   ],
   "quick_start_command": "bash scripts/verify.sh",

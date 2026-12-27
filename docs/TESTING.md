@@ -29,4 +29,15 @@ Reproduce before repair, preserve the failing evidence, identify whether the env
 
 The Periphery baseline contains seven explicit retained declarations: three SwiftUI selection states referenced through projected bindings, two legacy SwiftData constructors retained with the historical schema, and two Swift Testing suite types whose test methods execute through macro registration. It does not suppress removed feature APIs or old UI facades. New findings still fail the gate.
 
-Pure hashing, pagination, image-processing and PCM-analysis tests also live in the corresponding Design System products. Cadence retains consumer, persistence, playback-backend and coordinator integration tests.
+The five pinned external design-library products now live in `vendor/design-system`.
+Periphery retains its default exclusions and excludes only that relocated library's
+index units, just as it previously excluded its external Swift package checkout.
+It still scans the complete Cadence application and test sources with the same
+strict baseline; unused library API does not become an app dead-code exception.
+The library is compiled independently, and Cadence retains consumer, persistence,
+playback-backend and coordinator integration coverage.
+
+
+### CI display profile
+
+The checked-in documentation screenshots are native 2× captures. The hosted macOS job selects a real HiDPI mode if the ephemeral runner exposes one (at least 1512 × 982 logical points); it never resizes an image or records a replacement. If no eligible mode exists, the job reports the available modes and still runs every native test. A screenshot mismatch reports both pixel sizes. Treat scroll latency as a separate measurement: inspect the reported distribution before attributing a failure to the runner or to the product. Local verification does not change the developer’s display.

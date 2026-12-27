@@ -220,7 +220,8 @@ extension DocumentationScreenshotFixture {
 
     static func storeScreenshot(
         _ data: Data,
-        filename: String
+        filename: String,
+        scale: DocumentationScreenshotScale
     ) throws {
         if filename.hasPrefix("qa-all-tracks-") {
             Attachment.record([UInt8](data), named: filename)
@@ -259,8 +260,9 @@ extension DocumentationScreenshotFixture {
         try data.write(to: actual, options: .atomic)
         try DocumentationScreenshotComparator.assertMatch(
             actual: actual,
-            baseline: DocumentationScreenshotResources.baseline(filename),
-            diff: diff
+            baseline: DocumentationScreenshotResources.baseline(filename, scale: scale),
+            diff: diff,
+            scale: scale
         )
     }
 }
