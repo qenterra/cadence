@@ -140,12 +140,14 @@ struct LocalLibraryStorageTests {
         }
         let artistReader = ModelContext(legacy)
         let coldArtist = try #require(artistReader.fetch(FetchDescriptor<ArtistRecord>()).first)
+        let destinationArtistID = try #require(mapping[artist.persistentModelID])
+        let destinationAlbumID = try #require(mapping[linked.persistentModelID])
         let snapshot = LibraryGRDBMigration.portableSnapshot(
             from: coldArtist, relationships: [\.albums, \.tracks],
-            destinationID: try #require(mapping[artist.persistentModelID]), mapping: mapping
+            destinationID: destinationArtistID, mapping: mapping
         )
         let decoded = try JSONDecoder().decode(MigratedArtistLinks.self, from: JSONEncoder().encode(snapshot))
-        #expect(decoded.albums == [try #require(mapping[linked.persistentModelID])])
+        #expect(decoded.albums == [destinationAlbumID])
         #expect(decoded.tracks.isEmpty)
     }
 
