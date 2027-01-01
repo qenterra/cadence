@@ -92,7 +92,7 @@ class CadenceReleaseContractTests(unittest.TestCase):
             encoding="utf-8",
         )
         (self.root / "docs").mkdir()
-        (self.root / "docs" / "UPDATES.md").write_text(
+        (self.root / "docs" / "updates.md").write_text(
             "Cadence 0.2.0 Beta 1 (2)\n"
             "v0.2.0-beta.1\n"
             "Cadence-0.2.0-beta.1-arm64.dmg\n"
@@ -108,7 +108,7 @@ class CadenceReleaseContractTests(unittest.TestCase):
         self.assertEqual(validate_product_surfaces(self.root), [])
 
     def test_public_version_does_not_require_a_displayed_build_number(self) -> None:
-        updates = self.root / "docs" / "UPDATES.md"
+        updates = self.root / "docs" / "updates.md"
         updates.write_text(updates.read_text(encoding="utf-8").replace(" (2)", ""), encoding="utf-8")
         self.assertEqual(validate_product_surfaces(self.root), [])
 

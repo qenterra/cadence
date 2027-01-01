@@ -137,7 +137,7 @@ Cadence follows the current Unspool About pattern:
   transparency, and Reduce Motion are supported by the same overlay.
 
 For installation and the first library workflow, see
-[Getting Started](wiki/Getting-Started.md).
+[Getting Started](wiki/getting-started.md).
 
 ## Now Playing Cadence Mode
 

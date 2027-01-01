@@ -57,5 +57,5 @@ before an upgrade or library move. Copying the media folder alone is not a
 complete catalog backup. **Delete Entire Library** removes both the managed
 folder and its local catalog; use it only when you intend to discard that data.
 
-See [Lyrics and LRC](Lyrics-And-LRC), [Tags and Collections](Tags-And-Collections),
-and [Privacy and Security](Privacy-And-Security).
+See [Lyrics and LRC](lyrics-and-lrc.md), [Tags and Collections](tags-and-collections.md),
+and [Privacy and Security](privacy-and-security.md).

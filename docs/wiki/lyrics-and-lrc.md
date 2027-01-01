@@ -42,4 +42,4 @@ Plain text can be displayed and edited, but cannot follow playback until it
 contains valid timestamps. If synchronization is offset, compare the timestamps
 with the actual audio rather than relying on the filename alone.
 
-See [Playback](Playback) and [Library and Import](Library-And-Import).
+See [Playback](playback.md) and [Library and Import](library-and-import.md).

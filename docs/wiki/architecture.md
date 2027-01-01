@@ -1,6 +1,6 @@
 # Architecture
 
-Cadence separates SwiftUI presentation, application coordination, the managed-library file boundary, catalog storage, and playback services. Detailed and version-specific engineering documentation remains in [`docs/ARCHITECTURE.md`](https://github.com/QenTerra/cadence/blob/main/docs/ARCHITECTURE.md).
+Cadence separates SwiftUI presentation, application coordination, the managed-library file boundary, catalog storage, and playback services. Detailed and version-specific engineering documentation remains in [`docs/architecture.md`](https://github.com/QenTerra/cadence/blob/main/docs/architecture.md).
 
 ## Components
 

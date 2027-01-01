@@ -34,4 +34,4 @@ track columns, and labeled controls. Cadence includes first-run guidance,
 replayable Help chapters, and reduced-motion behavior. Hardware-specific audio,
 VoiceOver, and motion acceptance remain separate from automated tests.
 
-Continue with [Getting Started](Getting-Started) or [Architecture](Architecture).
+Continue with [Getting Started](getting-started.md) or [Architecture](architecture.md).

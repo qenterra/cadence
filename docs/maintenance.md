@@ -9,7 +9,7 @@ Nikita Melnychenko (QenTerra) owns repository health, releases, security coordin
 - Weekly or event-driven: triage security alerts, dependency updates, failed workflows, support requests, and release blockers.
 - Monthly: review stale issues and pull requests, flaky checks, documentation drift, dependency removals, generated artifacts, and support status.
 - Quarterly: verify ownership, branch and tag rules, GitHub features, topics, security settings, private contacts, license notices, Wiki projection, and recovery instructions.
-- Before every release: follow `docs/RELEASING.md` against the exact release commit.
+- Before every release: follow `docs/releasing.md` against the exact release commit.
 - Before every public push: audit the canonical checkout and a fresh clean clone for agent artifacts, caches, ignored debris, and undeclared generated output.
 
 ## Dependency and security lifecycle

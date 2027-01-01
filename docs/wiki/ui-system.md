@@ -38,6 +38,6 @@ support navigation. Automated tests and synthetic screenshots exercise layout
 and state; they do not replace VoiceOver, target-hardware audio, or frame-pacing
 acceptance.
 
-See the canonical [UI guide](https://github.com/QenTerra/cadence/blob/main/docs/UI_SYSTEM.md),
-[testing guide](https://github.com/QenTerra/cadence/blob/main/docs/TESTING.md), and
-[Playback](Playback).
+See the canonical [UI guide](https://github.com/QenTerra/cadence/blob/main/docs/ui-system.md),
+[testing guide](https://github.com/QenTerra/cadence/blob/main/docs/testing.md), and
+[Playback](playback.md).

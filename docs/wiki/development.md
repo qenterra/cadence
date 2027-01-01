@@ -13,7 +13,7 @@ open Cadence.xcodeproj
 
 Use Xcode 27 or later. The versioned design library is included in
 `vendor/design-system`; it does not require a separate repository. See the
-[build guide](https://github.com/QenTerra/cadence/blob/main/docs/BUILDING.md).
+[build guide](https://github.com/QenTerra/cadence/blob/main/docs/building.md).
 
 ## Verify
 
@@ -21,4 +21,4 @@ Use Xcode 27 or later. The versioned design library is included in
 bash scripts/verify.sh
 ```
 
-Read the canonical [development guide](https://github.com/QenTerra/cadence/blob/main/docs/DEVELOPMENT.md), [testing guide](https://github.com/QenTerra/cadence/blob/main/docs/TESTING.md), and [contribution policy](https://github.com/QenTerra/cadence/blob/main/CONTRIBUTING.md).
+Read the canonical [development guide](https://github.com/QenTerra/cadence/blob/main/docs/development.md), [testing guide](https://github.com/QenTerra/cadence/blob/main/docs/testing.md), and [contribution policy](https://github.com/QenTerra/cadence/blob/main/CONTRIBUTING.md).

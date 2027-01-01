@@ -10,15 +10,15 @@ ad-hoc signing and Gatekeeper requirements.
 - [Complete product and engineering Wiki](https://github.com/QenTerra/cadence/wiki)
 - [Privacy Policy](../PRIVACY.md)
 - [Terms of Use](../TERMS_OF_USE.md)
-- [Troubleshooting](TROUBLESHOOTING.md)
+- [Troubleshooting](troubleshooting.md)
 
 ## For contributors
 
-- [Building from source](BUILDING.md)
-- [Architecture](ARCHITECTURE.md)
-- [Dependencies](DEPENDENCIES.md)
-- [Release versions, installer, and updates](UPDATES.md)
-- [UI system](UI_SYSTEM.md)
+- [Building from source](building.md)
+- [Architecture](architecture.md)
+- [Dependencies](dependencies.md)
+- [Release versions, installer, and updates](updates.md)
+- [UI system](ui-system.md)
 - [Contributing](../CONTRIBUTING.md)
 - [Security Policy](../SECURITY.md)
 - [Third-party notices](../THIRD_PARTY_NOTICES.md)

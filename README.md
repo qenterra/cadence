@@ -23,7 +23,7 @@
 <p align="center">
   <strong><a href="https://github.com/QenTerra/cadence/releases/download/v1.0.3/Cadence-1.0.3-arm64.dmg">Download for Apple silicon</a></strong> ·
   <a href="#install-cadence">Installation instructions</a> ·
-  <a href="docs/README.md">Documentation</a>
+  <a href="docs/readme.md">Documentation</a>
 </p>
 
 <p align="center">
@@ -155,11 +155,11 @@ developer identity. Install the release from the DMG or ZIP linked above.
 
 ### Build from source
 
-Follow the [build guide](docs/BUILDING.md) to set up Xcode, install the
+Follow the [build guide](docs/building.md) to set up Xcode, install the
 development tools, and run Cadence on **My Mac**. On a fresh checkout,
-complete [the tool setup](docs/BUILDING.md#install-development-tools),
+complete [the tool setup](docs/building.md#install-development-tools),
 including `./scripts/prepare_python_tools.sh`, before running the
-[full local verification](docs/BUILDING.md#verify).
+[full local verification](docs/building.md#verify).
 
 ## Privacy and security
 
@@ -210,9 +210,9 @@ build settings.
 
 Cadence owns its library, music-domain behavior, and playback. The versioned
 QenTerra Design System supplies reusable native presentation. See the
-[architecture](docs/ARCHITECTURE.md) for module responsibilities, the
-[UI system](docs/UI_SYSTEM.md) for adapter ownership, and
-[dependencies](docs/DEPENDENCIES.md) for the current package pin.
+[architecture](docs/architecture.md) for module responsibilities, the
+[UI system](docs/ui-system.md) for adapter ownership, and
+[dependencies](docs/dependencies.md) for the current package pin.
 
 The [component ownership inventory](scripts/ui-component-ownership.json)
 maps local adapters to the Design System registry. The full verification
@@ -229,12 +229,12 @@ gate checks that mapping against the registry revision in `Package.resolved`.
 ## Documentation
 
 - [Complete product and engineering Wiki](https://github.com/QenTerra/cadence/wiki)
-- [Documentation index](docs/README.md)
-- [Building from source](docs/BUILDING.md)
-- [Architecture](docs/ARCHITECTURE.md)
-- [Dependencies](docs/DEPENDENCIES.md)
-- [Troubleshooting](docs/TROUBLESHOOTING.md)
-- [UI system](docs/UI_SYSTEM.md)
+- [Documentation index](docs/readme.md)
+- [Building from source](docs/building.md)
+- [Architecture](docs/architecture.md)
+- [Dependencies](docs/dependencies.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [UI system](docs/ui-system.md)
 - [Contributing](CONTRIBUTING.md)
 - [Changelog](CHANGELOG.md)
 - [Privacy Policy](PRIVACY.md)

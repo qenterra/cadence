@@ -2,7 +2,7 @@
 
 ## Release text and publication updates
 
-Follow [Release writing](RELEASE_WRITING.md) for the release title and body,
+Follow [Release writing](release-writing.md) for the release title and body,
 changelog categories, contributor attribution, and publication result format.
 Use the complete version in the GitHub Release title; keep any native display
 label separate. Prepare and review the body before publication, then read back
@@ -24,7 +24,7 @@ Cadence 1.0.3 is the current public release, for Apple silicon and macOS 26 or l
 ad-hoc signature does not provide a Developer ID identity, and it is not
 notarized. The release notes and installation guide disclose the Gatekeeper
 implications. First installation uses the DMG or ZIP. See
-[Software updates](UPDATES.md) for the current Sparkle infrastructure and distribution
+[Software updates](updates.md) for the current Sparkle infrastructure and distribution
 boundaries and [release notes](../release/release-notes-1.0.3.md) for the public body.
 
 ## Prepare

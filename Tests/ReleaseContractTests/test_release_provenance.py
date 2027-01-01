@@ -2899,7 +2899,7 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
         (self.root / "CHANGELOG.md").write_text(
             "## [9.8.7-test.1]\n", encoding="utf-8"
         )
-        updates = self.root / "docs" / "UPDATES.md"
+        updates = self.root / "docs" / "updates.md"
         updates.parent.mkdir()
         updates.write_text(
             "Cadence 9.8.7 Test 1 (1)\n"

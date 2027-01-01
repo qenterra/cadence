@@ -116,5 +116,5 @@ does not scan neighboring files or write those tracks to the managed library.
 **Add to Library…** sends only the selected external file through the normal
 import and duplicate-review flow.
 
-See [Lyrics and LRC](Lyrics-And-LRC), [Library and Import](Library-And-Import),
-and [Troubleshooting](Troubleshooting).
+See [Lyrics and LRC](lyrics-and-lrc.md), [Library and Import](library-and-import.md),
+and [Troubleshooting](troubleshooting.md).

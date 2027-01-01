@@ -1,7 +1,7 @@
 # Release writing
 
 Use these conventions for commits, pull requests, review comments, changelogs,
-release notes, and publication updates. The project's [release procedure](RELEASING.md)
+release notes, and publication updates. The project's [release procedure](releasing.md)
 defines its actual verification and distribution requirements.
 
 ## Language and style
