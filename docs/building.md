@@ -41,7 +41,7 @@ brew bundle
 ./scripts/prepare_python_tools.sh
 ```
 
-This installs the development tools. Cadence includes the five design-library products from 1.0.2 in `vendor/design-system`. No separate repository, sibling folder, Git LFS configuration, or network request is needed for those components or their ownership registry. GRDB and Sparkle remain pinned external packages. See [Dependencies](DEPENDENCIES.md).
+This installs the development tools. Cadence includes the five design-library products from 1.0.2 in `vendor/design-system`. No separate repository, sibling folder, Git LFS configuration, or network request is needed for those components or their ownership registry. GRDB and Sparkle remain pinned external packages. See [Dependencies](dependencies.md).
 
 ## Generate and open the project
 
@@ -73,8 +73,11 @@ run `python3 scripts/verify_ui_component_ownership.py --prepare-registry`.
 
 The hosted workflow uses GitHub's standard Apple silicon `xcode-27` runner
 and calls the same full verification script, with SwiftFormat 0.63.0 and
-Periphery 3.8.0 pinned to verified upstream archives. A cancelled runner or
-failed graphical test is not a pass. Use the same tool versions locally.
+Periphery 3.8.0 pinned to verified upstream archives. `macos-26` cannot run
+this gate because that image ships Xcode 26.6. A cancelled runner or failed
+graphical test is not a pass. Re-run the workflow, including through
+`workflow_dispatch`, when GitHub does not assign an `xcode-27` runner. Use
+the same tool versions locally.
 Hosted verification never writes a release attestation; a full local
 verification is still required for publishing a release.
 
@@ -163,7 +166,7 @@ The local mode produces an ad-hoc signed DMG under `.build/releases/local` for
 layout and mount/copy/launch checks. It intentionally does not create a Sparkle
 archive, change `appcast.xml`, or constitute a verified public release.
 The 1.0.3 public distribution and the separate Developer ID/notarization
-workflow are documented in [Software updates](UPDATES.md).
+workflow are documented in [Software updates](updates.md).
 
 GitHub Actions runs the full source verification including the native build
 and tests, without creating an attestation. To record the separate release

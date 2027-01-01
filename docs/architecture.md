@@ -134,7 +134,7 @@ lyrics editing, and playback policy.
 
 QenTerraFoundation supplies reusable hashing, normalization, caches, pagination,
 and image processing. QenTerraAudioAnalysis supplies media-clock and PCM-analysis
-algorithms without depending on the UI products. See [Dependencies](DEPENDENCIES.md)
+algorithms without depending on the UI products. See [Dependencies](dependencies.md)
 for the current package pin.
 
 ## Concurrency

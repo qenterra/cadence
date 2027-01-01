@@ -12,6 +12,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Changed
 
+- Adopt repository standard 2.0.0, rename documentation to lowercase kebab-case,
+  and ignore local agent files.
 - Clarified the queue, search, import, and library recovery controls. Russian
   track and album counts now use the appropriate singular and plural forms.
 - Home shelves hide arrows at their limits and support keyboard navigation.
@@ -22,6 +24,8 @@ uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
 ### Fixed
 
+- Keep hosted verification on the Apple silicon Xcode 27 runner, and allow
+  maintainers to start the workflow manually when a queued job is cancelled.
 - Refused invalid library moves before creating a replacement for a disconnected
   library or creating a managed folder in the Trash.
 - Corrected catalog record identity after reopening an interrupted import.

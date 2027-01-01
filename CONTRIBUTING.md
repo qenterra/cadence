@@ -17,8 +17,8 @@ the safest playback fixture.
 
 ## Development setup
 
-Follow the [build guide](docs/BUILDING.md) for supported tools, Xcode setup,
-and project generation. Complete [the development tool setup](docs/BUILDING.md#install-development-tools)
+Follow the [build guide](docs/building.md) for supported tools, Xcode setup,
+and project generation. Complete [the development tool setup](docs/building.md#install-development-tools)
 before running checks on a fresh checkout.
 
 Edit `project.yml` instead of hand-editing project configuration. Regenerate
@@ -34,7 +34,7 @@ bash scripts/verify.sh
 git diff --check
 ```
 
-The [verification guide](docs/BUILDING.md#verify) explains what the local
+The [verification guide](docs/building.md#verify) explains what the local
 gate covers. Hosted GitHub Actions checks are partial and do not replace
 the complete local build and test gate.
 
@@ -44,7 +44,7 @@ still need manual acceptance on relevant hardware.
 
 ## Commit and review format
 
-Follow [Release writing](docs/RELEASE_WRITING.md) for commit grammar, PR and review
+Follow [Release writing](docs/release-writing.md) for commit grammar, PR and review
 comment templates, changelog entries, release notes, and publication updates.
 Write in English, use a specific Conventional Commit subject of at most 72
 characters, and keep one coherent outcome per change. Breaking changes include

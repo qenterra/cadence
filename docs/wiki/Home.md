@@ -5,7 +5,7 @@ Native macOS player and library manager for local music.
 Cadence 1.0.3 is the current public release, for Apple silicon and
 macOS 26 or later. The
 [download](https://github.com/QenTerra/cadence/releases/tag/v1.0.3) is ad-hoc
-signed and not notarized; read [Getting Started](Getting-Started) for the
+signed and not notarized; read [Getting Started](getting-started.md) for the
 installation and Gatekeeper steps.
 
 ![Cadence library with synthetic music](https://raw.githubusercontent.com/QenTerra/cadence/main/docs/images/cadence-library.png)
@@ -19,14 +19,14 @@ without changing the audio path.
 
 | Goal | Page |
 | --- | --- |
-| Install or begin | [Getting Started](Getting-Started) |
-| Explore features | [Feature Overview](Feature-Overview) |
-| Organize music | [Library and Import](Library-And-Import) |
-| Understand privacy | [Privacy and Security](Privacy-And-Security) |
-| Understand the system | [Architecture](Architecture) |
-| Build and contribute | [Development](Development) |
-| Diagnose a problem | [Troubleshooting](Troubleshooting) |
-| Prepare a release | [Release Process](Release-Process) |
+| Install or begin | [Getting Started](getting-started.md) |
+| Explore features | [Feature Overview](feature-overview.md) |
+| Organize music | [Library and Import](library-and-import.md) |
+| Understand privacy | [Privacy and Security](privacy-and-security.md) |
+| Understand the system | [Architecture](architecture.md) |
+| Build and contribute | [Development](development.md) |
+| Diagnose a problem | [Troubleshooting](troubleshooting.md) |
+| Prepare a release | [Release Process](release-process.md) |
 
 ## Project links
 

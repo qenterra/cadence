@@ -42,14 +42,14 @@ jobs:
         if: github.event_name == 'pull_request'
         env:
           PR_TITLE: ${{ github.event.pull_request.title }}
-        run: python3 scripts/qenterra_repository_check.py commit-message --message "$PR_TITLE" --format markdown
+        run: python3 scripts/qenterra-repository-check.py commit-message --message "$PR_TITLE" --format markdown
       - name: Validate internal pull-request branch
         if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
         env:
           PR_BRANCH: ${{ github.head_ref }}
-        run: python3 scripts/qenterra_repository_check.py branch --value "$PR_BRANCH" --format markdown
+        run: python3 scripts/qenterra-repository-check.py branch --value "$PR_BRANCH" --format markdown
       - name: Audit repository contract and templates
-        run: python3 scripts/qenterra_repository_check.py audit --root . --format markdown --output "$RUNNER_TEMP/repository-governance-report.md"
+        run: python3 scripts/qenterra-repository-check.py audit --root . --format markdown --output "$RUNNER_TEMP/repository-governance-report.md"
       - name: Preserve governance report
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

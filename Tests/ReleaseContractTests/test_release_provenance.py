@@ -2287,14 +2287,25 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
             env=environment,
         )
         owner_pid: int | None = None
+        supervisor_communicated = False
         try:
-            deadline = time.monotonic() + 5
+            # Hosted macOS runners can take longer than five seconds to start
+            # the supervised prepare fixture while the release suite is loaded.
+            deadline = time.monotonic() + 30
             while time.monotonic() < deadline and not (
                 ready_path.is_file() and resistant_path.is_file()
             ):
                 if supervisor.poll() is not None:
                     break
                 time.sleep(0.01)
+            if not (ready_path.is_file() and resistant_path.is_file()):
+                stdout, stderr = supervisor.communicate(timeout=10)
+                supervisor_communicated = True
+                self.fail(
+                    "The supervised prepare fixture did not become ready.\n"
+                    + stderr
+                    + stdout
+                )
             self.assertTrue(ready_path.is_file())
             self.assertTrue(resistant_path.is_file())
             owner_pid = int(owner_path.read_text(encoding="ascii"))
@@ -2304,6 +2315,7 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
 
             supervisor.send_signal(signal.SIGTERM)
             stdout, stderr = supervisor.communicate(timeout=10)
+            supervisor_communicated = True
 
             self.assertEqual(supervisor.returncode, 42, stderr + stdout)
             self.assertEqual(
@@ -2315,6 +2327,8 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
             if supervisor.poll() is None:
                 supervisor.kill()
                 supervisor.wait(timeout=5)
+            elif not supervisor_communicated:
+                supervisor.communicate(timeout=5)
             if owner_pid is not None:
                 try:
                     os.killpg(owner_pid, signal.SIGKILL)
@@ -2899,7 +2913,7 @@ class ReleasePreparationOrderingTests(unittest.TestCase):
         (self.root / "CHANGELOG.md").write_text(
             "## [9.8.7-test.1]\n", encoding="utf-8"
         )
-        updates = self.root / "docs" / "UPDATES.md"
+        updates = self.root / "docs" / "updates.md"
         updates.parent.mkdir()
         updates.write_text(
             "Cadence 9.8.7 Test 1 (1)\n"

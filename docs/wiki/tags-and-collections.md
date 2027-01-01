@@ -50,4 +50,4 @@ does not change when metadata or tags change. Use a playlist when sequence
 matters; use a smart collection when membership should follow rules.
 
 
-See [Library and Import](Library-And-Import) and [Feature Overview](Feature-Overview).
+See [Library and Import](library-and-import.md) and [Feature Overview](feature-overview.md).

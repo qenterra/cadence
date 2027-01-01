@@ -15,13 +15,13 @@ import subprocess
 import sys
 from dataclasses import dataclass
 from datetime import datetime, timezone
-from pathlib import Path
+from pathlib import Path, PurePosixPath
 from typing import Any, Iterable
 from urllib.parse import unquote
 
 
-TOOL_VERSION = "1.3.0"
-STANDARD_VERSION = "1.3.0"
+TOOL_VERSION = "2.0.0"
+STANDARD_VERSION = "2.0.0"
 CONFIG_PATH = Path(".github/qenterra-repository.json")
 COPYRIGHT_HOLDER = "Nikita Melnychenko (QenTerra)"
 GITHUB_OWNER = "QenTerra"
@@ -40,6 +40,7 @@ REQUIRED_CONFIG_KEYS = frozenset(
         "overlays",
         "visibility",
         "license",
+        "agent_control_plane",
         "version_scheme",
         "collaboration_model",
         "ecosystem",
@@ -137,19 +138,19 @@ CORE_FILES = frozenset(
         "MAINTAINERS.md",
         "SECURITY.md",
         "THIRD_PARTY_NOTICES.md",
-        "docs/ARCHITECTURE.md",
-        "docs/DEPENDENCIES.md",
-        "docs/DEVELOPMENT.md",
-        "docs/GITHUB_SETTINGS.md",
-        "docs/MAINTENANCE.md",
-        "docs/README.md",
-        "docs/RELEASING.md",
-        "docs/STYLE_GUIDE.md",
-        "docs/TESTING.md",
-        "docs/TROUBLESHOOTING.md",
+        "docs/architecture.md",
+        "docs/dependencies.md",
+        "docs/development.md",
+        "docs/github-settings.md",
+        "docs/maintenance.md",
+        "docs/readme.md",
+        "docs/releasing.md",
+        "docs/style-guide.md",
+        "docs/testing.md",
+        "docs/troubleshooting.md",
         "docs/decisions/0000-template.md",
-        "docs/decisions/README.md",
-        "scripts/qenterra_repository_check.py",
+        "docs/decisions/readme.md",
+        "scripts/qenterra-repository-check.py",
     }
 )
 
@@ -168,22 +169,22 @@ COLLABORATION_FILES = frozenset(
 )
 
 PROFILE_FILES = {
-    "application": frozenset({"README.md", "docs/UPDATES.md"}),
+    "application": frozenset({"README.md", "docs/updates.md"}),
     "library": frozenset(
-        {"README.md", "docs/API.md", "docs/COMPATIBILITY.md", "docs/MIGRATION.md"}
+        {"README.md", "docs/api.md", "docs/compatibility.md", "docs/migration.md"}
     ),
-    "cli": frozenset({"README.md", "docs/COMMAND_REFERENCE.md", "docs/CONFIGURATION.md"}),
+    "cli": frozenset({"README.md", "docs/command-reference.md", "docs/configuration.md"}),
     "service": frozenset(
-        {"README.md", "docs/API.md", "docs/CONFIGURATION.md", "docs/DEPLOYMENT.md"}
+        {"README.md", "docs/api.md", "docs/configuration.md", "docs/deployment.md"}
     ),
     "documentation": frozenset(
-        {"README.md", "docs/EDITORIAL_STYLE.md", "docs/SOURCE_POLICY.md"}
+        {"README.md", "docs/editorial-style.md", "docs/source-policy.md"}
     ),
     "monorepo": frozenset(
-        {"README.md", "docs/OWNERSHIP.md", "docs/REPOSITORY_STRUCTURE.md"}
+        {"README.md", "docs/ownership.md", "docs/repository-structure.md"}
     ),
     "private": frozenset(
-        {"README.md", "docs/DATA_CLASSIFICATION.md", "docs/RETENTION.md"}
+        {"README.md", "docs/data-classification.md", "docs/retention.md"}
     ),
 }
 
@@ -215,9 +216,9 @@ PROFILE_COMPATIBLE_OVERLAYS = {
 
 OVERLAY_FILES = {
     "product-legal": frozenset({"PRIVACY.md", "TERMS_OF_USE.md"}),
-    "package": frozenset({"docs/DEPRECATION.md", "docs/PACKAGE_RELEASE.md"}),
+    "package": frozenset({"docs/deprecation.md", "docs/package-release.md"}),
     "service-operations": frozenset(
-        {"docs/INCIDENT_RESPONSE.md", "docs/OPERATIONS.md", "docs/SERVICE_LEVELS.md"}
+        {"docs/incident-response.md", "docs/operations.md", "docs/service-levels.md"}
     ),
     "citation": frozenset({"CITATION.cff"}),
     "community-discussions": frozenset(
@@ -225,12 +226,12 @@ OVERLAY_FILES = {
     ),
     "github-wiki": frozenset(
         {
-            "docs/wiki/Architecture.md",
-            "docs/wiki/Development.md",
-            "docs/wiki/Getting-Started.md",
+            "docs/wiki/architecture.md",
+            "docs/wiki/development.md",
+            "docs/wiki/getting-started.md",
             "docs/wiki/Home.md",
-            "docs/wiki/Release-Process.md",
-            "docs/wiki/Troubleshooting.md",
+            "docs/wiki/release-process.md",
+            "docs/wiki/troubleshooting.md",
             "docs/wiki/_Footer.md",
             "docs/wiki/_Sidebar.md",
         }
@@ -282,8 +283,6 @@ DEFAULT_ROOT_PATHS = frozenset(
         "src",
         "tests",
         "tools",
-        "Cargo.lock",
-        "Cargo.toml",
         "CMakeLists.txt",
         "Dockerfile",
         "Gemfile",
@@ -317,16 +316,52 @@ GENERATED_HEADER_LINE_MAX_BYTES = 16_384
 PUBLISHED_ARTIFACT_MANIFEST_SCHEMA_VERSION = 1
 DEPENDABOT_ECOSYSTEMS = frozenset(
     {
-        "bazel", "bun", "bundler", "cargo", "composer", "conda", "deno", "devcontainers",
+        "bazel", "bun", "bundler", "composer", "conda", "deno", "devcontainers",
         "docker", "docker-compose", "dotnet-sdk", "elm", "gitsubmodule", "gomod", "gradle",
         "helm", "julia", "maven", "mix", "nix", "none", "npm", "nuget", "opentofu", "pip",
-        "pre-commit", "pub", "rust-toolchain", "sbt", "swift", "terraform", "uv", "vcpkg",
+        "pre-commit", "pub", "sbt", "swift", "terraform", "uv", "vcpkg",
     }
 )
 
 WINDOWS_RESERVED_NAMES = frozenset(
     {"CON", "PRN", "AUX", "NUL", *(f"COM{number}" for number in range(1, 10)), *(f"LPT{number}" for number in range(1, 10))}
 )
+
+TECHNICAL_EXACT_PATHS = frozenset(
+    {
+        ".editorconfig",
+        ".gitattributes",
+        ".github",
+        ".github/CODEOWNERS",
+        ".github/DISCUSSION_TEMPLATE",
+        ".github/ISSUE_TEMPLATE",
+        ".github/PULL_REQUEST_TEMPLATE.md",
+        ".gitignore",
+        ".swiftpm",
+        "AUTHORS.md",
+        "CHANGELOG.md",
+        "CITATION.cff",
+        "CODE_OF_CONDUCT.md",
+        "CONTRIBUTING.md",
+        "GOVERNANCE.md",
+        "LICENSE",
+        "MAINTAINERS.md",
+        "NOTICE",
+        "PRIVACY.md",
+        "README.md",
+        "SECURITY.md",
+        "SUPPORT.md",
+        "TERMS_OF_USE.md",
+        "THIRD_PARTY_NOTICES.md",
+        "docs/wiki/Home.md",
+        "docs/wiki/_Footer.md",
+        "docs/wiki/_Sidebar.md",
+        *DEFAULT_ROOT_PATHS,
+        "Sources",
+        "Tests",
+    }
+)
+KEBAB_PATH_TOKEN_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 
 COMMIT_RE = re.compile(
     r"^(?P<type>feat|fix|docs|refactor|perf|test|build|ci|chore|security|release|revert)"
@@ -582,6 +617,11 @@ def validate_contract(config: dict[str, Any], findings: list[Finding]) -> bool:
         findings.append(finding("REPOSITORY_NAME_INVALID", "error", "repository_name must use lowercase ASCII kebab-case and be at most 100 characters."))
     elif config.get("repository_url") != f"https://github.com/{GITHUB_OWNER}/{repository_name}":
         findings.append(finding("REPOSITORY_URL_INVALID", "error", "repository_url does not match the canonical owner and slug."))
+    agent_control_plane = config.get("agent_control_plane")
+    if not isinstance(agent_control_plane, bool):
+        findings.append(finding("AGENT_CONTROL_PLANE_INVALID", "error", "agent_control_plane must be a boolean."))
+    elif agent_control_plane != (repository_name == "noetic"):
+        findings.append(finding("AGENT_CONTROL_PLANE_EXCLUSIVE", "error", "Only the noetic repository may enable agent_control_plane, and noetic must enable it."))
     description = config.get("description")
     if not isinstance(description, str) or not description.strip() or len(description) > 350 or "\n" in description:
         findings.append(finding("DESCRIPTION_INVALID", "error", "description must be one non-empty line of at most 350 characters."))
@@ -593,7 +633,7 @@ def validate_contract(config: dict[str, Any], findings: list[Finding]) -> bool:
         findings.append(finding("CONDUCT_CONTACT_INVALID", "error", "conduct_contact must use https:// or mailto:."))
     code_owner = config.get("code_owner")
     if not isinstance(code_owner, str) or re.fullmatch(r"@[A-Za-z0-9-]+(?:/[A-Za-z0-9_.-]+)?", code_owner) is None:
-        findings.append(finding("CODE_OWNER_INVALID", "error", "code_owner must be a GitHub user or organization/team handle."))
+        findings.append(finding("CODE_OWNER_INVALID", "error", "code_owner must be a GitHub user or organisation/team handle."))
     year_range = config.get("copyright_year_range")
     year_match = re.fullmatch(r"(\d{4})(?:-(\d{4}))?", year_range) if isinstance(year_range, str) else None
     if year_match is None or not 1900 <= int(year_match.group(1)) <= 2099 or (year_match.group(2) and not int(year_match.group(1)) <= int(year_match.group(2)) <= 2099):
@@ -933,10 +973,61 @@ def audit_portability(root: Path, config: dict[str, Any], expected: set[str], fi
                 findings.append(finding("ROOT_NAME_INVALID", "error", "General-purpose top-level directories use lowercase kebab-case.", path=name))
 
 
-def audit_public_human_only_boundary(root: Path, config: dict[str, Any], findings: list[Finding]) -> None:
-    if config.get("visibility") != "public":
-        return
+def path_name_uses_kebab_case(name: str) -> bool:
+    candidate = name[1:] if name.startswith(".") else name
+    if not candidate:
+        return False
+    return all(KEBAB_PATH_TOKEN_RE.fullmatch(token) is not None for token in candidate.split("."))
 
+
+def path_naming_exceptions(config: dict[str, Any], findings: list[Finding]) -> set[str]:
+    approved: set[str] = set()
+    for exception in config.get("exceptions", []):
+        if not isinstance(exception, dict) or exception.get("rule") != "path-naming":
+            continue
+        raw_path = exception.get("path_or_setting")
+        if not isinstance(raw_path, str):
+            continue
+        candidate = PurePosixPath(raw_path)
+        if (
+            candidate.is_absolute()
+            or not candidate.parts
+            or candidate.as_posix() != raw_path
+            or any(part in {"", ".", ".."} for part in candidate.parts)
+            or any(character in raw_path for character in "*?[]\\")
+        ):
+            findings.append(finding(
+                "PATH_NAMING_EXCEPTION_INVALID",
+                "error",
+                "Path-naming exceptions must name one exact safe repository-relative path without wildcards.",
+                path=CONFIG_PATH.as_posix(),
+                remediation="Replace the broad exception with one reviewed record per technically required exact path.",
+            ))
+            continue
+        approved.add(raw_path)
+    return approved
+
+
+def audit_path_names(root: Path, config: dict[str, Any], findings: list[Finding]) -> None:
+    approved = path_naming_exceptions(config, findings)
+    for path in iter_repository_paths(root):
+        relative = path.relative_to(root).as_posix()
+        if relative in TECHNICAL_EXACT_PATHS or relative in approved:
+            continue
+        if path_name_uses_kebab_case(path.name):
+            continue
+        findings.append(finding(
+            "PATH_NAME_INVALID",
+            "error",
+            "Maintained repository files and directories use lowercase kebab-case unless an exact technical name is required.",
+            path=relative,
+            remediation="Rename the path and update references, or record one exact path-naming exception with the external technical requirement and review trigger.",
+        ))
+
+
+def audit_repository_artifact_boundary(root: Path, config: dict[str, Any], findings: list[Finding]) -> None:
+    is_public = config.get("visibility") == "public"
+    allows_agent_artifacts = config.get("agent_control_plane") is True
     agent_paths: set[str] = set()
     cache_paths: set[str] = set()
     undeclared_generated_paths: set[str] = set()
@@ -953,35 +1044,37 @@ def audit_public_human_only_boundary(root: Path, config: dict[str, Any], finding
         parts = path.relative_to(root).parts
         folded = tuple(part.casefold() for part in parts)
 
-        for index, part in enumerate(folded):
-            if part in PUBLIC_AGENT_DIRECTORY_NAMES:
-                agent_paths.add("/".join(parts[: index + 1]))
-                break
+        if not allows_agent_artifacts:
+            for index, part in enumerate(folded):
+                if part in PUBLIC_AGENT_DIRECTORY_NAMES:
+                    agent_paths.add("/".join(parts[: index + 1]))
+                    break
         wrapped = "/" + folded_relative + "/"
-        if any(
+        if not allows_agent_artifacts and any(
             folded_relative == prefix
             or folded_relative.startswith(prefix + "/")
             or ("/" + prefix + "/") in wrapped
             for prefix in PUBLIC_AGENT_PATH_PREFIXES
         ):
             agent_paths.add(relative)
-        if folded and (
+        if not allows_agent_artifacts and folded and (
             folded[-1] in PUBLIC_AGENT_FILE_NAMES
             or any(fnmatch.fnmatchcase(folded[-1], pattern) for pattern in PUBLIC_AGENT_FILE_PATTERNS)
         ):
             agent_paths.add(relative)
 
-        for index, part in enumerate(folded):
-            if part in PUBLIC_CACHE_DIRECTORY_NAMES:
-                cache_paths.add("/".join(parts[: index + 1]))
-                break
-        for prefix in PUBLIC_CACHE_PATH_PREFIXES:
+        if is_public:
+            for index, part in enumerate(folded):
+                if part in PUBLIC_CACHE_DIRECTORY_NAMES:
+                    cache_paths.add("/".join(parts[: index + 1]))
+                    break
+        for prefix in PUBLIC_CACHE_PATH_PREFIXES if is_public else ():
             marker = "/" + prefix + "/"
             if folded_relative == prefix or folded_relative.startswith(prefix + "/") or marker in wrapped:
                 start = folded_relative.find(prefix)
                 cache_paths.add(relative[: start + len(prefix)])
                 break
-        if folded:
+        if is_public and folded:
             filename = folded[-1]
             if (
                 filename in PUBLIC_CACHE_FILE_NAMES
@@ -989,7 +1082,7 @@ def audit_public_human_only_boundary(root: Path, config: dict[str, Any], finding
             ):
                 cache_paths.add(relative)
 
-        if path.is_file():
+        if is_public and path.is_file():
             declared = any(
                 relative == declared_root or relative.startswith(declared_root + "/")
                 for declared_root in declared_roots
@@ -1009,11 +1102,11 @@ def audit_public_human_only_boundary(root: Path, config: dict[str, Any], finding
 
     for relative in sorted(agent_paths):
         findings.append(finding(
-            "PUBLIC_AGENT_ARTIFACT_PROHIBITED",
+            "AGENT_ARTIFACT_PROHIBITED",
             "error",
-            "Public repositories must not contain agent instructions, AI-tool state, prompts, transcripts, or skill bundles.",
+            "Repositories other than Noetic must not contain agent instructions, AI-tool state, prompts, transcripts, or skill bundles.",
             path=relative,
-            remediation="Remove the artifact and keep agent work in a temporary directory outside the repository. This rule cannot be waived by contract exceptions.",
+            remediation="Move durable agent material into Noetic and keep transient agent work outside product repositories. This rule cannot be waived by contract exceptions.",
         ))
     for relative in sorted(cache_paths):
         findings.append(finding(
@@ -1303,39 +1396,6 @@ def audit_published_artifact(root: Path, artifact: dict[str, Any], findings: lis
         ))
 
 
-def audit_documentation_names(root: Path, findings: list[Finding]) -> None:
-    docs = root / "docs"
-    if not docs.is_dir():
-        return
-    for path in sorted(docs.rglob("*"), key=lambda item: item.as_posix().casefold()):
-        relative = path.relative_to(root).as_posix()
-        if path.is_file() and path.suffix == ".md":
-            section = path.relative_to(docs).parts[0]
-            if section in {"assets", "decisions", "wiki"}:
-                continue
-            if re.fullmatch(r"(?:README|[A-Z][A-Z0-9]*(?:_[A-Z0-9]+)*)\.md", path.name) is None:
-                findings.append(finding("DOC_NAME_INVALID", "error", "Maintained docs use uppercase snake-case filenames or README.md.", path=relative))
-        elif path.is_dir() and path.relative_to(docs).parts[0] != "assets":
-            if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", path.name) is None:
-                findings.append(finding("DOC_DIRECTORY_NAME_INVALID", "error", "General documentation directories use lowercase kebab-case.", path=relative))
-
-    decisions = docs / "decisions"
-    if decisions.is_dir():
-        for path in sorted(decisions.rglob("*.md"), key=lambda item: item.as_posix().casefold()):
-            if path != decisions / "README.md" and re.fullmatch(r"\d{4}-[a-z0-9]+(?:-[a-z0-9]+)*\.md", path.name) is None:
-                findings.append(finding("ADR_NAME_INVALID", "error", "Architecture decisions use a four-digit sequence and lowercase kebab-case title.", path=path.relative_to(root).as_posix()))
-
-    assets = docs / "assets"
-    if assets.is_dir():
-        for path in sorted(assets.rglob("*"), key=lambda item: item.as_posix().casefold()):
-            relative = path.relative_to(root).as_posix()
-            if path.is_dir():
-                if re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", path.name) is None:
-                    findings.append(finding("ASSET_DIRECTORY_NAME_INVALID", "error", "Documentation asset directories use lowercase kebab-case.", path=relative))
-            elif re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*(?:\.[a-z0-9]+)+", path.name) is None:
-                findings.append(finding("ASSET_NAME_INVALID", "error", "Documentation assets use descriptive lowercase kebab-case filenames.", path=relative))
-
-
 def wiki_target(link: str) -> str | None:
     clean = unquote(link.strip().split("#", 1)[0])
     if not clean or clean.startswith(("#", "/")) or "://" in clean or clean.startswith("mailto:"):
@@ -1349,9 +1409,6 @@ def audit_wiki(root: Path, config: dict[str, Any], findings: list[Finding]) -> N
     wiki = root / "docs/wiki"
     pages = {path.stem: path for path in wiki.glob("*.md") if path.is_file()} if wiki.is_dir() else {}
     sidebar_targets: set[str] = set()
-    for stem, path in sorted(pages.items()):
-        if stem not in {"Home", "_Sidebar", "_Footer"} and re.fullmatch(r"[A-Z][A-Za-z0-9]*(?:-[A-Z][A-Za-z0-9]*)*", stem) is None:
-            findings.append(finding("WIKI_PAGE_NAME_INVALID", "error", "Wiki pages use Title-Case-with-Hyphens.md.", path=path.relative_to(root).as_posix()))
     for stem, path in sorted(pages.items()):
         text = read_text(path) or ""
         for raw_link in MARKDOWN_LINK_RE.findall(text):
@@ -1451,8 +1508,8 @@ def audit_repository(root: Path) -> dict[str, Any]:
                 "root-naming",
                 "readme-and-changelog",
                 "path-portability",
+                "path-naming",
                 "public-human-only-boundary",
-                "documentation-naming",
                 "local-markdown-links",
                 "template-residue",
                 "version",
@@ -1467,8 +1524,8 @@ def audit_repository(root: Path) -> dict[str, Any]:
         audit_content(root, config, expected, findings)
         audit_obsolete_funding_surfaces(root, findings)
         audit_portability(root, config, expected, findings)
-        audit_public_human_only_boundary(root, config, findings)
-        audit_documentation_names(root, findings)
+        audit_path_names(root, config, findings)
+        audit_repository_artifact_boundary(root, config, findings)
         audit_wiki(root, config, findings)
         audit_local_markdown_links(root, expected, findings)
         audit_workflows(root, findings)
@@ -1477,7 +1534,7 @@ def audit_repository(root: Path) -> dict[str, Any]:
                 "EXTERNAL_GITHUB_SETTINGS_UNVERIFIED",
                 "unverified",
                 "Live GitHub rulesets, repository features, security settings, Wiki projection, releases, assets, and links were not inspected by this local audit.",
-                remediation="Run and record an authorized GitHub API or settings review for the exact repository.",
+                remediation="Run and record an authorised GitHub API or settings review for the exact repository.",
             )
         )
     findings = sorted_findings(findings)
@@ -1536,7 +1593,7 @@ def format_markdown(report: dict[str, Any]) -> str:
             "",
             "## Evidence boundary",
             "",
-            "A clean local audit does not prove live GitHub settings, legal sufficiency, release assets, signatures, deployments, accessibility, or product behavior. Those surfaces remain Unverified until separately inspected.",
+            "A clean local audit does not prove live GitHub settings, legal sufficiency, release assets, signatures, deployments, accessibility, or product behaviour. Those surfaces remain Unverified until separately inspected.",
             "",
         ]
     )

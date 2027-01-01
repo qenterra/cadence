@@ -8,4 +8,4 @@ distribution profile: DMG, Sparkle-signed ZIP, appcast, and SHA-256 checksums.
 It is not notarized. Sparkle EdDSA signing authenticates the update archive;
 Developer ID and notarization remain a separate future distribution profile.
 
-Read the canonical [release guide](https://github.com/QenTerra/cadence/blob/main/docs/RELEASING.md) and [changelog](https://github.com/QenTerra/cadence/blob/main/CHANGELOG.md).
+Read the canonical [release guide](https://github.com/QenTerra/cadence/blob/main/docs/releasing.md) and [changelog](https://github.com/QenTerra/cadence/blob/main/CHANGELOG.md).

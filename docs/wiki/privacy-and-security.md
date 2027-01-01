@@ -32,7 +32,7 @@ both stores before deleting or moving library data.
 Cadence 1.0.3 is ad-hoc signed, not Developer ID signed, and not
 notarized. Initial installation is manual; existing installations can verify
 and install 1.0.3 through the EdDSA-signed Sparkle feed.
-See [Getting Started](Getting-Started) for official downloads, checksums, and
+See [Getting Started](getting-started.md) for official downloads, checksums, and
 Gatekeeper instructions.
 
 Report vulnerabilities through

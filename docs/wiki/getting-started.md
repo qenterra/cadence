@@ -41,6 +41,6 @@ Cadence Mode adds an artwork-colored background and keyboard effects.
 
 ## Next
 
-- [Architecture](Architecture)
-- [Development](Development)
-- [Troubleshooting](Troubleshooting)
+- [Architecture](architecture.md)
+- [Development](development.md)
+- [Troubleshooting](troubleshooting.md)

@@ -18,8 +18,8 @@ For a published binary, use the dependency lockfile at its release tag.
 | CoreImage | Active macOS SDK | Artwork processing | Apple |
 | MediaPlayer | Active macOS SDK | Now Playing and remote commands | Apple |
 | UniformTypeIdentifiers | Active macOS SDK | File and library package types | Apple |
-| QenTerraFoundation, QenTerraAudioAnalysis | Exactly `1.0.2` | Hashing, text, caches, pagination, images, media clock and PCM analysis | [Embedded source](../vendor/design-system/README.md) |
-| QenTerraDesignTokens, QenTerraComponents, QenTerraMediaComponents | Exactly `1.0.2` | Shared native interface and media presentation | [Embedded source](../vendor/design-system/README.md) |
+| QenTerraFoundation, QenTerraAudioAnalysis | Exactly `1.0.2` | Hashing, text, caches, pagination, images, media clock and PCM analysis | [Embedded source](../vendor/design-system/readme.md) |
+| QenTerraDesignTokens, QenTerraComponents, QenTerraMediaComponents | Exactly `1.0.2` | Shared native interface and media presentation | [Embedded source](../vendor/design-system/readme.md) |
 | GRDB.swift | Exactly `7.12.1` | SQLite catalog, derived search indexes, and migration checks | [groue/GRDB.swift](https://github.com/groue/GRDB.swift) |
 | Sparkle | Exactly `2.11.0` | Signed in-app software updates with stable and beta channels | [sparkle-project/Sparkle](https://github.com/sparkle-project/Sparkle) |
 

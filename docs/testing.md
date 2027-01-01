@@ -15,7 +15,7 @@ The gate regenerates the Xcode project, validates release metadata and DMG image
 | Unit | Models, stores, coordinators, import, playback, and release tooling | `bash scripts/verify.sh` | Does not prove prolonged playback or real libraries |
 | Integration | SwiftData, managed-library, provider, and application boundaries | `bash scripts/verify.sh` | Uses controlled fixtures and the selected macOS/Xcode environment |
 | Built product | Bundle metadata, document roles, icons, and appearance assets | `bash scripts/verify.sh` | Does not prove signed installation or notarization |
-| Manual | Audio hardware, VoiceOver, appearance, updater, and clean-machine install | Release checklist in `docs/RELEASING.md` | Requires current human and device evidence |
+| Manual | Audio hardware, VoiceOver, appearance, updater, and clean-machine install | Release checklist in `docs/releasing.md` | Requires current human and device evidence |
 
 ## Fixtures
 

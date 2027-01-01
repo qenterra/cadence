@@ -61,7 +61,7 @@ RELEASE_INPUT_FILES = (
     "appcast.xml",
     "README.md",
     "CHANGELOG.md",
-    "docs/UPDATES.md",
+    "docs/updates.md",
     "Cadence.xcodeproj/project.xcworkspace/xcshareddata/swiftpm/Package.resolved",
 )
 RELEASE_OPERATION_SCHEMA_VERSION = 3
@@ -2036,7 +2036,7 @@ def validate_product_surfaces(root: Path = ROOT) -> list[str]:
         errors,
     )
 
-    updates = root / "docs" / "UPDATES.md"
+    updates = root / "docs" / "updates.md"
     for expected in (
         f'{values["PRODUCT_NAME"]} {values["MARKETING_VERSION"]}',
         values["TAG"],
@@ -2044,7 +2044,7 @@ def validate_product_surfaces(root: Path = ROOT) -> list[str]:
         values["ZIP_NAME"],
         values["CHECKSUMS_NAME"],
     ):
-        require_text(updates, expected, "docs/UPDATES.md", errors)
+        require_text(updates, expected, "docs/updates.md", errors)
 
     return errors
 
