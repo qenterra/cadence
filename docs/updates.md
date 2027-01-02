@@ -3,7 +3,7 @@
 Cadence 1.0.3 is the current public release, available as a DMG or
 ZIP for Apple silicon Macs running macOS 26 or later. The app is ad-hoc signed,
 not Developer ID signed, and **not notarized**. See
-[installation](../README.md#install-cadence) for the download and Gatekeeper
+[installation](../README.md#install) for the download and Gatekeeper
 instructions.
 
 Cadence uses Sparkle 2 for EdDSA-signed in-app updates. Users can choose

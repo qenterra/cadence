@@ -1,7 +1,7 @@
 # Building from source
 
 Cadence 1.0.3 starts with an ad-hoc signed, non-notarized manual download.
-See [installation](../README.md#install-cadence) for the DMG and Gatekeeper
+See [installation](../README.md#install) for the DMG and Gatekeeper
 instructions. This page covers building and verifying the source.
 
 ## Requirements
