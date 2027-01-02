@@ -21,15 +21,12 @@
 </p>
 
 <p align="center">
-  <strong><a href="https://github.com/QenTerra/cadence/releases/download/v1.0.3/Cadence-1.0.3-arm64.dmg">Download for Apple silicon</a></strong> ·
-  <a href="#install-cadence">Installation instructions</a> ·
-  <a href="docs/readme.md">Documentation</a>
-</p>
-
-<p align="center">
-  <a href="#interface">Interface</a> ·
-  <a href="#features">Features</a> ·
-  <a href="#build-from-source">Build from source</a>
+  <strong><a href="https://github.com/QenTerra/cadence/releases/download/v1.0.3/Cadence-1.0.3-arm64.dmg">Download for Apple silicon</a></strong>
+  &nbsp; | &nbsp; <a href="#install">Installation instructions</a>
+  &nbsp; | &nbsp; <a href="docs/readme.md">Documentation</a>
+  &nbsp; | &nbsp; <a href="#interface">Interface</a>
+  &nbsp; | &nbsp; <a href="#features">Features</a>
+  &nbsp; | &nbsp; <a href="docs/building.md">Build from source</a>
 </p>
 
 ## Status
@@ -132,9 +129,13 @@ synthetic; the capture process cannot open the developer's music library.
 - Edit text and line timestamps in the built-in Lyrics Editor.
 - Import, crop, replace, or remove track, album, and artist artwork.
 
-## Quick start
+## Requirements
 
-### Install Cadence
+- Apple silicon Mac with macOS 26 or later.
+- For source builds: Xcode 27 or later with a compatible macOS SDK, Homebrew,
+  Git, and Rust 1.97.1 or later (installed by `brew bundle`).
+
+## Install
 
 1. Download [`Cadence-1.0.3-arm64.dmg`](https://github.com/QenTerra/cadence/releases/download/v1.0.3/Cadence-1.0.3-arm64.dmg)
    from the [official 1.0.3 release](https://github.com/QenTerra/cadence/releases/tag/v1.0.3).
@@ -147,19 +148,32 @@ synthetic; the capture process cannot open the developer's music library.
 The app is not notarized. An ad-hoc signature does not establish a verified
 developer identity. Install the release from the DMG or ZIP linked above.
 
-### Requirements
+To build from source, see [Building from source](docs/building.md); for development, see [Architecture](docs/architecture.md), the [UI system](docs/ui-system.md), [Development](docs/development.md), and the [component ownership inventory](scripts/ui-component-ownership.json).
 
-- Apple silicon Mac with macOS 26 or later.
-- For source builds: Xcode 27 or later with a compatible macOS SDK, Homebrew,
-  Git, and Rust 1.97.1 or later (installed by `brew bundle`).
+## Current limitations
 
-### Build from source
+- The 1.0.3 download is ad-hoc signed and not notarized; first launch may
+  require the app-specific Gatekeeper exception described above.
+- Intel and universal binaries are not included in `1.0.3`.
+- Output-device behavior, long playback, VoiceOver, spatial audio, and large
+  real libraries remain hardware or manual release gates.
 
-Follow the [build guide](docs/building.md) to set up Xcode, install the
-development tools, and run Cadence on **My Mac**. On a fresh checkout,
-complete [the tool setup](docs/building.md#install-development-tools),
-including `./scripts/prepare_python_tools.sh`, before running the
-[full local verification](docs/building.md#verify).
+## Documentation
+
+- [Complete product and engineering Wiki](https://github.com/QenTerra/cadence/wiki)
+- [Documentation index](docs/readme.md)
+- [Building from source](docs/building.md)
+- [Architecture](docs/architecture.md)
+- [Dependencies](docs/dependencies.md)
+- [Troubleshooting](docs/troubleshooting.md)
+- [UI system](docs/ui-system.md)
+- [Contributing](CONTRIBUTING.md)
+- [Changelog](CHANGELOG.md)
+- [Privacy Policy](PRIVACY.md)
+- [Terms of Use](TERMS_OF_USE.md)
+- [Security Policy](SECURITY.md)
+- [Third-party notices](THIRD_PARTY_NOTICES.md)
+- [MIT License](LICENSE)
 
 ## Privacy and security
 
@@ -202,47 +216,6 @@ exchange, and playback settings include a sleep timer.
 You are responsible for using audio, artwork, metadata, and lyrics you have the
 right to copy and play.
 
-## Development
-
-`project.yml` is the source of truth for Xcode configuration. Regenerate the
-committed `Cadence.xcodeproj` after changing targets, files, entitlements, or
-build settings.
-
-Cadence owns its library, music-domain behavior, and playback. The versioned
-QenTerra Design System supplies reusable native presentation. See the
-[architecture](docs/architecture.md) for module responsibilities, the
-[UI system](docs/ui-system.md) for adapter ownership, and
-[dependencies](docs/dependencies.md) for the current package pin.
-
-The [component ownership inventory](scripts/ui-component-ownership.json)
-maps local adapters to the Design System registry. The full verification
-gate checks that mapping against the registry revision in `Package.resolved`.
-
-## Current limitations
-
-- The 1.0.3 download is ad-hoc signed and not notarized; first launch may
-  require the app-specific Gatekeeper exception described above.
-- Intel and universal binaries are not included in `1.0.3`.
-- Output-device behavior, long playback, VoiceOver, spatial audio, and large
-  real libraries remain hardware or manual release gates.
-
-## Documentation
-
-- [Complete product and engineering Wiki](https://github.com/QenTerra/cadence/wiki)
-- [Documentation index](docs/readme.md)
-- [Building from source](docs/building.md)
-- [Architecture](docs/architecture.md)
-- [Dependencies](docs/dependencies.md)
-- [Troubleshooting](docs/troubleshooting.md)
-- [UI system](docs/ui-system.md)
-- [Contributing](CONTRIBUTING.md)
-- [Changelog](CHANGELOG.md)
-- [Privacy Policy](PRIVACY.md)
-- [Terms of Use](TERMS_OF_USE.md)
-- [Security Policy](SECURITY.md)
-- [Third-party notices](THIRD_PARTY_NOTICES.md)
-- [MIT License](LICENSE)
-
 ## Contact
 
 - Product support, product help, and technical questions: [support@qenterra.com](mailto:support@qenterra.com).
@@ -251,4 +224,6 @@ gate checks that mapping against the registry revision in `Package.resolved`.
 
 ## License
 
-Cadence source code is available under the [MIT License](LICENSE).
+Cadence source code is available under the [MIT License](LICENSE). See [Third-party notices](THIRD_PARTY_NOTICES.md).
+
+Copyright © 2026 Nikita Melnychenko (QenTerra).

@@ -97,7 +97,7 @@ manager for local collections.
 
 Cadence 1.0.0 supports Apple silicon Macs running macOS 26 or later.
 The app is ad-hoc signed and not notarized. See the
-[installation guide](README.md#install-cadence) for download and Gatekeeper
+[installation guide](README.md#install) for download and Gatekeeper
 instructions.
 
 ### Added

@@ -256,15 +256,196 @@ LICENSE_MARKERS = {
     "Proprietary": "All rights reserved.",
 }
 
+CANONICAL_README_HEADINGS = (
+    "## Status", "## Interface", "## Features", "## Requirements", "## Install",
+    "## Current limitations", "## Documentation", "## Privacy and security",
+    "## Contact", "## License",
+)
+OPTIONAL_README_HEADINGS = frozenset({"## Interface", "## Current limitations"})
+REQUIRED_README_HEADINGS = tuple(
+    heading for heading in CANONICAL_README_HEADINGS if heading not in OPTIONAL_README_HEADINGS
+)
 README_HEADINGS = {
-    "application": ("## Status", "## Requirements", "## Install", "## Privacy and security", "## Contact", "## License"),
-    "library": ("## Status", "## Requirements", "## Install", "## API and compatibility", "## Contact", "## License"),
-    "cli": ("## Status and requirements", "## Install", "## Commands and configuration", "## Contact", "## License"),
-    "service": ("## Status", "## Service boundary", "## Data, privacy, and security", "## Operations", "## Contact", "## License"),
-    "documentation": ("## Audience and scope", "## Read", "## Quality", "## Sources and changes", "## Contact"),
-    "monorepo": ("## Workspace", "## Ownership and boundaries", "## Version and release model", "## Contact", "## License"),
-    "private": ("## Status and access", "## Scope", "## Data and recovery", "## Contact", "## License"),
+    profile: REQUIRED_README_HEADINGS
+    for profile in ("application", "library", "cli", "service", "documentation", "monorepo", "private")
 }
+INLINE_SEPARATOR_RE = re.compile(
+    r"[•·]|&(?:bull|middot);|&#(?:0*(?:8226|183)|[xX]0*(?:2022|[bB]7));"
+)
+
+
+def markdown_h2(text: str) -> list[tuple[str, int, int]]:
+    headings: list[tuple[str, int, int]] = []
+    fence = ""
+    offset = 0
+    for line in text.splitlines(keepends=True):
+        stripped = line.rstrip("\r\n")
+        marker = re.match(r"^ {0,3}(\x60{3,}|~{3,})(.*)$", stripped)
+        if fence:
+            if marker and marker.group(1)[0] == fence[0] and len(marker.group(1)) >= len(fence) and not marker.group(2).strip():
+                fence = ""
+        elif marker:
+            fence = marker.group(1)
+        else:
+            match = re.match(r"^ {0,3}##[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$", stripped)
+            if match:
+                headings.append(("## " + match.group(1), offset, offset + len(line)))
+        offset += len(line)
+    return headings
+
+
+def links_to(text: str, target: str) -> bool:
+    escaped = re.escape(target)
+    return re.search(
+        r"(?:\]\((?:\./)?" + escaped + r"(?:#[^)]*)?\)|href=[\"'](?:\./)?" + escaped + r"(?:#[^\"']*)?[\"'])",
+        text,
+    ) is not None
+
+
+def shields_split(value: str) -> list[str]:
+    parts = []
+    current = ""
+    index = 0
+    while index < len(value):
+        if value[index] == "-":
+            if value[index:index + 2] == "--":
+                current += "-"
+                index += 2
+            else:
+                parts.append(current)
+                current = ""
+                index += 1
+        else:
+            current += value[index]
+            index += 1
+    parts.append(current)
+    return [unquote(part) for part in parts]
+
+
+def readme_badges_valid(config: dict[str, Any], header: str) -> bool:
+    title = re.search(r"^#[ \t]+.+$", header, re.MULTILINE)
+    if title is None:
+        return False
+    paragraph = r"<p\s+align=[\"']center[\"']\s*>(.*?)</p\s*>"
+    blocks = re.fullmatch(
+        r"\s*" + paragraph + r"\s*" + paragraph + r"\s*" + paragraph + r"\s*",
+        header[title.end():], re.DOTALL | re.IGNORECASE,
+    )
+    if blocks is None:
+        return False
+    _, row, actions = blocks.groups()
+    urls = re.findall(r"https://img\.shields\.io/[^\s\"'<>)\]]+", row)
+    if not 3 <= len(urls) <= 4 or len(re.findall(r"<img\b|!\[", row, re.IGNORECASE)) != len(urls):
+        return False
+    badges = []
+    for url in urls:
+        prefix = "https://img.shields.io/badge/"
+        if not url.startswith(prefix) or "?" in url or "#" in url:
+            return False
+        parts = shields_split(url[len(prefix):])
+        if len(parts) == 2:
+            parts.insert(0, "")
+        if len(parts) != 3 or not parts[1] or parts[2] != "f2f2f2":
+            return False
+        badges.append(parts)
+    remainder = re.sub(
+        r"<a\b[^>]*>.*?</a\s*>|<img\b[^>]*>|\[!\[[^\]]*\]\([^)]*\)\]\([^)]*\)|!\[[^\]]*\]\([^)]*\)",
+        "", row, flags=re.DOTALL | re.IGNORECASE,
+    )
+    if remainder.strip():
+        return False
+    license_urls = [url for url, badge in zip(urls, badges) if badge[0].casefold() == "license"]
+    if len(license_urls) != 1:
+        return False
+    license_url = re.escape(license_urls[0])
+    linked = re.search(
+        r"<a\b[^>]*\bhref=[\"'](?:\./)?LICENSE[\"'][^>]*>\s*<img\b[^>]*" + license_url + r"[^>]*>\s*</a\s*>",
+        row, re.IGNORECASE,
+    ) or re.search(r"\[!\[[^\]]*\]\(" + license_url + r"\)\]\((?:\./)?LICENSE\)", row)
+    versions = [badge[1] for badge in badges if badge[0].casefold() == "version"]
+    current = str(config.get("current_version", ""))
+    allowed_versions = {current, str(config.get("version_tag_prefix", "v")) + current}
+    return (
+        bool(linked)
+        and len(versions) == 1
+        and versions[0] in allowed_versions
+        and re.search(r"<a\b|\[[^\]]+\]\(", actions, re.IGNORECASE) is not None
+    )
+
+
+def audit_readme_standard(config: dict[str, Any], readme: str, findings: list[Finding]) -> None:
+    headings = markdown_h2(readme)
+    found = [heading for heading, _, _ in headings]
+
+    def error(code: str, message: str) -> None:
+        findings.append(finding(code, "error", message, path="README.md"))
+
+    for heading in README_HEADINGS[str(config["profile"])]:
+        if heading not in found:
+            error("README_HEADING_MISSING", f"README lacks {heading!r}.")
+    for index, heading in enumerate(found):
+        if heading not in CANONICAL_README_HEADINGS:
+            error("README_HEADING_PROHIBITED", f"README contains noncanonical H2 {heading!r}; move this material to docs/ or a canonical section.")
+        elif heading in found[:index]:
+            error("README_HEADING_DUPLICATE", f"README repeats {heading!r}.")
+    known = [heading for heading in dict.fromkeys(found) if heading in CANONICAL_README_HEADINGS]
+    if known != [heading for heading in CANONICAL_README_HEADINGS if heading in known]:
+        error("README_HEADING_ORDER_INVALID", "README H2 sections are not in the canonical order.")
+
+    sections: dict[str, str] = {}
+    for index, (heading, _, body_start) in enumerate(headings):
+        body_end = headings[index + 1][1] if index + 1 < len(headings) else len(readme)
+        sections.setdefault(heading, readme[body_start:body_end])
+    if "## Status" in sections and not re.search(r"^>[ \t]*\[!IMPORTANT\][ \t]*$", sections["## Status"], re.MULTILINE):
+        error("README_STATUS_NOTE_MISSING", "README Status must contain a > [!IMPORTANT] note.")
+    if "## Install" in sections:
+        lines = [line.strip() for line in sections["## Install"].splitlines() if line.strip()]
+        if not lines or not links_to(lines[-1], "docs/development.md"):
+            error("README_INSTALL_SOURCE_LINK_MISSING", "README Install must end with one line linking to docs/development.md.")
+    if "## License" in sections:
+        section = sections["## License"]
+        if (
+            not links_to(section, "LICENSE")
+            or not links_to(section, "THIRD_PARTY_NOTICES.md")
+            or not re.search(r"Copyright © \d{4}(?:[-–]\d{4})? Nikita Melnychenko \(QenTerra\)\.", section)
+        ):
+            error("README_LICENSE_BLOCK_INVALID", "README License must link to LICENSE and THIRD_PARTY_NOTICES.md and include the copyright line.")
+    header = readme[:headings[0][1]] if headings else readme
+    if not readme_badges_valid(config, header):
+        findings.append(finding(
+            "README_BADGES_INVALID", "error",
+            "README requires 3 to 4 centered monochrome f2f2f2 shields.io badges directly between the description and the action links.",
+            path="README.md",
+            remediation="Include license linked to LICENSE, platform/runtime, language/stack and the current version.",
+        ))
+
+
+def audit_inline_separators(root: Path, findings: list[Finding]) -> None:
+    targets = [root / "README.md"]
+    docs = root / "docs"
+    if docs.is_dir() and not docs.is_symlink():
+        for path in sorted(docs.rglob("*.md")):
+            if path.is_file() and not path.is_symlink():
+                if not any((root / parent).is_symlink() for parent in path.relative_to(root).parents):
+                    targets.append(path)
+    for path in targets:
+        text = read_text(path)
+        if text is None:
+            continue
+        bad_lines = []
+        for number, line in enumerate(text.splitlines(), start=1):
+            # List markers are distinct from prohibited inline separators.
+            content = re.sub(r"^(\s*(?:>\s*)*)[•·][ \t]+", r"\1", line)
+            if INLINE_SEPARATOR_RE.search(content):
+                bad_lines.append(str(number))
+        if bad_lines:
+            findings.append(finding(
+                "DOCUMENTATION_SEPARATOR_PROHIBITED", "error",
+                "Prohibited inline bullet or middle-dot separator on line(s) " + ", ".join(bad_lines) + ".",
+                path=path.relative_to(root).as_posix(),
+                remediation="Use | or &nbsp; | &nbsp; between inline items and standard - Markdown lists.",
+            ))
+
 
 DEFAULT_ROOT_PATHS = frozenset(
     {
@@ -433,6 +614,12 @@ def validate_commit_message(message: str) -> list[Finding]:
         findings.append(
             finding("COMMIT_FIXUP_FORBIDDEN", "error", "Published history must not contain fixup or squash commits.")
         )
+    if re.search(r"(?im)^[ \t]*co-authored-by[ \t]*:", normalized):
+        findings.append(finding(
+            "COMMIT_COAUTHOR_FORBIDDEN", "error",
+            "Commit message contains a Co-authored-by trailer; QenTerra commits must be authored solely by Nikita Melnychenko.",
+            remediation="Remove co-author trailers and supply an explicit clean commit message.",
+        ))
     match = COMMIT_RE.fullmatch(subject)
     if match is None:
         findings.append(
@@ -829,9 +1016,8 @@ def audit_content(root: Path, config: dict[str, Any], expected: set[str], findin
     if readme is not None:
         if f"# {config['project_name']}" not in readme:
             findings.append(finding("README_TITLE_INVALID", "error", "README title does not match project_name.", path="README.md"))
-        for heading in README_HEADINGS[str(config["profile"])]:
-            if heading not in readme:
-                findings.append(finding("README_HEADING_MISSING", "error", f"README lacks {heading!r}.", path="README.md"))
+        audit_readme_standard(config, readme, findings)
+    audit_inline_separators(root, findings)
 
     contact_targets = ["README.md"]
     if config["visibility"] == "public" or config["profile"] != "private":

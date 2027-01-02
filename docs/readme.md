@@ -6,7 +6,7 @@ ad-hoc signing and Gatekeeper requirements.
 
 ## For users
 
-- [Quick start](../README.md#quick-start)
+- [Install](../README.md#install)
 - [Complete product and engineering Wiki](https://github.com/QenTerra/cadence/wiki)
 - [Privacy Policy](../PRIVACY.md)
 - [Terms of Use](../TERMS_OF_USE.md)
@@ -25,7 +25,7 @@ ad-hoc signing and Gatekeeper requirements.
 
 ## Product and interface
 
-- [Quick start](../README.md#quick-start)
+- [Install](../README.md#install)
 - [Public Wiki](https://github.com/QenTerra/cadence/wiki)
 
 This index contains current public documentation. Implementation plans,
